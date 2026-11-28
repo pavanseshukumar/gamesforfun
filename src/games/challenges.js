@@ -17,6 +17,7 @@ import { BALANCE_LEVELS } from "./balance/levels";
 import { BOUNCE_LEVELS } from "./bounce/levels";
 import { BURROW_LEVELS } from "./burrow/levels";
 import { COLOR_CATCH_LEVELS } from "./colorCatch/levels";
+import { DIFFER_LEVELS } from "./differ/levels";
 import { FEED_LEVELS } from "./feed/levels";
 import { FUSION_LEVELS } from "./fusion/levels";
 import { HOP_LEVELS } from "./hopAcross/levels";
@@ -49,6 +50,7 @@ export const CHALLENGES = {
   burrow: BURROW_LEVELS,
   shadow: SHADOW_LEVELS,
   spot: SPOT_LEVELS,
+  differ: DIFFER_LEVELS,
 };
 
 export const challengesFor = (gameId) => CHALLENGES[gameId] ?? null;

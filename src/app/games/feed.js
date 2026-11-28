@@ -186,15 +186,20 @@ function Seat({ seat, width, mascot, shake, floater, highlight, onPress }) {
 
 /** A plate on the tray: drag it to a buddy, or tap it and then tap the buddy. */
 function Plate({ food, size, selected, onDrop, onTap, onDragStart, drag }) {
+  const down = useRef({ x: 0, y: 0 });
   const pan = usePanGesture({
     runOnJS: true,
     minDistance: 4,
+    // Measure from touch-down: the pan's translation only starts once it activates.
+    onBegin: (e) => {
+      down.current = { x: e.absoluteX, y: e.absoluteY };
+    },
     onActivate: () => onDragStart(food),
     onUpdate: (e) => {
-      drag.x.set(e.translationX);
-      drag.y.set(e.translationY);
+      drag.x.set(e.absoluteX - down.current.x);
+      drag.y.set(e.absoluteY - down.current.y);
     },
-    onDeactivate: (e) => onDrop(food, e.translationX, e.translationY),
+    onDeactivate: (e) => onDrop(food, e.absoluteX - down.current.x, e.absoluteY - down.current.y),
   });
   const tap = useTapGesture({ runOnJS: true, onActivate: () => onTap(food) });
   const gesture = useExclusiveGestures(pan, tap);

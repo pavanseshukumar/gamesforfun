@@ -68,7 +68,7 @@ Docs: https://docs.expo.dev/eas/index.md
   `react-native-worklets`, through a stable `emit` callback that forwards to a handler ref.
 - **Stepped games** (Hop Across `src/games/hopAcross/world.js`, Feed the Buddies `src/games/feed/logic.js`,
   Pattern Parade `src/games/parade/logic.js`, Kit's Burrow `src/games/burrow/logic.js`,
-  Shadow Match and Where's Pom? under `src/games/{shadow,spot}/logic.js`):
+  Shadow Match, Where's Pom? and Spot the Difference under `src/games/{shadow,spot,differ}/logic.js`):
   React-free rules with a test player (`autoHop`, `makeWaiter`) that checks every challenge level earns a
   star. The screen keeps the live game in a ref and draws from poses / a snapshot, never from the ref in render.
 - **Physics games** (Blob Launch, Balance Buddy — `src/games/balance/world.js`, whose tests drive it with
@@ -99,10 +99,14 @@ Docs: https://docs.expo.dev/eas/index.md
 - **Tab bar:** a white icon-only pill (open tab: icon + dot in that screen's colour) with a round cotton-candy random-game button beside it. Expo Router 58 passes custom `tabBar` components `state`, `descriptors`, `emitter`
   and `navigateToTab(routeKey)`, with no `navigation` object. See `components/TabBar.js`.
 - **Haptics:** always go through `src/lib/haptics.js` (respects the settings toggle, no-op on web).
-- **Level-based games** (Blob Launch, Picture Slider, Maze Dash, Pipe Flow, Light It Up, Path Painter): use `components/LevelGrid.js` for the level
+- **Level-based games** (Blob Launch, Picture Slider, Maze Dash, Pipe Flow, Light It Up, Path Painter,
+  Sort the Snacks, Buddy Bridges, Shape Builder): use `components/LevelGrid.js` for the level
   select and the store's `levels` slice (`recordLevel(gameId, n, stars, score)`), then call
   `recordGame(gameId, totalStars, …)` so "best" is total stars. Sliding-tile boards come from
   `src/games/sliding.js` (any N×N) and render with `components/SlidingBoard.js`.
+  Sort the Snacks, Buddy Bridges and Shape Builder use the shared `components/LevelPuzzle.js`
+  (level select, `useLevelComplete`, `LevelDoneModal`) and build each level lazily with `getLevel(i)`.
+  For drags, measure from the pan's `onBegin` absolute position: its translation only starts once it activates.
   Picture Slider and Maze Dash star by time: each level has a `goal` in seconds, scored with
   `src/games/timeStars.js` and shown with `components/StarTimer.js` (the clock starts on the first move).
 - **Challenge levels** (all other arcade games): `src/games/<id>/levels.js` exports `DEFAULTS` and

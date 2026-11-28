@@ -4,11 +4,14 @@
  */
 import { LEVELS as BLOB_LEVELS } from "./blob/levels";
 import { CHALLENGES } from "./challenges";
+import { LEVEL_COUNT as BRIDGE_COUNT } from "./bridges/levels";
 import { LEVEL_NAMES as LIGHT_LEVELS } from "./lights/levels";
 import { LEVEL_NAMES as MAZE_LEVELS } from "./maze/levels";
 import { LEVEL_NAMES as PAINT_LEVELS } from "./paint/levels";
 import { LEVEL_NAMES as PIPE_LEVELS } from "./pipes/levels";
+import { LEVEL_COUNT as SHAPE_COUNT } from "./shapes/levels";
 import { LEVELS as SLIDER_LEVELS } from "./slider/levels";
+import { LEVEL_COUNT as SORT_COUNT } from "./sort/levels";
 
 const LEVEL_GAMES = {
   "blob-launch": BLOB_LEVELS.length,
@@ -17,6 +20,9 @@ const LEVEL_GAMES = {
   pipes: PIPE_LEVELS.length,
   lights: LIGHT_LEVELS.length,
   paint: PAINT_LEVELS.length,
+  sort: SORT_COUNT,
+  bridges: BRIDGE_COUNT,
+  shapes: SHAPE_COUNT,
 };
 
 /** Number of levels a game has (level games and challenge levels alike). */
