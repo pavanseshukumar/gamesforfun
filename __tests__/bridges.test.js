@@ -209,3 +209,75 @@ describe("Buddy Bridges levels", () => {
     },
   );
 });
+
+describe("Buddy Bridges cross-check: every level plays through with real swipes and taps", () => {
+  const levels = Array.from({ length: LEVEL_COUNT }, (_, i) => getLevel(i));
+
+  test.each(levels.map((l, i) => [i + 1, l]))(
+    "level %i: houses are spaced out, the answer never crosses, and swipes rebuild it",
+    (n, l) => {
+      // Houses sit on the grid, never on top of or right next to each other.
+      l.islands.forEach((a, i) =>
+        l.islands.forEach((b, j) => {
+          if (i < j)
+            expect(Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y))).toBeGreaterThanOrEqual(2);
+        }),
+      );
+      // No two links in the answer cross.
+      const keys = Object.keys(l.solution);
+      keys.forEach((k) => {
+        const [a, b] = k.split("-").map(Number);
+        const others = Object.fromEntries(
+          keys.filter((o) => o !== k).map((o) => [o, l.solution[o]]),
+        );
+        expect(crosses(l.islands, others, a, b)).toBe(false);
+      });
+      // Swipe each link from its first house straight at the other.
+      let built = {};
+      for (const [k, count] of Object.entries(l.solution)) {
+        const [a, b] = k.split("-").map(Number);
+        const vx = l.islands[b].x - l.islands[a].x;
+        const vy = l.islands[b].y - l.islands[a].y;
+        for (let t = 0; t < count; t++) {
+          // A short, wobbly swipe toward the house is enough.
+          const len = Math.hypot(vx, vy);
+          const aim = targetFor(
+            l.islands,
+            built,
+            a,
+            (vx / len) * 0.8 + 0.08,
+            (vy / len) * 0.8,
+            l.diagonal,
+          );
+          expect(aim).toBe(b);
+          built = addBridge(l.islands, built, a, aim, l.diagonal);
+          expect(built).not.toBeNull();
+        }
+      }
+      expect(isSolved(l.islands, built)).toBe(true);
+      // Every bridge can be tapped at its middle, and removing one un-solves the level.
+      for (const k of Object.keys(built)) {
+        const [a, b] = k.split("-").map(Number);
+        const mx = (l.islands[a].x + l.islands[b].x) / 2;
+        const my = (l.islands[a].y + l.islands[b].y) / 2;
+        expect(bridgeAt(l.islands, built, mx, my, 0.35)).toBe(k);
+        expect(isSolved(l.islands, removeBridge(built, k))).toBe(false);
+      }
+      // A third bridge on any link is refused.
+      const [k0] = Object.keys(built);
+      const [a0, b0] = k0.split("-").map(Number);
+      const maxed = { ...built, [k0]: 2 };
+      expect(addBridge(l.islands, maxed, a0, b0, l.diagonal)).toBeNull();
+    },
+  );
+
+  test("straight levels never accept a diagonal swipe", () => {
+    levels
+      .filter((l) => !l.diagonal)
+      .forEach((l) => {
+        l.islands.forEach((_, a) => {
+          linkable(l.islands, {}, a, false).forEach((t) => expect(t.dx && t.dy).toBeFalsy());
+        });
+      });
+  });
+});

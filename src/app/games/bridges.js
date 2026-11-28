@@ -51,7 +51,7 @@ const PLANK = "#B5793F";
 const now = () => Date.now();
 /** Size of one grid square on screen. */
 const cellFor = (area, level) =>
-  area ? Math.floor(Math.min((area.w - 24) / level.cols, (area.h - 24) / level.rows)) : 40;
+  area ? Math.floor(Math.min((area.w - 16) / level.cols, (area.h - 16) / level.rows)) : 40;
 const secondsSince = (t) => (now() - t) / 1000;
 
 /** A buddy's house: their face, and the number of bridges they want. */
@@ -69,6 +69,54 @@ function Island({ island, index, cell, have, selected, target, dim, shake }) {
   const done = have === island.n;
   const over = have > island.n;
   const badge = Math.max(18, cell * 0.36);
+  // Small squares (big boards on small phones): a clear numbered circle instead of a tiny face.
+  const compact = cell < 44;
+  const ring = selected
+    ? "#2E7FD0"
+    : target
+      ? "#FFB800"
+      : over
+        ? "#F0453A"
+        : done
+          ? "#1FB865"
+          : "#FFFFFF";
+  if (compact) {
+    return (
+      <View
+        style={{
+          position: "absolute",
+          left: island.x * cell + (cell - size) / 2,
+          top: island.y * cell + (cell - size) / 2,
+        }}
+        pointerEvents="none"
+        accessibilityRole="button"
+        accessibilityLabel={`Island ${index + 1}, wants ${island.n}, has ${have}`}
+      >
+        <Animated.View style={style}>
+          <View
+            style={[
+              cardShadow,
+              {
+                width: size,
+                height: size,
+                borderRadius: size,
+                backgroundColor: over ? "#F0453A" : done ? "#1FB865" : "#FFFFFF",
+                borderWidth: target || selected ? 5 : 3,
+                borderColor:
+                  ring === "#FFFFFF" ? MASCOTS[BUDDIES[index % BUDDIES.length]].base : ring,
+                alignItems: "center",
+                justifyContent: "center",
+              },
+            ]}
+          >
+            <Text style={[display(size * 0.56), { color: over || done ? "#FFFFFF" : "#1A1A2E" }]}>
+              {island.n}
+            </Text>
+          </View>
+        </Animated.View>
+      </View>
+    );
+  }
   return (
     <View
       style={{
@@ -427,7 +475,7 @@ export default function BuddyBridges() {
       <View
         style={{
           flex: 1,
-          margin: 16,
+          margin: 8,
           marginTop: 10,
           alignItems: "center",
           justifyContent: "center",
