@@ -39,9 +39,7 @@ export const BACKDROPS = {
   burrow: ["#F7C58E", "#FBE2C4", "#FFF8EF"],
   shadow: ["#B9B6E8", "#DCDAF5", "#F6F5FF"],
   spot: ["#B6EC9A", "#DDF7CC", "#F5FFF0"],
-  sort: ["#F6C2F0", "#FBE0F7", "#FFF6FD"],
   bridges: ["#9FE3F2", "#CFF2FA", "#F0FCFF"],
-  differ: ["#FFD99A", "#FFEACB", "#FFF9EE"],
   shapes: ["#BDEFA9", "#DEF8D2", "#F5FFF0"],
 };
 

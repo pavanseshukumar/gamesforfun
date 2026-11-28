@@ -142,7 +142,7 @@ export function goalProgress(goal, stats, day) {
 export const isDone = (goal, stats, day) => goalProgress(goal, stats, day) >= goal.target;
 
 /** Level games that are quick to clear a level in (for level and 3-star goals). */
-const LEVEL_PICKS = ["pipes", "lights", "paint", "slider", "maze", "sort", "shapes"];
+const LEVEL_PICKS = ["pipes", "lights", "paint", "slider", "maze", "shapes"];
 
 /**
  * Where a goal's Play button goes: the game it names, the Daily Puzzle, a

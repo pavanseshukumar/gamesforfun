@@ -3,7 +3,6 @@ import { ALL_GAMES } from "../src/games/registry";
 import { BOUNCE_DEFAULTS } from "../src/games/bounce/levels";
 import { BURROW_DEFAULTS } from "../src/games/burrow/levels";
 import { COLOR_CATCH_DEFAULTS } from "../src/games/colorCatch/levels";
-import { DIFFER_DEFAULTS } from "../src/games/differ/levels";
 import { FEED_DEFAULTS } from "../src/games/feed/levels";
 import { FUSION_DEFAULTS } from "../src/games/fusion/levels";
 import { HOP_DEFAULTS } from "../src/games/hopAcross/levels";
@@ -38,7 +37,6 @@ const DEFAULTS = {
   burrow: BURROW_DEFAULTS,
   shadow: SHADOW_DEFAULTS,
   spot: SPOT_DEFAULTS,
-  differ: DIFFER_DEFAULTS,
 };
 
 describe.each(Object.entries(CHALLENGES))("%s challenge levels", (gameId, levels) => {

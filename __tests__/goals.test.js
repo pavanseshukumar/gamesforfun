@@ -128,7 +128,7 @@ describe("goal Play buttons", () => {
   test("level goals open a level game", () => {
     for (const type of ["levels", "perfect"]) {
       const { gameId } = goalPlay(goal(type), null, day);
-      expect(["pipes", "lights", "paint", "slider", "maze", "sort", "shapes"]).toContain(gameId);
+      expect(["pipes", "lights", "paint", "slider", "maze", "shapes"]).toContain(gameId);
     }
   });
 
