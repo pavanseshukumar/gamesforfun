@@ -22,12 +22,13 @@ import {
 import Mascot, { MASCOTS } from "../../components/Mascot";
 import StarTimer from "../../components/StarTimer";
 import { getLevel, LEVEL_COUNT, LEVEL_NAMES } from "../../games/bridges/levels";
-import { degrees, isSolved, toggle } from "../../games/bridges/logic";
+import { degrees, isSolved, linkable, toggle } from "../../games/bridges/logic";
 import { getGame } from "../../games/registry";
 import { fmtTime, scoreForTime, starsForTime } from "../../games/timeStars";
 import { haptic } from "../../lib/haptics";
 import { sfx } from "../../lib/sound";
 import { cardShadow, display } from "../../theme";
+import Svg, { Line } from "react-native-svg";
 
 const GAME = getGame("bridges");
 const BUDDIES = Object.keys(MASCOTS);
@@ -36,7 +37,7 @@ const now = () => Date.now();
 const secondsSince = (t) => (now() - t) / 1000;
 
 /** A buddy's house: their face, and the number of bridges they want. */
-function Island({ island, index, cell, have, selected, shake, onTap }) {
+function Island({ island, index, cell, have, selected, target, dim, shake, onTap }) {
   const shakeX = useSharedValue(0);
   useEffect(() => {
     if (!shake) return;
@@ -62,7 +63,7 @@ function Island({ island, index, cell, have, selected, shake, onTap }) {
       accessibilityRole="button"
       accessibilityLabel={`Island ${index + 1}, wants ${island.n}, has ${have}`}
     >
-      <Animated.View style={style}>
+      <Animated.View style={[style, { opacity: dim ? 0.45 : 1 }]}>
         <View
           style={[
             cardShadow,
@@ -71,8 +72,16 @@ function Island({ island, index, cell, have, selected, shake, onTap }) {
               height: size,
               borderRadius: size,
               backgroundColor: done ? "#E3F9EA" : "#FFFFFF",
-              borderWidth: 3,
-              borderColor: selected ? "#2E7FD0" : over ? "#F0453A" : done ? "#1FB865" : "#FFFFFF",
+              borderWidth: selected || target ? 4 : 3,
+              borderColor: selected
+                ? "#2E7FD0"
+                : target
+                  ? "#FFB800"
+                  : over
+                    ? "#F0453A"
+                    : done
+                      ? "#1FB865"
+                      : "#FFFFFF",
               alignItems: "center",
               justifyContent: "flex-end",
               overflow: "hidden",
@@ -101,18 +110,39 @@ function Island({ island, index, cell, have, selected, shake, onTap }) {
         >
           <Text style={[display(badge * 0.62), { color: "#FFFFFF" }]}>{island.n}</Text>
         </View>
+        {target && (
+          <View
+            style={{
+              position: "absolute",
+              left: -badge * 0.25,
+              bottom: -badge * 0.25,
+              width: badge,
+              height: badge,
+              borderRadius: badge,
+              backgroundColor: "#FFB800",
+              alignItems: "center",
+              justifyContent: "center",
+            }}
+          >
+            <Text style={[display(badge * 0.62), { color: "#FFFFFF" }]}>+</Text>
+          </View>
+        )}
       </Animated.View>
     </View>
   );
 }
 
-/** One or two planks between two houses. */
+/** One or two planks between two houses, at any angle (straight or diagonal). */
 function Bridge({ a, b, count, cell }) {
   const ax = a.x * cell + cell / 2;
   const ay = a.y * cell + cell / 2;
   const bx = b.x * cell + cell / 2;
   const by = b.y * cell + cell / 2;
-  const horizontal = a.y === b.y;
+  const len = Math.hypot(bx - ax, by - ay);
+  const angle = Math.atan2(by - ay, bx - ax);
+  // Unit vector across the bridge, for the second plank of a double.
+  const nx = -(by - ay) / len;
+  const ny = (bx - ax) / len;
   const thick = Math.max(5, cell * 0.12);
   const offsets = count === 2 ? [-thick * 0.9, thick * 0.9] : [0];
   return offsets.map((o) => (
@@ -121,17 +151,67 @@ function Bridge({ a, b, count, cell }) {
       pointerEvents="none"
       style={{
         position: "absolute",
-        left: horizontal ? Math.min(ax, bx) : ax - thick / 2 + o,
-        top: horizontal ? ay - thick / 2 + o : Math.min(ay, by),
-        width: horizontal ? Math.abs(bx - ax) : thick,
-        height: horizontal ? thick : Math.abs(by - ay),
+        left: (ax + bx) / 2 + nx * o - len / 2,
+        top: (ay + by) / 2 + ny * o - thick / 2,
+        width: len,
+        height: thick,
         borderRadius: thick / 2,
         backgroundColor: PLANK,
         borderWidth: 1,
         borderColor: "#8A5426",
+        transform: [{ rotate: `${angle}rad` }],
       }}
     />
   ));
+}
+
+/** Faint dots on every grid point, so you can see what lines up. */
+function GridDots({ cols, rows, cell }) {
+  const dots = [];
+  for (let y = 0; y < rows; y++)
+    for (let x = 0; x < cols; x++)
+      dots.push(
+        <View
+          key={`${x},${y}`}
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            left: x * cell + cell / 2 - 3,
+            top: y * cell + cell / 2 - 3,
+            width: 6,
+            height: 6,
+            borderRadius: 3,
+            backgroundColor: "rgba(255,255,255,0.55)",
+          }}
+        />,
+      );
+  return dots;
+}
+
+/** Dashed guides from the picked house to every house it can link to. */
+function Guides({ from, targets, islands, cell, width, height }) {
+  const A = islands[from];
+  return (
+    <Svg width={width} height={height} style={{ position: "absolute" }} pointerEvents="none">
+      {targets.map((t) => {
+        const B = islands[t.to];
+        return (
+          <Line
+            key={t.to}
+            x1={A.x * cell + cell / 2}
+            y1={A.y * cell + cell / 2}
+            x2={B.x * cell + cell / 2}
+            y2={B.y * cell + cell / 2}
+            stroke="#FFFFFF"
+            strokeWidth={4}
+            strokeDasharray="8 8"
+            strokeLinecap="round"
+            opacity={0.95}
+          />
+        );
+      })}
+    </Svg>
+  );
 }
 
 export default function BuddyBridges() {
@@ -179,7 +259,7 @@ export default function BuddyBridges() {
       sfx("tap");
       return;
     }
-    const next = toggle(level.islands, bridges, picked, i);
+    const next = toggle(level.islands, bridges, picked, i, level.diagonal);
     if (!next) {
       // Not in line, blocked or crossing: pick the new island instead.
       setShake({ i, n: now() });
@@ -211,7 +291,7 @@ export default function BuddyBridges() {
     return (
       <LevelSelectScreen
         game={GAME}
-        blurb="Tap a house, then another in line, to build a bridge (tap again for two). Give every buddy the bridges they ask for!"
+        blurb="Tap a house to see where it can build, then tap a glowing house to lay a bridge (tap again for two). From level 6 bridges can go diagonally too!"
         levelNames={LEVEL_NAMES}
         progress={progress}
         onPick={startLevel}
@@ -223,6 +303,9 @@ export default function BuddyBridges() {
     ? Math.floor(Math.min((area.w - 24) / level.cols, (area.h - 24) / level.rows))
     : 40;
   const have = degrees(level.islands, bridges);
+  // Where the picked house can build: the nearest house in each open direction.
+  const targets = picked >= 0 ? linkable(level.islands, bridges, picked, level.diagonal) : [];
+  const targetIds = new Set(targets.map((t) => t.to));
 
   return (
     <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
@@ -237,13 +320,22 @@ export default function BuddyBridges() {
         <StarTimer seconds={seconds} goal={level.goal} running={running} />
       </View>
       <View className="mt-2 px-5">
-        <Text className="font-body-black text-sm text-ink">{level.name}</Text>
+        <View className="flex-row items-center">
+          <Text className="font-body-black text-sm text-ink">{level.name}</Text>
+          <View className="ml-2 rounded-full bg-white px-2 py-0.5">
+            <Text className="font-body-black text-[10px] text-ink">
+              {level.diagonal ? "↔ ↕ ↗ straight + diagonal" : "↔ ↕ straight only"}
+            </Text>
+          </View>
+        </View>
         <Text className="font-body-bold text-xs text-ink-soft">
           {picked >= 0
-            ? "Now tap a house in the same row or column"
+            ? targets.length
+              ? "Tap a glowing + house to build a bridge to it"
+              : "No free way from this house: tap another one"
             : started
               ? "Bridges can't cross. Tap a link again for two, a third time to remove"
-              : "Tap a house to start a bridge · clock starts on the first bridge"}
+              : "Tap a house to see where it can build · clock starts on the first bridge"}
         </Text>
       </View>
 
@@ -273,6 +365,17 @@ export default function BuddyBridges() {
                 style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
               />
               <View style={{ width: cell * level.cols, height: cell * level.rows }}>
+                <GridDots cols={level.cols} rows={level.rows} cell={cell} />
+                {picked >= 0 && (
+                  <Guides
+                    from={picked}
+                    targets={targets}
+                    islands={level.islands}
+                    cell={cell}
+                    width={cell * level.cols}
+                    height={cell * level.rows}
+                  />
+                )}
                 {Object.entries(bridges).map(([k, count]) => {
                   const [a, b] = k.split("-").map(Number);
                   return (
@@ -293,6 +396,8 @@ export default function BuddyBridges() {
                     cell={cell}
                     have={have[i]}
                     selected={picked === i}
+                    target={targetIds.has(i)}
+                    dim={picked >= 0 && picked !== i && !targetIds.has(i)}
                     shake={shake?.i === i ? shake.n : null}
                     onTap={tapIsland}
                   />
