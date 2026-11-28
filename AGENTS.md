@@ -107,6 +107,8 @@ Docs: https://docs.expo.dev/eas/index.md
   Buddy Bridges and Shape Builder use the shared `components/LevelPuzzle.js`
   (level select, `useLevelComplete`, `LevelDoneModal`) and build each level lazily with `getLevel(i)`.
   For drags, measure from the pan's `onBegin` absolute position: its translation only starts once it activates.
+  Buddy Bridges uses one board gesture: swipe from a house (`targetFor` picks the house it aims at), tap a bridge
+  (`bridgeAt`) to remove it; houses themselves don't take touches.
   Picture Slider and Maze Dash star by time: each level has a `goal` in seconds, scored with
   `src/games/timeStars.js` and shown with `components/StarTimer.js` (the clock starts on the first move).
 - **Challenge levels** (all other arcade games): `src/games/<id>/levels.js` exports `DEFAULTS` and

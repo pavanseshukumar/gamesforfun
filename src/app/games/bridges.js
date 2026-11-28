@@ -1,6 +1,12 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Text, View } from "react-native";
+import {
+  GestureDetector,
+  useExclusiveGestures,
+  usePanGesture,
+  useTapGesture,
+} from "react-native-gesture-handler";
 import Animated, {
   useAnimatedStyle,
   useSharedValue,
@@ -22,7 +28,16 @@ import {
 import Mascot, { MASCOTS } from "../../components/Mascot";
 import StarTimer from "../../components/StarTimer";
 import { getLevel, LEVEL_COUNT, LEVEL_NAMES } from "../../games/bridges/levels";
-import { degrees, isSolved, linkable, toggle } from "../../games/bridges/logic";
+import {
+  addBridge,
+  bridgeAt,
+  degrees,
+  islandAt,
+  isSolved,
+  linkable,
+  removeBridge,
+  targetFor,
+} from "../../games/bridges/logic";
 import { getGame } from "../../games/registry";
 import { fmtTime, scoreForTime, starsForTime } from "../../games/timeStars";
 import { haptic } from "../../lib/haptics";
@@ -34,10 +49,13 @@ const GAME = getGame("bridges");
 const BUDDIES = Object.keys(MASCOTS);
 const PLANK = "#B5793F";
 const now = () => Date.now();
+/** Size of one grid square on screen. */
+const cellFor = (area, level) =>
+  area ? Math.floor(Math.min((area.w - 24) / level.cols, (area.h - 24) / level.rows)) : 40;
 const secondsSince = (t) => (now() - t) / 1000;
 
 /** A buddy's house: their face, and the number of bridges they want. */
-function Island({ island, index, cell, have, selected, target, dim, shake, onTap }) {
+function Island({ island, index, cell, have, selected, target, dim, shake }) {
   const shakeX = useSharedValue(0);
   useEffect(() => {
     if (!shake) return;
@@ -58,8 +76,7 @@ function Island({ island, index, cell, have, selected, target, dim, shake, onTap
         left: island.x * cell + (cell - size) / 2,
         top: island.y * cell + (cell - size) / 2,
       }}
-      onStartShouldSetResponder={() => true}
-      onResponderGrant={() => onTap(index)}
+      pointerEvents="none"
       accessibilityRole="button"
       accessibilityLabel={`Island ${index + 1}, wants ${island.n}, has ${have}`}
     >
@@ -188,28 +205,20 @@ function GridDots({ cols, rows, cell }) {
   return dots;
 }
 
-/** Dashed guides from the picked house to every house it can link to. */
-function Guides({ from, targets, islands, cell, width, height }) {
-  const A = islands[from];
+/** The rope that follows your finger while you swipe a bridge out. */
+function Rope({ from, to, cell, width, height, aiming }) {
   return (
     <Svg width={width} height={height} style={{ position: "absolute" }} pointerEvents="none">
-      {targets.map((t) => {
-        const B = islands[t.to];
-        return (
-          <Line
-            key={t.to}
-            x1={A.x * cell + cell / 2}
-            y1={A.y * cell + cell / 2}
-            x2={B.x * cell + cell / 2}
-            y2={B.y * cell + cell / 2}
-            stroke="#FFFFFF"
-            strokeWidth={4}
-            strokeDasharray="8 8"
-            strokeLinecap="round"
-            opacity={0.95}
-          />
-        );
-      })}
+      <Line
+        x1={from.x * cell + cell / 2}
+        y1={from.y * cell + cell / 2}
+        x2={to.x}
+        y2={to.y}
+        stroke={aiming ? "#FFB800" : "#FFFFFF"}
+        strokeWidth={6}
+        strokeLinecap="round"
+        opacity={0.9}
+      />
     </Svg>
   );
 }
@@ -220,7 +229,7 @@ export default function BuddyBridges() {
 
   const [levelIdx, setLevelIdx] = useState(null); // null = level select
   const [bridges, setBridges] = useState({});
-  const [picked, setPicked] = useState(-1);
+  const [drag, setDrag] = useState(null); // { from, x, y, aim } while swiping a bridge out
   const [shake, setShake] = useState(null);
   const [seconds, setSeconds] = useState(0);
   const [started, setStarted] = useState(false);
@@ -243,7 +252,7 @@ export default function BuddyBridges() {
   const startLevel = useCallback((i) => {
     setLevelIdx(i);
     setBridges({});
-    setPicked(-1);
+    setDrag(null);
     setSeconds(0);
     setStarted(false);
     setSolved(false);
@@ -251,31 +260,14 @@ export default function BuddyBridges() {
     sfx("go");
   }, []);
 
-  const tapIsland = (i) => {
-    if (solved) return;
-    if (picked < 0 || picked === i) {
-      setPicked(picked === i ? -1 : i);
-      haptic.select();
-      sfx("tap");
-      return;
-    }
-    const next = toggle(level.islands, bridges, picked, i, level.diagonal);
-    if (!next) {
-      // Not in line, blocked or crossing: pick the new island instead.
-      setShake({ i, n: now() });
-      setPicked(i);
-      haptic.error();
-      sfx("wrong");
-      return;
-    }
-    if (!started) {
-      setStarted(true);
-      startedAt.current = now();
-    }
+  const startClock = () => {
+    if (started) return;
+    setStarted(true);
+    startedAt.current = now();
+  };
+
+  const apply = (next) => {
     setBridges(next);
-    setPicked(-1);
-    haptic.tap();
-    sfx("slide");
     if (!isSolved(level.islands, next)) return;
     const time = Math.floor(secondsSince(startedAt.current));
     setSeconds(time);
@@ -287,11 +279,106 @@ export default function BuddyBridges() {
     setTimeout(() => setResult({ ...res, time }), 1200);
   };
 
+  // ---- the board gesture: swipe from a house to build, tap a bridge to remove ----
+  const grid = (x, y) => {
+    const c = cellFor(area, level);
+    return { gx: x / c - 0.5, gy: y / c - 0.5 };
+  };
+  const down = useRef({ x: 0, y: 0, ax: 0, ay: 0, from: -1 });
+
+  /** The house a swipe is heading for: the one under the finger, or the one it points at. */
+  const aimAt = (from, x, y) => {
+    const { gx, gy } = grid(x, y);
+    const under = islandAt(level.islands, gx, gy);
+    const reach = linkable(level.islands, bridges, from, level.diagonal).map((t) => t.to);
+    if (under >= 0 && under !== from && reach.includes(under)) return under;
+    const A = level.islands[from];
+    return targetFor(level.islands, bridges, from, gx - A.x, gy - A.y, level.diagonal);
+  };
+
+  const pan = usePanGesture({
+    runOnJS: true,
+    minDistance: 6,
+    // Measure from touch-down: the pan's translation only starts once it activates.
+    onBegin: (e) => {
+      const { gx, gy } = grid(e.x, e.y);
+      down.current = {
+        x: e.x,
+        y: e.y,
+        ax: e.absoluteX,
+        ay: e.absoluteY,
+        from: islandAt(level.islands, gx, gy),
+      };
+    },
+    onActivate: () => {
+      const d = down.current;
+      if (solved || d.from < 0) return;
+      setDrag({ from: d.from, x: d.x, y: d.y, aim: -1 });
+      haptic.select();
+    },
+    onUpdate: (e) => {
+      const d = down.current;
+      if (solved || d.from < 0) return;
+      const x = d.x + e.absoluteX - d.ax;
+      const y = d.y + e.absoluteY - d.ay;
+      const aim = aimAt(d.from, x, y);
+      setDrag((prev) => {
+        if (prev && prev.aim !== aim && aim >= 0) haptic.select();
+        return { from: d.from, x, y, aim };
+      });
+    },
+    onDeactivate: (e) => {
+      const d = down.current;
+      setDrag(null);
+      if (solved || d.from < 0) return;
+      const target = aimAt(d.from, d.x + e.absoluteX - d.ax, d.y + e.absoluteY - d.ay);
+      if (target < 0) {
+        sfx("select");
+        return;
+      }
+      const next = addBridge(level.islands, bridges, d.from, target, level.diagonal);
+      if (!next) {
+        // Already two bridges there.
+        setShake({ i: target, n: now() });
+        haptic.error();
+        sfx("wrong");
+        return;
+      }
+      startClock();
+      haptic.tap();
+      sfx("slide");
+      apply(next);
+    },
+  });
+
+  const tap = useTapGesture({
+    runOnJS: true,
+    onActivate: (e) => {
+      if (solved) return;
+      const { gx, gy } = grid(e.x, e.y);
+      const house = islandAt(level.islands, gx, gy);
+      if (house >= 0) {
+        // Houses are for swiping from: a little nudge says so.
+        setShake({ i: house, n: now() });
+        haptic.select();
+        sfx("tap");
+        return;
+      }
+      const key = bridgeAt(level.islands, bridges, gx, gy, 0.35);
+      if (!key) return;
+      startClock();
+      haptic.tap();
+      sfx("whoosh");
+      apply(removeBridge(bridges, key));
+    },
+  });
+  const gesture = useExclusiveGestures(pan, tap);
+
   if (level == null) {
     return (
       <LevelSelectScreen
         game={GAME}
-        blurb="Tap a house to see where it can build, then tap a glowing house to lay a bridge (tap again for two). From level 6 bridges can go diagonally too!"
+        blurb="Swipe from one house to another to build a bridge (swipe again for two); tap a bridge to remove it. From level 6 bridges can go diagonally too!"
         levelNames={LEVEL_NAMES}
         progress={progress}
         onPick={startLevel}
@@ -299,12 +386,10 @@ export default function BuddyBridges() {
     );
   }
 
-  const cell = area
-    ? Math.floor(Math.min((area.w - 24) / level.cols, (area.h - 24) / level.rows))
-    : 40;
+  const cell = cellFor(area, level);
   const have = degrees(level.islands, bridges);
-  // Where the picked house can build: the nearest house in each open direction.
-  const targets = picked >= 0 ? linkable(level.islands, bridges, picked, level.diagonal) : [];
+  // While swiping: the houses this one can reach get a + badge.
+  const targets = drag ? linkable(level.islands, bridges, drag.from, level.diagonal) : [];
   const targetIds = new Set(targets.map((t) => t.to));
 
   return (
@@ -329,13 +414,13 @@ export default function BuddyBridges() {
           </View>
         </View>
         <Text className="font-body-bold text-xs text-ink-soft">
-          {picked >= 0
+          {drag
             ? targets.length
-              ? "Tap a glowing + house to build a bridge to it"
-              : "No free way from this house: tap another one"
+              ? "Let go on a + house to build a bridge"
+              : "No free way from this house"
             : started
-              ? "Bridges can't cross. Tap a link again for two, a third time to remove"
-              : "Tap a house to see where it can build · clock starts on the first bridge"}
+              ? "Swipe again for a double bridge · tap a bridge to remove it"
+              : "Swipe from one house to another to build a bridge"}
         </Text>
       </View>
 
@@ -364,45 +449,49 @@ export default function BuddyBridges() {
                 colors={["#7FD3F2", "#4FB0E6"]}
                 style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
               />
-              <View style={{ width: cell * level.cols, height: cell * level.rows }}>
-                <GridDots cols={level.cols} rows={level.rows} cell={cell} />
-                {picked >= 0 && (
-                  <Guides
-                    from={picked}
-                    targets={targets}
-                    islands={level.islands}
-                    cell={cell}
-                    width={cell * level.cols}
-                    height={cell * level.rows}
-                  />
-                )}
-                {Object.entries(bridges).map(([k, count]) => {
-                  const [a, b] = k.split("-").map(Number);
-                  return (
-                    <Bridge
-                      key={k}
-                      a={level.islands[a]}
-                      b={level.islands[b]}
-                      count={count}
+              <GestureDetector gesture={gesture}>
+                <View
+                  accessibilityLabel="Bridge board"
+                  style={{ width: cell * level.cols, height: cell * level.rows }}
+                >
+                  <GridDots cols={level.cols} rows={level.rows} cell={cell} />
+                  {Object.entries(bridges).map(([k, count]) => {
+                    const [a, b] = k.split("-").map(Number);
+                    return (
+                      <Bridge
+                        key={k}
+                        a={level.islands[a]}
+                        b={level.islands[b]}
+                        count={count}
+                        cell={cell}
+                      />
+                    );
+                  })}
+                  {level.islands.map((island, i) => (
+                    <Island
+                      key={i}
+                      island={island}
+                      index={i}
                       cell={cell}
+                      have={have[i]}
+                      selected={drag?.from === i}
+                      target={targetIds.has(i)}
+                      dim={false}
+                      shake={shake?.i === i ? shake.n : null}
                     />
-                  );
-                })}
-                {level.islands.map((island, i) => (
-                  <Island
-                    key={i}
-                    island={island}
-                    index={i}
-                    cell={cell}
-                    have={have[i]}
-                    selected={picked === i}
-                    target={targetIds.has(i)}
-                    dim={picked >= 0 && picked !== i && !targetIds.has(i)}
-                    shake={shake?.i === i ? shake.n : null}
-                    onTap={tapIsland}
-                  />
-                ))}
-              </View>
+                  ))}
+                  {drag && (
+                    <Rope
+                      from={level.islands[drag.from]}
+                      to={{ x: drag.x, y: drag.y }}
+                      aiming={drag.aim >= 0}
+                      cell={cell}
+                      width={cell * level.cols}
+                      height={cell * level.rows}
+                    />
+                  )}
+                </View>
+              </GestureDetector>
             </View>
           </Animated.View>
         )}

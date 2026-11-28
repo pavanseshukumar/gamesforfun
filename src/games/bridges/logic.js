@@ -212,3 +212,69 @@ export function makePuzzle(cols, rows, count, seed, diagonal = false) {
 
 /** Seconds for 3 stars: about six seconds per island (a little more with diagonals). */
 export const goalFor = (count, diagonal = false) => ceil5(count * (diagonal ? 7 : 6) + 10);
+
+/** Adds one bridge a–b (up to two). Returns new bridges, or null if not allowed. */
+export function addBridge(islands, bridges, a, b, diagonal = false) {
+  const k = pairKey(a, b);
+  const n = bridges[k] ?? 0;
+  if (n >= 2) return null;
+  if (!n && !canLink(islands, bridges, a, b, diagonal)) return null;
+  return { ...bridges, [k]: n + 1 };
+}
+
+/** Removes the link `key` completely. */
+export function removeBridge(bridges, key) {
+  const next = { ...bridges };
+  delete next[key];
+  return next;
+}
+
+/**
+ * Which house a swipe from house `a` is aiming at: the reachable house whose
+ * direction is closest to the swipe (within 30°). (vx, vy) is the swipe in
+ * grid units. Returns an island index or -1.
+ */
+export function targetFor(islands, bridges, a, vx, vy, diagonal = false) {
+  const len = Math.hypot(vx, vy);
+  if (len < 0.4) return -1;
+  let best = -1;
+  let bestCos = Math.cos(Math.PI / 6);
+  for (const t of linkable(islands, bridges, a, diagonal)) {
+    const c = (vx * t.dx + vy * t.dy) / (len * Math.hypot(t.dx, t.dy));
+    if (c > bestCos) {
+      bestCos = c;
+      best = t.to;
+    }
+  }
+  return best;
+}
+
+/**
+ * The built link nearest to point (x, y) (grid units, house centres at whole
+ * numbers), if it's within `reach`. Returns its key or null.
+ */
+export function bridgeAt(islands, bridges, x, y, reach = 0.3) {
+  let best = null;
+  let bestD = reach;
+  for (const key of Object.keys(bridges)) {
+    const [p, q] = key.split("-").map(Number);
+    const A = islands[p];
+    const B = islands[q];
+    const dx = B.x - A.x;
+    const dy = B.y - A.y;
+    const t = Math.max(0, Math.min(1, ((x - A.x) * dx + (y - A.y) * dy) / (dx * dx + dy * dy)));
+    // Not on the houses themselves.
+    if (t * Math.hypot(dx, dy) < 0.4 || (1 - t) * Math.hypot(dx, dy) < 0.4) continue;
+    const d = Math.hypot(x - (A.x + t * dx), y - (A.y + t * dy));
+    if (d <= bestD) {
+      bestD = d;
+      best = key;
+    }
+  }
+  return best;
+}
+
+/** The house at point (x, y) in grid units, or -1. */
+export function islandAt(islands, x, y, reach = 0.45) {
+  return islands.findIndex((i) => Math.hypot(i.x - x, i.y - y) <= reach);
+}
