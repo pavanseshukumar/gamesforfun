@@ -7,6 +7,7 @@ import { CHALLENGES } from "./challenges";
 import { LEVEL_COUNT as BRIDGE_COUNT } from "./bridges/levels";
 import { LEVEL_NAMES as LIGHT_LEVELS } from "./lights/levels";
 import { LEVEL_NAMES as MAZE_LEVELS } from "./maze/levels";
+import { LEVEL_COUNT as MIRROR_COUNT } from "./mirrors/levels";
 import { LEVEL_NAMES as PAINT_LEVELS } from "./paint/levels";
 import { LEVEL_NAMES as PIPE_LEVELS } from "./pipes/levels";
 import { LEVEL_COUNT as SHAPE_COUNT } from "./shapes/levels";
@@ -21,6 +22,7 @@ const LEVEL_GAMES = {
   paint: PAINT_LEVELS.length,
   bridges: BRIDGE_COUNT,
   shapes: SHAPE_COUNT,
+  mirrors: MIRROR_COUNT,
 };
 
 /** Number of levels a game has (level games and challenge levels alike). */

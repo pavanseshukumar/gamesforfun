@@ -334,6 +334,19 @@ export const ALL_GAMES = [
     lowerIsBetter: false,
   },
   {
+    id: "mirrors",
+    category: "puzzle",
+    route: "/games/mirrors",
+    title: "Mirror Lights",
+    tagline: "Bounce the light to wake every buddy",
+    emoji: "🔦",
+    mascot: "hoot",
+    colors: ["#9C8CFF", "#5B5FE0"],
+    accent: "#5550D6",
+    unit: "stars",
+    lowerIsBetter: false,
+  },
+  {
     // The daily puzzle has its own banner on Home, so it stays out of the
     // carousel and quick play. Its mascot changes every day.
     id: "daily",

@@ -100,11 +100,11 @@ Docs: https://docs.expo.dev/eas/index.md
   and `navigateToTab(routeKey)`, with no `navigation` object. See `components/TabBar.js`.
 - **Haptics:** always go through `src/lib/haptics.js` (respects the settings toggle, no-op on web).
 - **Level-based games** (Blob Launch, Picture Slider, Maze Dash, Pipe Flow, Light It Up, Path Painter,
-  Buddy Bridges, Shape Builder): use `components/LevelGrid.js` for the level
+  Buddy Bridges, Shape Builder, Mirror Lights): use `components/LevelGrid.js` for the level
   select and the store's `levels` slice (`recordLevel(gameId, n, stars, score)`), then call
   `recordGame(gameId, totalStars, …)` so "best" is total stars. Sliding-tile boards come from
   `src/games/sliding.js` (any N×N) and render with `components/SlidingBoard.js`.
-  Buddy Bridges and Shape Builder use the shared `components/LevelPuzzle.js`
+  Buddy Bridges, Shape Builder and Mirror Lights (`src/games/mirrors/logic.js`: `trace` follows the beam) use the shared `components/LevelPuzzle.js`
   (level select, `useLevelComplete`, `LevelDoneModal`) and build each level lazily with `getLevel(i)`.
   For drags, measure from the pan's `onBegin` absolute position: its translation only starts once it activates.
   Buddy Bridges uses one board gesture: swipe from a house (`targetFor` picks the house it aims at), tap a bridge
