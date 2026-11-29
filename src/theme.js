@@ -42,6 +42,7 @@ export const BACKDROPS = {
   bridges: ["#9FE3F2", "#CFF2FA", "#F0FCFF"],
   shapes: ["#BDEFA9", "#DEF8D2", "#F5FFF0"],
   mirrors: ["#B9B0FF", "#DCD7FF", "#F5F3FF"],
+  balloons: ["#9FDBFF", "#D2EEFF", "#F3FAFF"],
 };
 
 /** Shared soft shadow for white cards. */

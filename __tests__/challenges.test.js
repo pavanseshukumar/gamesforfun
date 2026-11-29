@@ -1,5 +1,6 @@
 import { CHALLENGES, starsFor, targetsText } from "../src/games/challenges";
 import { ALL_GAMES } from "../src/games/registry";
+import { BALLOON_DEFAULTS } from "../src/games/balloons/levels";
 import { BOUNCE_DEFAULTS } from "../src/games/bounce/levels";
 import { BURROW_DEFAULTS } from "../src/games/burrow/levels";
 import { COLOR_CATCH_DEFAULTS } from "../src/games/colorCatch/levels";
@@ -37,6 +38,7 @@ const DEFAULTS = {
   burrow: BURROW_DEFAULTS,
   shadow: SHADOW_DEFAULTS,
   spot: SPOT_DEFAULTS,
+  balloons: BALLOON_DEFAULTS,
 };
 
 describe.each(Object.entries(CHALLENGES))("%s challenge levels", (gameId, levels) => {

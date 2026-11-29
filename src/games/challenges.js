@@ -14,6 +14,7 @@
  * hook and the tests all read from this one place.
  */
 import { BALANCE_LEVELS } from "./balance/levels";
+import { BALLOON_LEVELS } from "./balloons/levels";
 import { BOUNCE_LEVELS } from "./bounce/levels";
 import { BURROW_LEVELS } from "./burrow/levels";
 import { COLOR_CATCH_LEVELS } from "./colorCatch/levels";
@@ -48,6 +49,7 @@ export const CHALLENGES = {
   parade: PARADE_LEVELS,
   burrow: BURROW_LEVELS,
   shadow: SHADOW_LEVELS,
+  balloons: BALLOON_LEVELS,
   spot: SPOT_LEVELS,
 };
 
