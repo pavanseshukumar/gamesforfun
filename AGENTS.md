@@ -61,9 +61,7 @@ Docs: https://docs.expo.dev/eas/index.md
 - **Gestures:** react-native-gesture-handler v3. Prefer the hook API (`usePanGesture`, …).
   For instant taps (reaction games), use the responder props (`onStartShouldSetResponder` +
   `onResponderGrant`) rather than `Pressable.onPressIn`, which can drop very short taps on web.
-- **Real-time games** (Bounce Buddy, Color Catch; Balloon Pop Party instead steps its React-free
-  `src/games/balloons/logic.js` in a `requestAnimationFrame` loop, like the physics games, and its
-  tests drive it with `autoPop`): keep the simulation in one shared value and
+- **Real-time games** (Bounce Buddy, Color Catch): keep the simulation in one shared value and
   step it in `useFrameCallback` with `sim.modify((s) => { "worklet"; ...; return s; })`. Render a
   fixed pool of sprites whose `useAnimatedStyle` reads from the sim, so React never re-renders per
   frame. Send discrete events (catch, land, game over) to JS with `scheduleOnRN` from
@@ -73,10 +71,6 @@ Docs: https://docs.expo.dev/eas/index.md
   Shadow Match and Where's Pom? under `src/games/{shadow,spot}/logic.js`):
   React-free rules with a test player (`autoHop`, `makeWaiter`) that checks every challenge level earns a
   star. The screen keeps the live game in a ref and draws from poses / a snapshot, never from the ref in render.
-- **Domino Dash** (`src/games/dominoes/world.js`) uses its own small domino model, not matter-js
-  (matter-js chains jam part-way): each domino pivots on its front bottom corner and leans on the
-  one it knocks. Tests check every level rings the bell with the right slots filled and not with
-  any one missing, so keep `2 * SPACING - DOMINO.w > DOMINO.h`.
 - **Physics games** (Blob Launch, Balance Buddy — `src/games/balance/world.js`, whose tests drive it with
   `autoBalance` and check every challenge level is clearable): simulation lives in a React-free module (`src/games/blob/world.js`,
   matter-js) so the app and the tests share it. The screen steps it at a fixed 60 Hz in a
@@ -106,7 +100,7 @@ Docs: https://docs.expo.dev/eas/index.md
   and `navigateToTab(routeKey)`, with no `navigation` object. See `components/TabBar.js`.
 - **Haptics:** always go through `src/lib/haptics.js` (respects the settings toggle, no-op on web).
 - **Level-based games** (Blob Launch, Picture Slider, Maze Dash, Pipe Flow, Light It Up, Path Painter,
-  Buddy Bridges, Shape Builder, Mirror Lights, Domino Dash): use `components/LevelGrid.js` for the level
+  Buddy Bridges, Shape Builder, Mirror Lights): use `components/LevelGrid.js` for the level
   select and the store's `levels` slice (`recordLevel(gameId, n, stars, score)`), then call
   `recordGame(gameId, totalStars, …)` so "best" is total stars. Sliding-tile boards come from
   `src/games/sliding.js` (any N×N) and render with `components/SlidingBoard.js`.

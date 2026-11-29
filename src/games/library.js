@@ -5,7 +5,6 @@
 import { LEVELS as BLOB_LEVELS } from "./blob/levels";
 import { CHALLENGES } from "./challenges";
 import { LEVEL_COUNT as BRIDGE_COUNT } from "./bridges/levels";
-import { LEVEL_COUNT as DOMINO_COUNT } from "./dominoes/levels";
 import { LEVEL_NAMES as LIGHT_LEVELS } from "./lights/levels";
 import { LEVEL_NAMES as MAZE_LEVELS } from "./maze/levels";
 import { LEVEL_COUNT as MIRROR_COUNT } from "./mirrors/levels";
@@ -24,7 +23,6 @@ const LEVEL_GAMES = {
   bridges: BRIDGE_COUNT,
   shapes: SHAPE_COUNT,
   mirrors: MIRROR_COUNT,
-  dominoes: DOMINO_COUNT,
 };
 
 /** Number of levels a game has (level games and challenge levels alike). */
