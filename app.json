@@ -17,7 +17,12 @@
         "backgroundImage": "./assets/android-icon-background.png",
         "monochromeImage": "./assets/android-icon-monochrome.png"
       },
-      "package": "com.playzo.app"
+      "package": "com.playzo.app",
+      "blockedPermissions": [
+        "android.permission.RECORD_AUDIO",
+        "android.permission.FOREGROUND_SERVICE",
+        "android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"
+      ]
     },
     "web": {
       "favicon": "./assets/favicon.png",
@@ -39,6 +44,12 @@
       "expo-audio"
     ],
     "scheme": "playzo",
-    "backgroundColor": "#FFA3D4"
+    "backgroundColor": "#FFA3D4",
+    "extra": {
+      "eas": {
+        "projectId": "a2f647a6-3130-4b83-a4e4-3d3adf78d318"
+      }
+    },
+    "owner": "pavan31s-team"
   }
 }
