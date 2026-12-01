@@ -40,3 +40,6 @@ yarn-error.*
 /ios
 /android
 dist-artifact/
+
+# Personal Claude Code settings
+.claude/settings.local.json

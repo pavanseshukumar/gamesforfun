@@ -1,0 +1,460 @@
+import { Ionicons } from "@expo/vector-icons";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ScrollView, Text, useWindowDimensions, View } from "react-native";
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  FadeOut,
+  useAnimatedRef,
+  useAnimatedScrollHandler,
+  useSharedValue,
+} from "react-native-reanimated";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+
+import { IconButton } from "../../components/Buttons";
+import Swatch from "../../components/dressup/Swatch";
+import Mascot, { MASCOTS } from "../../components/Mascot";
+import BuddyField, { BUDDY_ORDER, TAGLINES, toneFor } from "../../components/onboarding/BuddyField";
+import PressableScale from "../../components/PressableScale";
+import useOutfit from "../../games/useOutfit";
+import { isUnlocked, itemById, ITEMS, needText, progressTo, SLOTS } from "../../games/wardrobe";
+import { haptic } from "../../lib/haptics";
+import { DURATION, settle } from "../../lib/motion";
+import { sfx } from "../../lib/sound";
+import { useGameStore } from "../../store/useGameStore";
+import { cardShadow, display, INK } from "../../theme";
+
+const GAP = 10;
+const LAST = BUDDY_ORDER.length - 1;
+const TRY_ON_MS = 2600; // how long a locked item stays on for a look
+
+/** A worn item as a white chip; tapping it takes the item off. */
+function WornChip({ item, onRemove }) {
+  return (
+    <PressableScale
+      onPress={onRemove}
+      accessibilityRole="button"
+      accessibilityLabel={`Take off ${item.name}`}
+    >
+      <View
+        style={cardShadow}
+        className="flex-row items-center rounded-full bg-white py-1.5 pl-3 pr-2"
+      >
+        <Text className="font-body-bold text-xs text-ink">{item.name}</Text>
+        <View className="ml-1.5 h-5 w-5 items-center justify-center rounded-full bg-[#F1EEF6]">
+          <Ionicons name="close" size={12} color={INK} />
+        </View>
+      </View>
+    </PressableScale>
+  );
+}
+
+/** Round white button at the stage's edge: steps to the previous / next buddy (as in the intro). */
+function Arrow({ dir, onPress, hidden }) {
+  return (
+    <View
+      pointerEvents={hidden ? "none" : "auto"}
+      style={{ position: "absolute", opacity: hidden ? 0 : 1, [dir < 0 ? "left" : "right"]: 14 }}
+    >
+      <PressableScale
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={dir < 0 ? "Previous buddy" : "Next buddy"}
+      >
+        <View
+          className="h-12 w-12 items-center justify-center rounded-full"
+          style={[{ backgroundColor: "rgba(255,255,255,0.88)" }, cardShadow]}
+        >
+          <Ionicons name={dir < 0 ? "chevron-back" : "chevron-forward"} size={22} color={INK} />
+        </View>
+      </PressableScale>
+    </View>
+  );
+}
+
+/**
+ * The fitting room's stage, like the intro: swipe (or tap the arrows or dots)
+ * to meet each buddy on the podium, already wearing your outfit. The screen
+ * floods to that buddy's colour as you swipe; landing on one makes it yours.
+ */
+function BuddyPager({
+  index,
+  outfit,
+  trial,
+  stats,
+  cheer,
+  width,
+  size,
+  progress,
+  committed, // index of the buddy the player has
+  onIndex,
+}) {
+  const scroller = useAnimatedRef();
+  const dragging = useRef(false);
+  // Keep the stage on the saved buddy whenever it changes.
+  useEffect(() => {
+    scroller.current?.scrollTo({ x: committed * width, animated: true });
+  }, [committed, width, scroller]);
+  const onScroll = useAnimatedScrollHandler((e) => {
+    progress.set(Math.min(LAST, Math.max(0, e.contentOffset.x / width)));
+  });
+  const goTo = (i) => {
+    const next = Math.min(LAST, Math.max(0, i));
+    haptic.select();
+    onIndex(next); // the stage glides there once the buddy changes
+  };
+  const key = BUDDY_ORDER[index];
+  const tone = toneFor(key);
+  const stageH = size * 1.32;
+
+  return (
+    <View>
+      <View style={{ height: stageH, justifyContent: "center" }}>
+        <Animated.ScrollView
+          ref={scroller}
+          horizontal
+          pagingEnabled
+          showsHorizontalScrollIndicator={false}
+          onScroll={onScroll}
+          // Only a finished swipe changes the buddy, never a scroll during layout.
+          // Only a finger swipe changes the buddy: layout and programmatic scrolls never do.
+          onScrollBeginDrag={() => {
+            dragging.current = true;
+          }}
+          onMomentumScrollEnd={(e) => {
+            if (!dragging.current) return;
+            dragging.current = false;
+            const x = e.nativeEvent.contentOffset.x;
+            // A vertical scroll that brushes the stage barely moves it: only a real
+            // swipe (half a page or more) picks a new buddy; anything less snaps back.
+            if (Math.abs(x - committed * width) < width * 0.5) {
+              scroller.current?.scrollTo({ x: committed * width, animated: true });
+              return;
+            }
+            onIndex(Math.min(LAST, Math.max(0, Math.round(x / width))));
+          }}
+          scrollEventThrottle={16}
+          contentOffset={{ x: committed * width, y: 0 }}
+          // After any layout pass, show the player's own buddy.
+          onLayout={() => scroller.current?.scrollTo({ x: committed * width, animated: false })}
+        >
+          {BUDDY_ORDER.map((k, i) => {
+            const here = i === index;
+            return (
+              <View
+                key={k}
+                style={{ width, height: stageH, alignItems: "center", justifyContent: "flex-end" }}
+                accessibilityElementsHidden={!here}
+                importantForAccessibility={here ? "auto" : "no-hide-descendants"}
+              >
+                {/* the podium */}
+                <View
+                  style={{
+                    position: "absolute",
+                    bottom: 0,
+                    width: size * 1.2,
+                    height: size * 0.26,
+                    borderRadius: size,
+                    backgroundColor: "rgba(255,255,255,0.9)",
+                  }}
+                />
+                <View
+                  style={{
+                    position: "absolute",
+                    bottom: size * 0.07,
+                    width: size * 0.9,
+                    height: size * 0.11,
+                    borderRadius: size,
+                    backgroundColor: "rgba(20,20,40,0.08)",
+                  }}
+                />
+                <View style={{ marginBottom: size * 0.08 }}>
+                  <Mascot
+                    variant={k}
+                    size={size}
+                    mood={here && (cheer || trial) ? "cheer" : "happy"}
+                    outfit={outfit}
+                    animated={Math.abs(i - index) <= 1}
+                  />
+                </View>
+              </View>
+            );
+          })}
+        </Animated.ScrollView>
+        <Arrow dir={-1} onPress={() => goTo(index - 1)} hidden={index === 0} />
+        <Arrow dir={1} onPress={() => goTo(index + 1)} hidden={index === LAST} />
+      </View>
+
+      <View style={{ alignItems: "center", paddingHorizontal: 24, marginTop: 8 }}>
+        <Animated.View key={key} entering={FadeIn.duration(220)} style={{ alignItems: "center" }}>
+          <Text style={[display(40), { color: tone }]} accessibilityLiveRegion="polite">
+            {MASCOTS[key].name}
+          </Text>
+        </Animated.View>
+        <View style={{ minHeight: 48, justifyContent: "center" }}>
+          {trial ? (
+            <Animated.View
+              key={trial.id}
+              entering={FadeInDown.duration(220)}
+              exiting={FadeOut.duration(180)}
+            >
+              <View
+                style={cardShadow}
+                className="flex-row items-center rounded-2xl bg-ink px-4 py-2.5"
+              >
+                <Ionicons name="lock-closed" size={14} color="#FFFFFF" />
+                <View className="ml-2">
+                  <Text className="font-body-black text-sm text-white">Trying on {trial.name}</Text>
+                  <Text className="font-body-semi text-xs text-white" style={{ opacity: 0.8 }}>
+                    Unlocks at {needText(trial.need)} · {Math.round(progressTo(trial, stats) * 100)}
+                    % there
+                  </Text>
+                </View>
+              </View>
+            </Animated.View>
+          ) : (
+            <Text
+              className="text-center font-body-semi text-base"
+              style={{ color: tone, opacity: 0.8 }}
+            >
+              {TAGLINES[key]}
+            </Text>
+          )}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+export default function DressUp() {
+  const { width } = useWindowDimensions();
+  const avatar = useGameStore((s) => s.avatar);
+  const insets = useSafeAreaInsets();
+  const setAvatar = useGameStore((s) => s.setAvatar);
+  const setOutfitItem = useGameStore((s) => s.setOutfitItem);
+  const { outfit, stats } = useOutfit();
+
+  const [slot, setSlot] = useState("hat");
+  const [cheer, setCheer] = useState(0); // bumps on every change: the buddy cheers briefly
+  const [trial, setTrial] = useState(null); // a locked item being tried on for a moment
+  const trialTimer = useRef(null);
+
+  useEffect(() => {
+    if (!cheer) return undefined;
+    const id = setTimeout(() => setCheer(0), 1300);
+    return () => clearTimeout(id);
+  }, [cheer]);
+  useEffect(() => () => clearTimeout(trialTimer.current), []);
+
+  const unlockedCount = useMemo(() => ITEMS.filter((i) => isUnlocked(i, stats)).length, [stats]);
+  const shown = trial ? { ...outfit, [trial.slot]: trial.id } : outfit;
+  const worn = SLOTS.map((s) => itemById(outfit[s.id])).filter(Boolean);
+  const items = [null, ...ITEMS.filter((i) => i.slot === slot)];
+
+  // Phones: three swatches across. Tablets: a wider drawer with five across.
+  const columns = width >= 700 ? 5 : 3;
+  const inner = Math.min(width, columns === 5 ? 820 : 560) - 40;
+  const swatchW = Math.floor((inner - 28 - GAP * (columns - 1)) / columns);
+  const buddySize = Math.min(230, width * 0.54);
+
+  // The stage pages through the cast; the field floods between buddy colours.
+  const index = Math.max(0, BUDDY_ORDER.indexOf(avatar));
+  const progress = useSharedValue(index);
+  const tone = toneFor(BUDDY_ORDER[index]);
+
+  const endTrial = () => {
+    clearTimeout(trialTimer.current);
+    setTrial(null);
+  };
+
+  const wear = (s, id) => {
+    endTrial();
+    setOutfitItem(s, id);
+    haptic.success();
+    sfx(id ? "star" : "select");
+    setCheer((c) => c + 1);
+  };
+
+  // The saved buddy is the one truth: name, dots and colour follow it.
+  const onIndex = (i) => {
+    progress.set(settle(i, DURATION.base));
+    if (BUDDY_ORDER[i] === avatar) return;
+    endTrial();
+    setAvatar(BUDDY_ORDER[i]);
+    setCheer((c) => c + 1);
+  };
+
+  const choose = (item) => {
+    if (item && !isUnlocked(item, stats)) {
+      // Try it on for a moment, so the child sees what they're playing for.
+      clearTimeout(trialTimer.current);
+      setTrial(item);
+      haptic.select();
+      sfx("whoosh");
+      trialTimer.current = setTimeout(() => setTrial(null), TRY_ON_MS);
+      return;
+    }
+    const id = item?.id ?? null;
+    // Tapping what's worn takes it off again.
+    wear(slot, outfit[slot] === id ? null : id);
+  };
+
+  return (
+    <BuddyField progress={progress} lightTop="24%">
+      <ScrollView
+        style={{ paddingTop: insets.top }}
+        // Room for the floating tab bar, so the drawer's last row ends clear of it.
+        contentContainerStyle={{ paddingBottom: insets.bottom + 150 }}
+        showsVerticalScrollIndicator={false}
+      >
+        <Animated.View entering={FadeInDown.duration(400)}>
+          <View className="flex-row items-center justify-between px-5 pt-2">
+            <Text style={[display(44), { color: tone }]} accessibilityRole="header">
+              Dress up
+            </Text>
+            <View className="flex-row items-center gap-2">
+              <View
+                style={cardShadow}
+                className="flex-row items-center rounded-full bg-white px-3.5 py-2"
+                accessibilityLabel={`${unlockedCount} of ${ITEMS.length} items unlocked`}
+              >
+                <Ionicons name="shirt" size={15} color="#8A5CFF" />
+                <Text className="ml-1.5 font-body-black text-sm text-ink">
+                  {unlockedCount}
+                  <Text className="font-body-bold text-ink-mute"> / {ITEMS.length}</Text>
+                </Text>
+              </View>
+              <IconButton
+                icon="refresh"
+                label="Take everything off"
+                onPress={() => {
+                  endTrial();
+                  for (const s of SLOTS) setOutfitItem(s.id, null);
+                  setCheer((c) => c + 1);
+                }}
+              />
+            </View>
+          </View>
+        </Animated.View>
+
+        <Animated.View entering={FadeIn.duration(450).delay(80)}>
+          <BuddyPager
+            index={index}
+            outfit={shown}
+            trial={trial}
+            stats={stats}
+            cheer={cheer}
+            width={width}
+            size={buddySize}
+            progress={progress}
+            committed={index}
+            onIndex={onIndex}
+          />
+        </Animated.View>
+
+        <View className="mt-3 flex-row flex-wrap justify-center gap-2 px-5">
+          {worn.length
+            ? worn.map((item) => (
+                <WornChip key={item.id} item={item} onRemove={() => wear(item.slot, null)} />
+              ))
+            : null}
+        </View>
+
+        {/* The wardrobe drawer */}
+        <Animated.View
+          entering={FadeInDown.duration(400).delay(160)}
+          style={{ alignItems: "center" }}
+        >
+          <View
+            style={[
+              {
+                width: inner,
+                marginTop: 14,
+                padding: 14,
+                borderRadius: 34,
+                backgroundColor: "#FFFFFF",
+              },
+              cardShadow,
+            ]}
+          >
+            {/* Inline radii: NativeWind classes that change with state can drop on device. */}
+            <View
+              style={{
+                flexDirection: "row",
+                padding: 5,
+                borderRadius: 999,
+                backgroundColor: "#F3EEFB",
+              }}
+            >
+              {SLOTS.map((s) => {
+                const on = s.id === slot;
+                const all = ITEMS.filter((i) => i.slot === s.id);
+                const open = all.filter((i) => isUnlocked(i, stats)).length;
+                return (
+                  <PressableScale
+                    key={s.id}
+                    onPress={() => setSlot(s.id)}
+                    accessibilityRole="tab"
+                    accessibilityState={{ selected: on }}
+                    style={{ flex: 1 }}
+                  >
+                    <View style={{ alignItems: "center", paddingVertical: 9 }}>
+                      {/* The selected pill is its own layer, mounted only when selected:
+                          Android drops the corner radius when a view that was drawn
+                          without a background gains one later. */}
+                      {on && (
+                        <View
+                          style={{
+                            position: "absolute",
+                            top: 0,
+                            bottom: 0,
+                            left: 0,
+                            right: 0,
+                            borderRadius: 999,
+                            backgroundColor: INK,
+                          }}
+                        />
+                      )}
+                      <Text className={`font-body-black text-sm ${on ? "text-white" : "text-ink"}`}>
+                        {s.label}
+                      </Text>
+                      <Text
+                        className={`font-body-bold text-[11px] ${on ? "text-white" : "text-ink-mute"}`}
+                        style={{ opacity: on ? 0.75 : 1 }}
+                      >
+                        {open}/{all.length}
+                      </Text>
+                    </View>
+                  </PressableScale>
+                );
+              })}
+            </View>
+
+            <View
+              key={slot}
+              style={{ flexDirection: "row", flexWrap: "wrap", gap: GAP, marginTop: 14 }}
+            >
+              {items.map((item, i) => (
+                <Animated.View
+                  key={item?.id ?? "none"}
+                  entering={FadeIn.duration(220).delay(30 * i)}
+                >
+                  <Swatch
+                    item={item}
+                    slot={slot}
+                    avatar={avatar}
+                    width={swatchW}
+                    worn={(outfit[slot] ?? null) === (item?.id ?? null)}
+                    unlocked={!item || isUnlocked(item, stats)}
+                    progress={item ? progressTo(item, stats) : 1}
+                    onPress={() => choose(item)}
+                  />
+                </Animated.View>
+              ))}
+            </View>
+          </View>
+        </Animated.View>
+      </ScrollView>
+    </BuddyField>
+  );
+}

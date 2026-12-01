@@ -5,7 +5,6 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withDelay,
-  withSpring,
   withTiming,
   ZoomIn,
 } from "react-native-reanimated";
@@ -25,6 +24,7 @@ import { haptic } from "../../lib/haptics";
 import { sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
 import { cardShadow, display } from "../../theme";
+import { settle } from "../../lib/motion";
 
 const GAME = getGame("pipes");
 // Stable fallback: a fresh {} per render would make the store selector loop forever.
@@ -87,7 +87,7 @@ function Tile({ base, turns, size, wetOrder, kind, locked, onPress }) {
   const wet = useSharedValue(wetOrder >= 0 ? 1 : 0);
 
   useEffect(() => {
-    angle.set(withSpring(turns * 90, { damping: 14, stiffness: 220 }));
+    angle.set(settle(turns * 90));
   }, [turns, angle]);
   useEffect(() => {
     // Water runs outward from the tap: each pipe fills a beat after the one before.
@@ -322,7 +322,7 @@ export default function PipeFlow() {
         onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       >
         {tile > 0 && (
-          <Animated.View entering={ZoomIn.springify().damping(14)} key={levelIdx}>
+          <Animated.View entering={ZoomIn} key={levelIdx}>
             <View
               style={[
                 {

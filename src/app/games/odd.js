@@ -8,7 +8,6 @@ import Animated, {
   useSharedValue,
   withRepeat,
   withSequence,
-  withSpring,
   withTiming,
   ZoomIn,
 } from "react-native-reanimated";
@@ -28,6 +27,7 @@ import { createRng } from "../../lib/random";
 import { popFor, sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
 import { cardShadow, display } from "../../theme";
+import { settle } from "../../lib/motion";
 
 const GAME = getGame("odd");
 const METRIC_UNITS = { score: "pts", correct: "right", streak: "in a row" };
@@ -51,7 +51,7 @@ function Card({ card, size, onTap, reveal, index }) {
       );
     }
     if (reveal === "right") {
-      pop.set(withSequence(withTiming(1.08, { duration: 90 }), withSpring(1, { damping: 10 })));
+      pop.set(withSequence(withTiming(1.08, { duration: 90 }), settle(1)));
     }
   }, [reveal, pop, shake]);
   const style = useAnimatedStyle(() => ({
@@ -117,7 +117,7 @@ function StartPanel({ onPress, challenge }) {
   const style = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
   return (
     <View style={{ alignItems: "center", paddingHorizontal: 24 }}>
-      <Animated.View entering={ZoomIn.springify().damping(11)}>
+      <Animated.View entering={ZoomIn}>
         <Mascot variant={GAME.mascot} size={140} mood="wow" />
       </Animated.View>
       <Text style={[display(44), { marginTop: 6 }]}>Ready?</Text>

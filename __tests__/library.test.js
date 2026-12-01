@@ -2,11 +2,12 @@ import { arrange, levelCountFor, progressFor, totalLevelCount } from "../src/gam
 import { ARCADE, CATEGORIES } from "../src/games/registry";
 
 describe("game library", () => {
-  test("every arcade game has a known category and some levels", () => {
+  test("every arcade game has a known category and some levels (or plays endless)", () => {
     const ids = CATEGORIES.map((c) => c.id);
     for (const g of ARCADE) {
       expect(ids).toContain(g.category);
-      expect(levelCountFor(g.id)).toBeGreaterThan(0);
+      if (g.endless) expect(levelCountFor(g.id)).toBe(0);
+      else expect(levelCountFor(g.id)).toBeGreaterThan(0);
     }
     for (const c of ids) expect(ARCADE.some((g) => g.category === c)).toBe(true);
     expect(totalLevelCount(ARCADE)).toBeGreaterThanOrEqual(150);
@@ -35,6 +36,31 @@ describe("game library", () => {
     const recent = arrange(ARCADE, { lastPlayed: { maze: 200, pipes: 100 } }, { sort: "recent" });
     expect(recent.slice(0, 2).map((g) => g.id)).toEqual(["maze", "pipes"]);
     expect(recent).toHaveLength(ARCADE.length);
+  });
+
+  test("the spotlight favours untried games, holds for a day and changes the next", () => {
+    const { spotlightFor } = require("../src/games/library");
+    const played = Object.fromEntries(ARCADE.slice(1).map((g, i) => [g.id, 1 + i]));
+    const state = { plays: played, lastPlayed: played };
+    // The one game never played leads, then the one played longest ago.
+    expect(spotlightFor(ARCADE, state, "2026-12-01").map((g) => g.id)).toEqual([
+      ARCADE[0].id,
+      ARCADE[1].id,
+      ARCADE[2].id,
+    ]);
+    const a = spotlightFor(ARCADE, {}, "2026-12-01");
+    expect(spotlightFor(ARCADE, {}, "2026-12-01")).toEqual(a);
+    expect(a).toHaveLength(3);
+    const week = ["02", "03", "04", "05", "06"].map((d) =>
+      spotlightFor(ARCADE, {}, `2026-12-${d}`),
+    );
+    expect(week.some((picks) => picks[0].id !== a[0].id)).toBe(true);
+  });
+
+  test("recently played lists played games, newest first", () => {
+    const { recentlyPlayed } = require("../src/games/library");
+    const r = recentlyPlayed(ARCADE, { lastPlayed: { maze: 5, pipes: 9, memory: 0 } });
+    expect(r.map((g) => g.id)).toEqual(["pipes", "maze"]);
   });
 });
 

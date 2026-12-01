@@ -1,4 +1,18 @@
-// Shared motion tokens so the whole app moves with one personality.
-export const SPRING = { damping: 14, stiffness: 220, mass: 0.6 };
-export const SOFT_SPRING = { damping: 18, stiffness: 140 };
-export const BOUNCY = { damping: 8, stiffness: 260, mass: 0.6 };
+import { Easing, ReduceMotion, withTiming } from "react-native-reanimated";
+
+// Shared motion tokens so the whole app moves with one personality: things glide
+// and ease into place. No springs, overshoot or wobble anywhere.
+export const DURATION = { fast: 120, base: 220, slow: 500 };
+
+/**
+ * Animate to `to` with a smooth ease-out. Works on the JS and UI threads, and
+ * jumps straight to the end when the OS asks for reduced motion.
+ */
+export function settle(to, duration = DURATION.base, callback) {
+  "worklet";
+  return withTiming(
+    to,
+    { duration, easing: Easing.out(Easing.cubic), reduceMotion: ReduceMotion.System },
+    callback,
+  );
+}

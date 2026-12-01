@@ -1,9 +1,9 @@
 import { Pressable } from "react-native";
-import Animated, { useAnimatedStyle, useSharedValue, withSpring } from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 
 import { haptic } from "../lib/haptics";
 import { sfx } from "../lib/sound";
-import { SPRING } from "../lib/motion";
+import { DURATION, settle } from "../lib/motion";
 
 const AnimatedPressable = Animated.createAnimatedComponent(Pressable);
 
@@ -25,10 +25,10 @@ export default function PressableScale({
       {...rest}
       disabled={disabled}
       onPressIn={() => {
-        scale.set(withSpring(scaleTo, SPRING));
+        scale.set(settle(scaleTo, DURATION.fast));
       }}
       onPressOut={() => {
-        scale.set(withSpring(1, SPRING));
+        scale.set(settle(1, DURATION.fast));
       }}
       onPress={(e) => {
         if (hapticFeedback) {

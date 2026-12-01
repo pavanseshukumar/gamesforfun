@@ -7,7 +7,6 @@ import Animated, {
   Easing,
   useAnimatedStyle,
   useSharedValue,
-  withSequence,
   withTiming,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -17,11 +16,10 @@ import { haptic } from "../lib/haptics";
 import { sfx } from "../lib/sound";
 
 const TABS = {
-  // Each tab wears its screen's colour when open.
+  // Each tab wears its own colour when open.
   index: { icon: "home", label: "Home", color: "#FF4FA0" },
-  profile: { icon: "person", label: "Profile", color: "#3F86FF" },
-  awards: { icon: "trophy", label: "Trophies", color: "#1FB865" },
-  settings: { icon: "settings-sharp", label: "Settings", color: "#8A5CFF" },
+  games: { icon: "game-controller", label: "Games", color: "#2F6FF0" },
+  "dress-up": { icon: "shirt", label: "Dress up", color: "#8A4DF0" },
 };
 
 const BAR_H = 64;
@@ -31,7 +29,7 @@ const CANDY = ["#FF8CC6", "#C9A8FF", "#8FCBFF"]; // the cotton candy backdrop
 const SURFACE = "#FFFFFF";
 // Every tab-bar motion uses one smooth ease-in-out: no springs, no overshoot.
 const EASE = Easing.inOut(Easing.cubic);
-const FADE = { duration: 260, easing: EASE };
+const FADE = { duration: 200, easing: EASE };
 
 /** Soft, raised surface shared by the pill and the round button. */
 const surface = {
@@ -48,27 +46,15 @@ const surface = {
 
 /** One icon tab: the grey icon fades into a dark one when its screen is open. */
 function Tab({ name, focused, onPress }) {
+  // One calm colour fade, timed with the screens' crossfade; no squeeze or pulse.
   const on = useSharedValue(focused ? 1 : 0);
-  const pop = useSharedValue(1);
   useEffect(() => {
     on.set(withTiming(focused ? 1 : 0, FADE));
-    if (focused) {
-      pop.set(
-        withSequence(
-          withTiming(0.85, { duration: 130, easing: EASE }),
-          withTiming(1, { duration: 220, easing: EASE }),
-        ),
-      );
-    }
-  }, [focused, on, pop]);
-  const wrapStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
+  }, [focused, on]);
   const darkStyle = useAnimatedStyle(() => ({ opacity: on.value }));
   const greyStyle = useAnimatedStyle(() => ({ opacity: 1 - on.value }));
-  const dotStyle = useAnimatedStyle(() => ({
-    opacity: on.value,
-    transform: [{ scale: on.value }],
-  }));
   const t = TABS[name];
+  if (!t) return null;
   return (
     <Pressable
       onPress={onPress}
@@ -76,29 +62,17 @@ function Tab({ name, focused, onPress }) {
       accessibilityLabel={t.label}
       accessibilityState={{ selected: focused }}
       hitSlop={6}
-      style={{
-        flex: 1,
-        height: BAR_H,
-        alignItems: "center",
-        justifyContent: "center",
-        paddingTop: 8,
-      }}
+      style={{ flex: 1, height: BAR_H, alignItems: "center", justifyContent: "center" }}
     >
-      <Animated.View style={[{ width: 28, height: 28 }, wrapStyle]}>
+      {/* Icon only: the open tab shows by its colour (the label is still read out by screen readers). */}
+      <View style={{ width: 64, height: 44, alignItems: "center", justifyContent: "center" }}>
         <Animated.View style={[{ position: "absolute" }, greyStyle]}>
-          <Ionicons name={t.icon} size={26} color={MUTED} />
+          <Ionicons name={t.icon} size={27} color={MUTED} />
         </Animated.View>
         <Animated.View style={[{ position: "absolute" }, darkStyle]}>
-          <Ionicons name={t.icon} size={26} color={t.color} />
+          <Ionicons name={t.icon} size={27} color={t.color} />
         </Animated.View>
-      </Animated.View>
-      {/* the open tab's dot */}
-      <Animated.View
-        style={[
-          { width: 5, height: 5, borderRadius: 3, backgroundColor: t.color, marginTop: 5 },
-          dotStyle,
-        ]}
-      />
+      </View>
     </Pressable>
   );
 }

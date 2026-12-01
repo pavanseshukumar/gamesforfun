@@ -50,9 +50,7 @@ export default function LevelGrid({ levels, progress, onPick, accent = "#141414"
         return (
           <Animated.View
             key={n}
-            entering={ZoomIn.delay(Math.min(40 * i, 600))
-              .springify()
-              .damping(13)}
+            entering={ZoomIn.delay(Math.min(40 * i, 600))}
             style={{ width: "30.5%" }}
           >
             <PressableScale

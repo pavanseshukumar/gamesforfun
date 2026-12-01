@@ -93,7 +93,7 @@ function Bubble({ bubble, fieldH, selected, onTap, onEscape }) {
   const label = bubble.letter === "qu" ? "Qu" : bubble.letter.toUpperCase();
   return (
     <Animated.View style={[{ position: "absolute", left: 0, top: 0 }, style]}>
-      <Animated.View entering={ZoomIn.springify().damping(12)} exiting={ZoomOut.duration(180)}>
+      <Animated.View entering={ZoomIn} exiting={ZoomOut.duration(180)}>
         <View
           onStartShouldSetResponder={() => true}
           onResponderGrant={() => onTap(bubble.id)}
@@ -137,7 +137,7 @@ function Bubble({ bubble, fieldH, selected, onTap, onEscape }) {
               position: "absolute",
               bottom: 6,
               right: 11,
-              fontFamily: "Outfit_700Bold",
+              fontFamily: "Baloo2_700Bold",
               fontSize: 9,
               color: selected ? "rgba(255,255,255,0.7)" : "#6B6B6B",
             }}
@@ -426,7 +426,7 @@ function WordPop() {
               backgroundColor: "rgba(239,252,255,0.85)",
             }}
           >
-            <Animated.View entering={ZoomIn.springify().damping(11)}>
+            <Animated.View entering={ZoomIn}>
               <Mascot variant={GAME.mascot} size={120} mood="cheer" />
             </Animated.View>
             <Text style={[display(44), { marginTop: 6 }]}>Word Pop</Text>
@@ -459,7 +459,7 @@ function WordPop() {
           contentContainerStyle={{ paddingHorizontal: 20, gap: 6 }}
         >
           {found.map((f) => (
-            <Animated.View key={f.word} entering={ZoomIn.springify()}>
+            <Animated.View key={f.word} entering={ZoomIn}>
               <View className="flex-row items-center rounded-full bg-white px-3 py-1.5">
                 <Text className="font-body-bold text-xs uppercase text-ink">{f.word}</Text>
                 <Text className="ml-1.5 font-body-black text-xs text-[#1BA9D9]">+{f.points}</Text>

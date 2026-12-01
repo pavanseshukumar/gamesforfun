@@ -11,7 +11,6 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSequence,
-  withSpring,
   withTiming,
   ZoomIn,
 } from "react-native-reanimated";
@@ -19,10 +18,10 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { blankOf, sizeOf } from "../games/sliding";
 import PuzzleArt from "./PuzzleArt";
+import { settle } from "../lib/motion";
 
 const GAP = 6;
 const PAD = 8;
-const TILE_SPRING = { damping: 18, stiffness: 260, mass: 0.6 };
 
 /**
  * One picture tile. Tap it, or drag it toward the gap: it follows the finger
@@ -38,8 +37,8 @@ function Tile({ id, index, size, tile, variant, inner, showNumber, onMove, dx, d
   const press = useSharedValue(1);
 
   useEffect(() => {
-    x.set(withSpring((index % size) * cell, TILE_SPRING));
-    y.set(withSpring(Math.floor(index / size) * cell, TILE_SPRING));
+    x.set(settle((index % size) * cell));
+    y.set(settle(Math.floor(index / size) * cell));
   }, [index, size, cell, x, y]);
 
   const movable = dx !== 0 || dy !== 0;
@@ -65,7 +64,7 @@ function Tile({ id, index, size, tile, variant, inner, showNumber, onMove, dx, d
         drag.set(0);
         scheduleOnRN(onMove);
       } else {
-        drag.set(withSpring(0, TILE_SPRING));
+        drag.set(settle(0));
       }
     },
   });
@@ -142,7 +141,7 @@ export default function SlidingBoard({ board, variant, boardSize, showNumbers, s
   const gapY = Math.floor(gapAt / size);
 
   return (
-    <Animated.View entering={ZoomIn.springify().damping(14)}>
+    <Animated.View entering={ZoomIn}>
       <View
         style={{
           width: boardSize,

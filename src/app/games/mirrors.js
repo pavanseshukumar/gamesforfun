@@ -8,7 +8,6 @@ import Animated, {
   useSharedValue,
   withRepeat,
   withSequence,
-  withSpring,
   withTiming,
   ZoomIn,
 } from "react-native-reanimated";
@@ -31,6 +30,7 @@ import { getGame } from "../../games/registry";
 import { haptic } from "../../lib/haptics";
 import { sfx } from "../../lib/sound";
 import { cardShadow } from "../../theme";
+import { settle } from "../../lib/motion";
 
 const GAME = getGame("mirrors");
 const BUDDIES = Object.keys(MASCOTS);
@@ -51,7 +51,7 @@ const cellFor = (area, level) =>
 function Mirror({ x, y, cell, way, hot }) {
   const turn = useSharedValue(way === "/" ? -45 : 45);
   useEffect(() => {
-    turn.set(withSpring(way === "/" ? -45 : 45, { damping: 12, stiffness: 220 }));
+    turn.set(settle(way === "/" ? -45 : 45));
   }, [turn, way]);
   const style = useAnimatedStyle(() => ({ transform: [{ rotate: `${turn.value}deg` }] }));
   const len = cell * 1.04;
@@ -99,7 +99,7 @@ function Mirror({ x, y, cell, way, hot }) {
 function Sleeper({ x, y, cell, variant, lit }) {
   const bounce = useSharedValue(1);
   useEffect(() => {
-    if (lit) bounce.set(withSequence(withTiming(1.25, { duration: 140 }), withSpring(1)));
+    if (lit) bounce.set(withSequence(withTiming(1.25, { duration: 140 }), settle(1)));
   }, [bounce, lit]);
   const style = useAnimatedStyle(() => ({ transform: [{ scale: bounce.value }] }));
   const size = cell * 0.78;

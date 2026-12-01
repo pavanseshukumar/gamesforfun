@@ -164,7 +164,7 @@ export default function DailyPuzzle() {
             <View style={{ width: 48 }} />
           </View>
 
-          <Animated.View entering={ZoomIn.springify().damping(12)}>
+          <Animated.View entering={ZoomIn}>
             <Text style={[display(64), { textAlign: "center", marginTop: 16 }]}>Daily puzzle</Text>
           </Animated.View>
           <Text className="text-center font-body-bold text-base text-ink-soft">
@@ -172,7 +172,7 @@ export default function DailyPuzzle() {
           </Text>
 
           <Animated.View
-            entering={FadeInUp.delay(150).springify()}
+            entering={FadeInUp.delay(150)}
             style={{ alignItems: "center", marginTop: 20 }}
           >
             <View
@@ -190,7 +190,7 @@ export default function DailyPuzzle() {
             </View>
           </Animated.View>
 
-          <Animated.View entering={FadeInDown.delay(250).springify()}>
+          <Animated.View entering={FadeInDown.delay(250)}>
             <View style={cardShadow} className="mt-6 rounded-[28px] bg-white p-5">
               {solvedToday != null ? (
                 <>

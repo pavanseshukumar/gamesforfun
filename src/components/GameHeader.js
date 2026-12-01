@@ -4,9 +4,13 @@ import Animated, { FadeInDown } from "react-native-reanimated";
 
 import { cardShadow, display } from "../theme";
 import { IconButton } from "./Buttons";
+import { useExitConfirm } from "./ExitConfirm";
 import PopNumber from "./PopNumber";
 
-/** Top bar shared by every game: back button, big title, live score and best. */
+/**
+ * Top bar shared by every game: back button, big title, live score and best.
+ * Going back from a game (button, Android back, swipe) asks first.
+ */
 export default function GameHeader({
   title,
   score,
@@ -15,8 +19,10 @@ export default function GameHeader({
   right,
   popScore = true, // false for values that tick every second, like a clock
 }) {
+  const exitPrompt = useExitConfirm();
   return (
     <Animated.View entering={FadeInDown.duration(400)}>
+      {exitPrompt}
       <View className="flex-row items-center justify-between px-5 pb-3 pt-2">
         <IconButton
           icon="chevron-back"

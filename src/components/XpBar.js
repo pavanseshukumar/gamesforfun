@@ -1,12 +1,8 @@
 import { LinearGradient } from "expo-linear-gradient";
 import { useEffect } from "react";
 import { View } from "react-native";
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-  withDelay,
-  withSpring,
-} from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue, withDelay } from "react-native-reanimated";
+import { DURATION, settle } from "../lib/motion";
 
 /** Rounded progress bar that springs to `ratio` (0–1) on mount and on change. */
 export default function XpBar({
@@ -17,12 +13,7 @@ export default function XpBar({
 }) {
   const w = useSharedValue(0);
   useEffect(() => {
-    w.set(
-      withDelay(
-        250,
-        withSpring(Math.max(0.04, Math.min(1, ratio)), { damping: 18, stiffness: 90 }),
-      ),
-    );
+    w.set(withDelay(250, settle(Math.max(0.04, Math.min(1, ratio)), DURATION.slow)));
   }, [ratio, w]);
   const style = useAnimatedStyle(() => ({ width: `${w.value * 100}%` }));
   return (

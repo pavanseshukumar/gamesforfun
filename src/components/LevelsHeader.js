@@ -8,7 +8,7 @@ import Mascot from "./Mascot";
 export default function LevelsHeader({ game, blurb, stars, max }) {
   const ratio = max ? Math.min(1, stars / max) : 0;
   return (
-    <Animated.View entering={FadeInDown.springify()}>
+    <Animated.View entering={FadeInDown}>
       <View style={cardShadow} className="mb-5 rounded-[28px] bg-white p-4">
         <View className="flex-row items-center">
           <Mascot variant={game.mascot} size={70} mood="cheer" />

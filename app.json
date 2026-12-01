@@ -37,14 +37,14 @@
         "expo-splash-screen",
         {
           "image": "./assets/splash-icon.png",
-          "backgroundColor": "#FFA3D4",
+          "backgroundColor": "#B08CFF",
           "imageWidth": 240
         }
       ],
       "expo-audio"
     ],
     "scheme": "playzo",
-    "backgroundColor": "#FFA3D4",
+    "backgroundColor": "#B08CFF",
     "extra": {
       "eas": {
         "projectId": "a2f647a6-3130-4b83-a4e4-3d3adf78d318"

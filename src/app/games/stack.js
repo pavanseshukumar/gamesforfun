@@ -10,7 +10,6 @@ import Animated, {
   useFrameCallback,
   useSharedValue,
   withSequence,
-  withSpring,
   withTiming,
   ZoomIn,
 } from "react-native-reanimated";
@@ -27,7 +26,7 @@ import { STACK_DEFAULTS } from "../../games/stack/levels";
 import { colorFor, dropBlock, scoreFor, speedFor } from "../../games/stack/logic";
 import useChallenge from "../../games/useChallenge";
 import { haptic } from "../../lib/haptics";
-import { BOUNCY } from "../../lib/motion";
+import { settle } from "../../lib/motion";
 import { popFor, sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
 import { display } from "../../theme";
@@ -159,17 +158,17 @@ function StackTower() {
 
   const level = tower.length; // level the moving block is on
   const top = tower[tower.length - 1];
+  // Rex shrinks to fit a narrow tower top instead of spilling over it.
+  const buddy = top ? Math.round(Math.max(30, Math.min(GLOOP, top.w * 0.9))) : GLOOP;
 
   // Rex rides the top block; camera keeps the top of the tower in view.
   useEffect(() => {
     if (!top) return;
-    gx.set(withSpring(top.x + top.w / 2 - GLOOP / 2, { damping: 15, stiffness: 160 }));
-    cam.set(
-      withSpring(Math.max(0, (tower.length - rowsVisible) * BH), { damping: 18, stiffness: 120 }),
-    );
+    gx.set(settle(top.x + top.w / 2 - buddy / 2));
+    cam.set(settle(Math.max(0, (tower.length - rowsVisible) * BH)));
     dusk.set(withTiming(Math.min(1, Math.max(0, (tower.length - 15) / 15)), { duration: 900 }));
     night.set(withTiming(Math.min(1, Math.max(0, (tower.length - 35) / 15)), { duration: 900 }));
-  }, [top, tower.length, rowsVisible, gx, cam, dusk, night]);
+  }, [top, buddy, tower.length, rowsVisible, gx, cam, dusk, night]);
 
   const addPopup = useCallback(
     (text, color) => {
@@ -275,7 +274,7 @@ function StackTower() {
     setTower((t) => [...t, placed]);
     r.height = level;
 
-    hop.set(withSequence(withTiming(1, { duration: 120 }), withSpring(0, BOUNCY)));
+    hop.set(withSequence(withTiming(1, { duration: 120 }), settle(0)));
     if (res.perfect) {
       r.perfects++;
       r.bestRun = Math.max(r.bestRun, res.streak);
@@ -365,20 +364,21 @@ function StackTower() {
               <Slab width={b.w} level={b.level} />
             </View>
           ))}
+          {/* Rex sits behind the sliding block, so a narrow block is never hidden by him. */}
+          {top && (
+            <Animated.View
+              style={[
+                { position: "absolute", left: 0, top: topOf(top.level) - buddy * 1.1 + 4 },
+                gloopStyle,
+              ]}
+            >
+              <Mascot variant={GAME.mascot} size={buddy} mood={mood} />
+            </Animated.View>
+          )}
           {phase === "playing" && <MovingBlock sim={sim} top={topOf(level)} level={level} />}
           {pieces.map((p) => (
             <FallingPiece key={p.id} piece={p} top={topOf(p.level)} />
           ))}
-          {top && (
-            <Animated.View
-              style={[
-                { position: "absolute", left: 0, top: topOf(top.level) - GLOOP * 1.1 + 4 },
-                gloopStyle,
-              ]}
-            >
-              <Mascot variant={GAME.mascot} size={GLOOP} mood={mood} />
-            </Animated.View>
-          )}
         </Animated.View>
 
         <Animated.View
@@ -416,7 +416,7 @@ function StackTower() {
               },
             ]}
           >
-            <Animated.View entering={ZoomIn.springify().damping(11)}>
+            <Animated.View entering={ZoomIn}>
               <Mascot variant={GAME.mascot} size={120} mood="cheer" />
             </Animated.View>
             <Text style={[display(44), { marginTop: 6 }]}>Stack Tower</Text>

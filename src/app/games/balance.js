@@ -404,7 +404,7 @@ function BalanceBuddy() {
         </GestureDetector>
         {phase === "ready" && (
           <Animated.View
-            entering={ZoomIn.springify().damping(12)}
+            entering={ZoomIn}
             style={{ position: "absolute", top: 16, left: 0, right: 0 }}
           >
             <StartPanel

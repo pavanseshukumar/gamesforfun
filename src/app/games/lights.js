@@ -7,7 +7,6 @@ import Animated, {
   withDelay,
   withRepeat,
   withSequence,
-  withSpring,
   withTiming,
   ZoomIn,
 } from "react-native-reanimated";
@@ -34,6 +33,7 @@ import { haptic } from "../../lib/haptics";
 import { sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
 import { cardShadow, display } from "../../theme";
+import { settle } from "../../lib/motion";
 
 const GAME = getGame("lights");
 // Stable fallback: a fresh {} per render would make the store selector loop forever.
@@ -52,12 +52,7 @@ function Lamp({ lit, size, delay, hinted, onPress, index }) {
     if (wasLit.current === lit) return;
     wasLit.current = lit;
     glow.set(withDelay(delay, withTiming(lit ? 1 : 0, { duration: 160 })));
-    pop.set(
-      withDelay(
-        delay,
-        withSequence(withTiming(0.88, { duration: 70 }), withSpring(1, { damping: 9 })),
-      ),
-    );
+    pop.set(withDelay(delay, withSequence(withTiming(0.88, { duration: 70 }), settle(1))));
   }, [lit, delay, glow, pop]);
   useEffect(() => {
     ring.set(hinted ? withRepeat(withTiming(1, { duration: 650 }), -1, true) : withTiming(0));
@@ -296,7 +291,7 @@ export default function LightItUp() {
         onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       >
         {tile > 0 && (
-          <Animated.View entering={ZoomIn.springify().damping(14)} key={levelIdx}>
+          <Animated.View entering={ZoomIn} key={levelIdx}>
             <View
               style={[
                 {

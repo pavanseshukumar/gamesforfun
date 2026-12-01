@@ -44,9 +44,11 @@ Docs: https://docs.expo.dev/eas/index.md
 
 - **Design language:** bright gradient screens (`GradientScreen` + `BACKDROPS` in `src/theme.js`),
   ink-black text, white rounded cards with `cardShadow`, black pill primary buttons
-  (`components/Buttons.js`), Anton display headlines via `display(size)`, Outfit body text via
-  `font-body`, `font-body-semi`, `font-body-bold` and `font-body-black`. Never rely on `fontWeight`
-  with these custom fonts. The mascots in `components/Mascot.js` are original SVG characters;
+  (`components/Buttons.js`). One rounded font family, Baloo 2: headlines via `display(size)`
+  (ExtraBold, normal case, line height 1.25×), body text via `font-body`, `font-body-semi`,
+  `font-body-bold` and `font-body-black` (names in `FONTS` in `src/theme.js`). Never rely on
+  `fontWeight` with these custom fonts, and don't set a headline line height below 1.25× (Baloo's
+  line box is tall and clips). `src/lib/fitText.js` holds Baloo's measured letter widths for name headlines. The mascots in `components/Mascot.js` are original SVG characters;
   reuse them rather than adding emoji art. `<Mascot silhouette="#rrggbb">` draws a buddy (and outfit) as a solid shadow. Pass `outfit` (from `useOutfit()`) wherever the
   player's own buddy appears; Dress-Up items are listed in `src/games/wardrobe.js` and drawn in
   `Mascot.js` (`Hat`, `Eyewear`, `Neckwear`).
@@ -57,7 +59,9 @@ Docs: https://docs.expo.dev/eas/index.md
 - **Animation:** Reanimated 4. Write shared values with `sv.set(...)` (not `sv.value = ...`) so
   the React Compiler lint rules pass; read `sv.value` inside `useAnimatedStyle`. Don't put a
   layout animation (`entering`/`exiting`) and an animated `transform` on the same view: nest them.
-  Motion tokens are in `src/lib/motion.js`.
+  Motion is calm: no springs, `springify()`, `Easing.back` or other overshoot anywhere. Move things
+  with `settle(to, duration?)` from `src/lib/motion.js` (a smooth ease-out, safe in worklets; durations
+  in `DURATION`), and use plain timed `entering` animations (`FadeIn`, `FadeInDown`, …).
 - **Gestures:** react-native-gesture-handler v3. Prefer the hook API (`usePanGesture`, …).
   For instant taps (reaction games), use the responder props (`onStartShouldSetResponder` +
   `onResponderGrant`) rather than `Pressable.onPressIn`, which can drop very short taps on web.
@@ -70,19 +74,37 @@ Docs: https://docs.expo.dev/eas/index.md
   Pattern Parade `src/games/parade/logic.js`, Kit's Burrow `src/games/burrow/logic.js`,
   Shadow Match and Where's Pom? under `src/games/{shadow,spot}/logic.js`):
   React-free rules with a test player (`autoHop`, `makeWaiter`) that checks every challenge level earns a
-  star. The screen keeps the live game in a ref and draws from poses / a snapshot, never from the ref in render.
-- **Physics games** (Blob Launch, Balance Buddy — `src/games/balance/world.js`, whose tests drive it with
-  `autoBalance` and check every challenge level is clearable): simulation lives in a React-free module (`src/games/blob/world.js`,
-  matter-js) so the app and the tests share it. The screen steps it at a fixed 60 Hz in a
-  `requestAnimationFrame` loop and writes poses into one shared value for the sprites. Every level
-  must stand still at rest and be clearable within 3 shots; `__tests__/blob.test.js` checks this with
-  a headless solver, so re-run `npm test` after editing physics constants or levels. Create bodies
+  star. Hop Across is endless (registry `endless: true`, no level list): its rows mix pads, logs, diving
+  turtles and islands, and in-run missions replace levels. The screen keeps the live game in a ref and draws from poses / a snapshot, never from the ref in render.
+- **Physics games** (Balance Buddy — `src/games/balance/world.js`, whose tests drive it with
+  `autoBalance` and check every challenge level is clearable): simulation lives in a React-free module
+  (matter-js) so the app and the tests share it. The screen steps it at a fixed 60 Hz in a
+  `requestAnimationFrame` loop and writes poses into one shared value for the sprites. Create bodies
   dynamic and _then_ `Body.setStatic(true)`: a body created static has infinite mass once released.
+- **Worklets never call plain JS functions.** Anything run on the UI thread (`sim.modify`, frame
+  callbacks, `useAnimatedStyle`, gesture callbacks without `runOnJS`) may only call functions marked
+  `"worklet"`; work out values on the JS side first and pass numbers in. Calling a JS helper there
+  crashes the app on device (this was Bounce Buddy's crash).
 - **Launch flow:** the root layout waits for the store to hydrate (`lib/useHydrated.js`), shows
-  `AnimatedSplash`, and gates `(tabs)` behind `Stack.Protected guard={onboarded}`; `welcome.js` sets
-  `onboarded` when done (Settings → Replay intro clears it).
-  When the splash starts leaving, `lib/launch.js` flips `revealed`; first screens key their entrance
-  on it so they animate in as the splash zooms away (tapping the splash skips it).
+  `AnimatedSplash`, and gates `(tabs)` behind `Stack.Protected guard={onboarded}`. First run is the
+  `src/app/onboarding/` stack, "Buddy First": `index` (swipe to meet and pick a buddy) → `name` →
+  `sign-in` (a grown-up saves the stars by email, or "Play as a guest" finishes) → `verify` (6-digit
+  code, finishes). `name` finishes directly when an account already exists; "I already have an
+  account" (`sign-in?mode=back`) verifies, then `dismissTo("/onboarding")` so the child still picks a
+  buddy. Settings → Replay intro clears `onboarded`. Each step sits on `BuddyField` (the full-bleed
+  colour of the player's buddy; `toneFor(buddy)` gives ink or white text) via
+  `components/onboarding/OnboardingScreen.js` (a `KeyboardAvoidingView behavior="padding"` with the
+  action pinned at the bottom); grown-up content goes in `GrownUpCard`. The stack dismisses the
+  keyboard on every transition.
+- **Splash:** `AnimatedSplash` is a still frame of the picker: Mochi on the Mochi field at
+  `stageLayout(...)` (shared with `onboarding/index.js`), PLAYZO where the buddy's name appears, then a
+  plain fade. The native splash, root view and onboarding stack background are all `#B08CFF` so launch
+  never flashes another colour. When the splash starts leaving, `lib/launch.js` flips `revealed`;
+  first screens key their entrance on it (tapping the splash skips it).
+- **Sign-in:** email one-time codes via `src/lib/auth.js` (`requestCode`, `verifyCode`). It runs in
+  `DEMO_MODE` (codes made on the device and shown on screen) until a real provider is wired in behind
+  the same functions. The store keeps `account` (`{ email, signedInAt }` or null for guests);
+  `src/app/account.js` signs in later from Settings. Copy addresses a grown-up: players are kids.
 - **Daily goals:** `src/games/goals.js` picks the day's goals (seeded by date) and folds events into
   `goalStats`; the store calls `trackGoals` from `recordGame`, `recordLevel` and `recordDaily`, so new
   games count automatically. Pass personal records (e.g. `oddStreak`) in `records` to feed record goals.
@@ -95,11 +117,28 @@ Docs: https://docs.expo.dev/eas/index.md
 - **Sound:** play effects with `sfx(name)` from `src/lib/sound.js` (respects the Sound setting;
   `popFor(tier)` gives combo-pitched pops). Clips live in `assets/sounds/` and are generated by
   `scripts/generate-sounds.py`; add a recipe there, regenerate, then register it in `CLIPS`.
+  Players are created on first use and the least recently used are released past `MAX_LIVE`:
+  Android only allows an app a few dozen AudioTracks, so never preload every clip.
   End-of-round jingles come from `GameOverModal` (pass `mood="success"` for rounds you complete).
-- **Tab bar:** a white icon-only pill (open tab: icon + dot in that screen's colour) with a round cotton-candy random-game button beside it. Expo Router 58 passes custom `tabBar` components `state`, `descriptors`, `emitter`
-  and `navigateToTab(routeKey)`, with no `navigation` object. See `components/TabBar.js`.
+- **Tab bar:** three tabs, Home (`(tabs)/index`, today's path), Games (`(tabs)/games`, the full
+  library) and Dress up (`(tabs)/dress-up`), in a white pill, icon only (the open tab's icon fades
+  from grey to its colour in 200ms; no background highlight, no squeeze), plus the round Surprise (random game)
+  button. Profile (`/profile`) is a stack screen opened from the player's buddy at the top of Home
+  (with the new-trophy badge); Trophies (`/awards`) and Settings (`/settings`) open from Profile. Tab
+  screens stay mounted between visits: never key them on focus. Expo Router 58 passes custom `tabBar`
+  components `state`, `descriptors`, `emitter` and `navigateToTab(routeKey)`, with no `navigation`
+  object. See `components/TabBar.js`.
+- **Buddy pages:** Profile, Trophies and Settings use `components/BuddyPage.js` (Games and Dress up use its `BuddyScreen`) (the player's
+  `BuddyField` colour like Home, back button, title in `useBuddyTone().tone`) with its `Section` cards and
+  `Row` list rows. Segmented selectors use inline `borderRadius` styles, not state-switched classes.
+- **Home:** `components/home/TodayPath.js` draws the day's goals and puzzle as stops on a dotted path
+  (a goal that is the daily puzzle becomes the puzzle stop) ending at the bonus gift; the player's
+  buddy walks the same cubic curve to the next unfinished stop.
 - **Haptics:** always go through `src/lib/haptics.js` (respects the settings toggle, no-op on web).
-- **Level-based games** (Blob Launch, Picture Slider, Maze Dash, Pipe Flow, Light It Up, Path Painter,
+- **Leaving a game:** `GameHeader` asks "Leave the game?" before going back (header button, Android
+  back, iOS swipe) via `useExitConfirm` in `components/ExitConfirm.js`; once a result sheet
+  (`GameOverModal`) is showing, back leaves straight away. Replaces such as "Next level" pass through.
+- **Level-based games** (Picture Slider, Maze Dash, Pipe Flow, Light It Up, Path Painter,
   Buddy Bridges, Shape Builder, Mirror Lights): use `components/LevelGrid.js` for the level
   select and the store's `levels` slice (`recordLevel(gameId, n, stars, score)`), then call
   `recordGame(gameId, totalStars, …)` so "best" is total stars. Sliding-tile boards come from

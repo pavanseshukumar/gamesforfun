@@ -2,6 +2,7 @@
  * Tap Rush challenge levels. Config keys understood by the game:
  *   duration (s) · lifeScale (orb lifetime ×) · sizeScale (orb size ×)
  *   goldenRate (0–1) · maxOnScreen · suddenDeath (a miss ends the round)
+ *   extras (grump, clock and frenzy orbs join after a few seconds; see logic.js)
  * Metrics: score, combo (best combo), hits.
  */
 export const TAP_RUSH_DEFAULTS = {
@@ -11,6 +12,7 @@ export const TAP_RUSH_DEFAULTS = {
   goldenRate: 0.08,
   maxOnScreen: 4,
   suddenDeath: false,
+  extras: true,
 };
 
 export const TAP_RUSH_LEVELS = [

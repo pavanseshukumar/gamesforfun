@@ -3,9 +3,11 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
+  FadeIn,
+  FadeOut,
+  useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
-  withSpring,
   ZoomIn,
 } from "react-native-reanimated";
 import Svg, { Circle, Line } from "react-native-svg";
@@ -25,11 +27,13 @@ import { haptic } from "../../lib/haptics";
 import { popFor, sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
 import { cardShadow, display } from "../../theme";
+import { DURATION, settle } from "../../lib/motion";
 
 const GAME = getGame("paint");
 // Stable fallback: a fresh {} per render would make the store selector loop forever.
 const NO_PROGRESS = {};
 const PAD = 8;
+const AnimatedLine = Animated.createAnimatedComponent(Line);
 
 /** Rainbow colour for the k-th painted cell of n. */
 const paintColour = (k, n, light = false) =>
@@ -65,15 +69,42 @@ export default function PathPainter() {
 
   const headX = useSharedValue(0);
   const headY = useSharedValue(0);
+  // The wet-paint tail: from the line's head cell to the finger, redrawn every
+  // frame on the UI thread so the line always keeps up with the drag.
+  const tailFrom = useSharedValue({ x: 0, y: 0 });
+  const finger = useSharedValue({ x: 0, y: 0, down: false });
   const head = path[path.length - 1];
   useEffect(() => {
     if (!level || head == null || !tile) return;
-    headX.set(withSpring((head % level.cols) * tile, { damping: 16, stiffness: 260 }));
-    headY.set(withSpring(Math.floor(head / level.cols) * tile, { damping: 16, stiffness: 260 }));
-  }, [head, level, tile, headX, headY]);
+    const hx = (head % level.cols) * tile;
+    const hy = Math.floor(head / level.cols) * tile;
+    headX.set(settle(hx, DURATION.fast));
+    headY.set(settle(hy, DURATION.fast));
+    tailFrom.set({ x: PAD + hx + tile / 2, y: PAD + hy + tile / 2 });
+  }, [head, level, tile, headX, headY, tailFrom]);
   const headStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: headX.value }, { translateY: headY.value }],
   }));
+  const tailProps = useAnimatedProps(() => {
+    const a = tailFrom.value;
+    const f = finger.value;
+    // Never longer than one square: past that, the next square takes over.
+    let dx = f.x - a.x;
+    let dy = f.y - a.y;
+    const len = Math.hypot(dx, dy);
+    const max = tile * 0.9;
+    if (len > max) {
+      dx = (dx / len) * max;
+      dy = (dy / len) * max;
+    }
+    return {
+      x1: a.x,
+      y1: a.y,
+      x2: a.x + dx,
+      y2: a.y + dy,
+      strokeOpacity: f.down && len > 2 ? 0.55 : 0,
+    };
+  });
 
   const startLevel = useCallback(
     (i) => {
@@ -139,34 +170,82 @@ export default function PathPainter() {
     }
   };
 
-  /** Finger moves over a cell: extend or step back. */
-  const touchMove = (x, y) => {
+  /** The finger enters `cell`: extend or step back. Returns how the line changed (0 = not at all). */
+  const visit = (cell) => {
     const s = live.current;
-    if (s.solved) return;
-    const cell = cellAt(x, y);
-    if (cell < 0) return;
+    if (s.solved || cell < 0) return 0;
     const res = step(s.level.cols, s.level.walls, s.path, cell);
-    if (!res.added) return;
+    if (!res.added) return 0;
     const nextMoves = s.moves + (res.added > 0 ? 1 : 0);
     live.current = { ...s, path: res.path, moves: nextMoves };
-    setPath(res.path);
-    setMoves(nextMoves);
-    if (res.added > 0) {
-      haptic.tap();
-      sfx(popFor(1 + Math.floor((res.path.length / s.level.open) * 4)));
-    }
     if (isPainted(res.path, s.level.open)) {
       live.current = { ...live.current, solved: true };
       finish(nextMoves);
+    }
+    return res.added;
+  };
+
+  const lastPoint = useRef(null);
+  /** Finger moves: walk every square between the last touch sample and this one. */
+  const touchMove = (x, y) => {
+    const s = live.current;
+    finger.set({ x, y, down: !s.solved });
+    if (s.solved || !s.tile) return;
+    const from = lastPoint.current ?? { x, y };
+    lastPoint.current = { x, y };
+    const samples = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y) / (s.tile / 3)));
+    let grew = false;
+    let changed = false;
+    for (let k = 1; k <= samples; k++) {
+      const t = k / samples;
+      const added = visit(cellAt(from.x + (x - from.x) * t, from.y + (y - from.y) * t));
+      if (added) changed = true;
+      if (added > 0) grew = true;
+    }
+    if (!changed) return;
+    const now = live.current;
+    setPath(now.path);
+    setMoves(now.moves);
+    if (grew && !now.solved) {
+      haptic.tap();
+      sfx(popFor(1 + Math.floor((now.path.length / now.level.open) * 4)));
     }
   };
 
   const paint = usePanGesture({
     runOnJS: true,
     minDistance: 0,
-    onBegin: (e) => touchDown(e.x, e.y),
+    onBegin: (e) => {
+      lastPoint.current = { x: e.x, y: e.y };
+      finger.set({ x: e.x, y: e.y, down: false });
+      touchDown(e.x, e.y);
+    },
     onUpdate: (e) => touchMove(e.x, e.y),
+    onFinalize: () => {
+      lastPoint.current = null;
+      finger.set({ ...finger.get(), down: false });
+    },
   });
+
+  // The squares only change with the level, so they aren't rebuilt on every move.
+  const board = useMemo(() => {
+    if (!level || !tile) return null;
+    return Array.from({ length: level.cols * level.rows }, (_, i) => (
+      <View
+        key={i}
+        accessibilityLabel={level.walls.has(i) ? "Wall" : "Square"}
+        style={{
+          position: "absolute",
+          left: PAD + (i % level.cols) * tile + 3,
+          top: PAD + Math.floor(i / level.cols) * tile + 3,
+          width: tile - 6,
+          height: tile - 6,
+          borderRadius: tile * 0.24,
+          backgroundColor: level.walls.has(i) ? "#3B3557" : "#F2EEF8",
+        }}
+      />
+    ));
+  }, [level, tile]);
 
   if (level == null) {
     return (
@@ -194,7 +273,6 @@ export default function PathPainter() {
     );
   }
 
-  const order = new Map(path.map((c, k) => [c, k]));
   const centre = (i) => [
     PAD + (i % level.cols) * tile + tile / 2,
     PAD + Math.floor(i / level.cols) * tile + tile / 2,
@@ -234,7 +312,7 @@ export default function PathPainter() {
         onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       >
         {tile > 0 && (
-          <Animated.View entering={ZoomIn.springify().damping(14)} key={levelIdx}>
+          <Animated.View entering={ZoomIn} key={levelIdx}>
             <GestureDetector gesture={paint}>
               <View
                 style={[
@@ -242,32 +320,26 @@ export default function PathPainter() {
                   cardShadow,
                 ]}
               >
-                {/* squares */}
-                {Array.from({ length: level.cols * level.rows }, (_, i) => {
-                  const wall = level.walls.has(i);
-                  const k = order.get(i);
-                  return (
-                    <View
-                      key={i}
-                      accessibilityLabel={
-                        wall ? "Wall" : k != null ? "Painted square" : "Empty square"
-                      }
-                      style={{
-                        position: "absolute",
-                        left: PAD + (i % level.cols) * tile + 3,
-                        top: PAD + Math.floor(i / level.cols) * tile + 3,
-                        width: tile - 6,
-                        height: tile - 6,
-                        borderRadius: tile * 0.24,
-                        backgroundColor: wall
-                          ? "#3B3557"
-                          : k != null
-                            ? paintColour(k, level.open, true)
-                            : "#F2EEF8",
-                      }}
-                    />
-                  );
-                })}
+                {/* the squares, then the painted ones fading in over them */}
+                {board}
+                {path.map((i, k) => (
+                  <Animated.View
+                    key={`p${i}`}
+                    entering={FadeIn.duration(DURATION.fast)}
+                    exiting={FadeOut.duration(DURATION.fast)}
+                    pointerEvents="none"
+                    accessibilityLabel="Painted square"
+                    style={{
+                      position: "absolute",
+                      left: PAD + (i % level.cols) * tile + 3,
+                      top: PAD + Math.floor(i / level.cols) * tile + 3,
+                      width: tile - 6,
+                      height: tile - 6,
+                      borderRadius: tile * 0.24,
+                      backgroundColor: paintColour(k, level.open, true),
+                    }}
+                  />
+                ))}
                 {/* the painted line */}
                 <Svg
                   width={boardW}
@@ -291,6 +363,12 @@ export default function PathPainter() {
                       />
                     );
                   })}
+                  <AnimatedLine
+                    animatedProps={tailProps}
+                    stroke={paintColour(path.length - 1, level.open)}
+                    strokeWidth={tile * 0.34}
+                    strokeLinecap="round"
+                  />
                   {(() => {
                     const [sx, sy] = centre(level.start);
                     return (

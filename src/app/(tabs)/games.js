@@ -1,0 +1,112 @@
+import { Ionicons } from "@expo/vector-icons";
+import { useCallback, useMemo } from "react";
+import { ScrollView, Text, useWindowDimensions, View } from "react-native";
+import Animated, { FadeInDown } from "react-native-reanimated";
+
+import { BuddyScreen, useBuddyTone } from "../../components/BuddyPage";
+import Shelf from "../../components/games/Shelf";
+import Spotlight from "../../components/games/Spotlight";
+import { progressFor, recentlyPlayed, spotlightFor } from "../../games/library";
+import { ARCADE } from "../../games/registry";
+import { dayKey } from "../../lib/progress";
+import { useGameStore } from "../../store/useGameStore";
+import { cardShadow, display } from "../../theme";
+
+// Each category shelf gets its own medallion and card shape, so the page has rhythm.
+const SHELVES = [
+  { id: "action", title: "Action", icon: "flash", color: "#FF7A1A", shape: "tall" },
+  { id: "puzzle", title: "Puzzles", icon: "extension-puzzle", color: "#2E9BDB", shape: "wide" },
+  { id: "brain", title: "Brain games", icon: "bulb", color: "#8A5CFF", shape: "tall" },
+];
+
+/** The game library: today's spotlight, then games on themed shelves. */
+export default function Games() {
+  const { width } = useWindowDimensions();
+  const { tone } = useBuddyTone();
+  const best = useGameStore((s) => s.best);
+  const plays = useGameStore((s) => s.plays);
+  const levels = useGameStore((s) => s.levels);
+  const lastPlayed = useGameStore((s) => s.lastPlayed);
+
+  const state = useMemo(
+    () => ({ best, plays, levels, lastPlayed }),
+    [best, plays, levels, lastPlayed],
+  );
+  const progressOf = useCallback((g) => progressFor(g, state), [state]);
+  const picks = useMemo(() => spotlightFor(ARCADE, state, dayKey()), [state]);
+  const recent = useMemo(() => recentlyPlayed(ARCADE, state), [state]);
+
+  const totals = useMemo(
+    () =>
+      ARCADE.reduce(
+        (t, g) => {
+          const p = progressFor(g, state);
+          return { stars: t.stars + p.stars, max: t.max + p.maxStars };
+        },
+        { stars: 0, max: 0 },
+      ),
+    [state],
+  );
+
+  return (
+    <BuddyScreen>
+      <ScrollView
+        contentContainerStyle={{ paddingBottom: 150 }}
+        showsVerticalScrollIndicator={false}
+      >
+        {/* Classes go on plain Views: NativeWind doesn't style Reanimated views. */}
+        <Animated.View entering={FadeInDown.duration(400)}>
+          <View className="flex-row items-center justify-between px-5 pt-2">
+            <Text style={[display(44), { color: tone }]} accessibilityRole="header">
+              Games
+            </Text>
+            <View
+              style={cardShadow}
+              className="flex-row items-center rounded-full bg-white px-3.5 py-2"
+              accessibilityLabel={`${totals.stars} of ${totals.max} stars collected`}
+            >
+              <Ionicons name="star" size={16} color="#FFB800" />
+              <Text className="ml-1.5 font-body-black text-sm text-ink">
+                {totals.stars}
+                <Text className="font-body-bold text-ink-mute"> / {totals.max}</Text>
+              </Text>
+            </View>
+          </View>
+        </Animated.View>
+
+        <Animated.View entering={FadeInDown.duration(450).delay(80)} style={{ marginTop: 8 }}>
+          <Spotlight picks={picks} progressOf={progressOf} screenWidth={width} />
+        </Animated.View>
+
+        {recent.length >= 2 && (
+          <Animated.View entering={FadeInDown.duration(400).delay(160)}>
+            <Shelf
+              title="Jump back in"
+              icon="time"
+              color="#141414"
+              tone={tone}
+              games={recent}
+              progressOf={progressOf}
+              shape="mini"
+            />
+          </Animated.View>
+        )}
+
+        {SHELVES.map((s, i) => (
+          <Animated.View key={s.id} entering={FadeInDown.duration(400).delay(220 + i * 70)}>
+            <Shelf
+              title={s.title}
+              icon={s.icon}
+              color={s.color}
+              tone={tone}
+              games={ARCADE.filter((g) => g.category === s.id)}
+              progressOf={progressOf}
+              shape={s.shape}
+              showNew={recent.length > 0}
+            />
+          </Animated.View>
+        ))}
+      </ScrollView>
+    </BuddyScreen>
+  );
+}

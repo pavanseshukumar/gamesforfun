@@ -23,7 +23,6 @@ export const BACKDROPS = {
   daily: ["#8C7BFF", "#C3B8FF", "#F1EEFF"],
   "word-pop": ["#7FE3FF", "#C4F3FF", "#EFFCFF"],
   stack: ["#C9B6FF", "#FFD6E8", "#FFF4EC"],
-  "blob-launch": ["#8FD3FF", "#CDEBFF", "#F2FAFF"],
   slider: ["#FFD39A", "#FFE9CC", "#FFF8EE"],
   maze: ["#9FF0D6", "#D2FAEE", "#F2FFFB"],
   slice: ["#FFB3D1", "#FFDDEA", "#FFF5F9"],
@@ -53,12 +52,23 @@ export const cardShadow = {
   elevation: 6,
 };
 
-/** Anton needs an explicit line height or it clips on Android. */
+/** The app's one font family: Baloo 2, round and bubbly (see tailwind.config.js). */
+export const FONTS = {
+  medium: "Baloo2_500Medium",
+  semi: "Baloo2_600SemiBold",
+  bold: "Baloo2_700Bold",
+  black: "Baloo2_800ExtraBold",
+};
+
+/**
+ * Big headline text. Baloo 2's line box is tall (about 1.6em, sized for
+ * Devanagari), so headlines get an explicit, tighter line height that still
+ * leaves its Latin letters plenty of room on every platform.
+ */
 export const display = (size) => ({
-  fontFamily: "Anton_400Regular",
+  fontFamily: FONTS.black,
   fontSize: size,
-  lineHeight: Math.round(size * 1.12),
+  lineHeight: Math.round(size * 1.25),
   color: INK,
   includeFontPadding: false,
-  textTransform: "uppercase",
 });

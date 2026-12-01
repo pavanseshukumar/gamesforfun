@@ -9,7 +9,6 @@ import Animated, {
   useSharedValue,
   withDelay,
   withSequence,
-  withSpring,
   withTiming,
   ZoomIn,
 } from "react-native-reanimated";
@@ -26,7 +25,7 @@ import { getGame } from "../../games/registry";
 import useChallenge from "../../games/useChallenge";
 import { haptic } from "../../lib/haptics";
 import { sfx } from "../../lib/sound";
-import { BOUNCY } from "../../lib/motion";
+import { settle } from "../../lib/motion";
 import { useGameStore } from "../../store/useGameStore";
 
 const GAME = getGame("fusion");
@@ -63,16 +62,13 @@ function Tile({ tile, cell }) {
   }, [tile.r, tile.c, cell, x, y]);
 
   useEffect(() => {
-    if (tile.isNew) scale.set(withDelay(SLIDE_MS, withSpring(1, BOUNCY)));
+    if (tile.isNew) scale.set(withDelay(SLIDE_MS, settle(1)));
   }, [tile.isNew, scale]);
 
   useEffect(() => {
     if (tile.merged) {
       scale.set(
-        withDelay(
-          SLIDE_MS * 0.6,
-          withSequence(withTiming(1.22, { duration: 90 }), withSpring(1, BOUNCY)),
-        ),
+        withDelay(SLIDE_MS * 0.6, withSequence(withTiming(1.22, { duration: 90 }), settle(1))),
       );
     }
   }, [tile.value, tile.merged, scale]);
@@ -115,7 +111,7 @@ function Tile({ tile, cell }) {
         style={{
           color: fg,
           fontSize: fontSize * 1.05,
-          fontFamily: "Anton_400Regular",
+          fontFamily: "Baloo2_800ExtraBold",
           includeFontPadding: false,
         }}
       >
@@ -284,7 +280,7 @@ function Fusion() {
 
       <GestureDetector gesture={swipe}>
         <View className="flex-1 items-center justify-center">
-          <Animated.View entering={ZoomIn.springify().damping(14)}>
+          <Animated.View entering={ZoomIn}>
             <View
               style={{
                 width: boardSize,
@@ -353,7 +349,7 @@ function Fusion() {
 
       {toast && (
         <Animated.View
-          entering={FadeInUp.springify()}
+          entering={FadeInUp}
           exiting={FadeOut}
           style={{ position: "absolute", top: 120, alignSelf: "center", zIndex: 40 }}
         >

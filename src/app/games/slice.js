@@ -557,7 +557,7 @@ function SliceSplash() {
                   },
                 ]}
               >
-                <Animated.View entering={ZoomIn.springify().damping(11)}>
+                <Animated.View entering={ZoomIn}>
                   <Mascot variant={GAME.mascot} size={120} mood="cheer" />
                 </Animated.View>
                 <Text style={[display(44), { marginTop: 6 }]}>Slice Splash</Text>

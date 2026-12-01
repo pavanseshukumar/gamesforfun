@@ -9,7 +9,6 @@ import Animated, {
   useFrameCallback,
   useSharedValue,
   withSequence,
-  withSpring,
   withTiming,
   ZoomIn,
 } from "react-native-reanimated";
@@ -27,7 +26,7 @@ import { getGame } from "../../games/registry";
 import useChallenge from "../../games/useChallenge";
 import { haptic } from "../../lib/haptics";
 import { popFor, sfx } from "../../lib/sound";
-import { BOUNCY } from "../../lib/motion";
+import { settle } from "../../lib/motion";
 import useTilt from "../../lib/useTilt";
 import { useGameStore } from "../../store/useGameStore";
 import { display } from "../../theme";
@@ -382,7 +381,7 @@ function ColorCatch() {
         const kind = Math.floor(a / 100);
         const good = Math.floor(a / 10) % 10 === 1;
         const color = COLORS[a % 10];
-        pulse.set(withSequence(withTiming(1, { duration: 70 }), withSpring(0, BOUNCY)));
+        pulse.set(withSequence(withTiming(1, { duration: 70 }), settle(0)));
         if (kind === STAR) {
           r.shield = true;
           setShield(true);
@@ -527,7 +526,7 @@ function ColorCatch() {
           />
           <Text className="ml-2 mr-2 font-body-black text-sm text-ink">Catch {NAMES[target]}</Text>
           {warning != null && (
-            <Animated.View key={warning} entering={ZoomIn.springify()} exiting={FadeOut}>
+            <Animated.View key={warning} entering={ZoomIn} exiting={FadeOut}>
               <View className="flex-row items-center rounded-full bg-ink px-2.5 py-1">
                 <Text className="font-body-black text-xs text-white">Next</Text>
                 <View
@@ -618,7 +617,7 @@ function ColorCatch() {
                   backgroundColor: "rgba(255,245,239,0.85)",
                 }}
               >
-                <Animated.View entering={ZoomIn.springify().damping(11)}>
+                <Animated.View entering={ZoomIn}>
                   <Mascot variant={GAME.mascot} size={130} mood="cheer" />
                 </Animated.View>
                 <Text style={[display(44), { marginTop: 6 }]}>Color Catch</Text>

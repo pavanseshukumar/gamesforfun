@@ -156,7 +156,7 @@ function BackParts({ variant, c }) {
 }
 
 /** Face and body details drawn over the body, under the mouth and eyes. */
-function FrontParts({ variant, c }) {
+function FrontParts({ variant, c, face }) {
   switch (variant) {
     case "mochi":
       return (
@@ -230,8 +230,8 @@ function FrontParts({ variant, c }) {
     case "hoot":
       return (
         <G>
-          <Circle cx={78} cy={112} r={29} fill={c.light} />
-          <Circle cx={122} cy={112} r={29} fill={c.light} />
+          {!face && <Circle cx={78} cy={112} r={29} fill={c.light} />}
+          {!face && <Circle cx={122} cy={112} r={29} fill={c.light} />}
           <Ellipse cx={100} cy={172} rx={40} ry={20} fill="#E8FBFC" />
           <Path
             d="M80 164 L86 169 L92 164 M108 164 L114 169 L120 164 M94 176 L100 181 L106 176"
@@ -476,63 +476,115 @@ function Neckwear({ id }) {
 
 /** Dress-Up eyewear. Drawn above the blinking eyes so it doesn't blink with them. */
 function Eyewear({ id }) {
+  // Each lens covers its eye's white (17×20 around x 78 / 122, y 112). The eyes
+  // sit close together, so the two lenses meet in the middle rather than overlap.
   switch (id) {
     case "specs":
       return (
         <G>
-          <Circle cx={78} cy={EYE_Y} r={25} stroke="#7A3CFF" strokeWidth={5} fill="none" />
-          <Circle cx={122} cy={EYE_Y} r={25} stroke="#7A3CFF" strokeWidth={5} fill="none" />
-          <Path d="M96 108 Q100 102 104 108" stroke="#7A3CFF" strokeWidth={5} fill="none" />
+          <Rect x={56} y={88} width={42} height={48} rx={18} fill="#FFFFFF" fillOpacity={0.2} />
+          <Rect x={102} y={88} width={42} height={48} rx={18} fill="#FFFFFF" fillOpacity={0.2} />
+          <Rect
+            x={56}
+            y={88}
+            width={42}
+            height={48}
+            rx={18}
+            stroke="#7A3CFF"
+            strokeWidth={6}
+            fill="none"
+          />
+          <Rect
+            x={102}
+            y={88}
+            width={42}
+            height={48}
+            rx={18}
+            stroke="#7A3CFF"
+            strokeWidth={6}
+            fill="none"
+          />
+          <Path d="M98 106 L102 106" stroke="#7A3CFF" strokeWidth={6} />
+          <Path
+            d="M56 102 L40 96 M144 102 L160 96"
+            stroke="#7A3CFF"
+            strokeWidth={6}
+            strokeLinecap="round"
+          />
+          <Ellipse cx={68} cy={97} rx={6} ry={3.5} fill="#FFFFFF" opacity={0.6} />
+          <Ellipse cx={114} cy={97} rx={6} ry={3.5} fill="#FFFFFF" opacity={0.6} />
         </G>
       );
     case "shades":
+      // One wraparound visor across both eyes (they're hidden behind it).
       return (
         <G>
-          <Rect x={50} y={96} width={46} height={30} rx={12} fill="#141414" />
-          <Rect x={104} y={96} width={46} height={30} rx={12} fill="#141414" />
-          <Rect x={94} y={104} width={12} height={5} fill="#141414" />
-          <Rect x={58} y={101} width={15} height={5} rx={2.5} fill="#FFFFFF" opacity={0.6} />
-          <Rect x={112} y={101} width={15} height={5} rx={2.5} fill="#FFFFFF" opacity={0.6} />
+          <Path
+            d="M48 98 Q48 84 64 84 L136 84 Q152 84 152 98 L150 118 Q146 140 124 140 Q108 140 104 124 Q100 116 96 124 Q92 140 76 140 Q54 140 50 118 Z"
+            fill="#141414"
+          />
+          <Path
+            d="M48 96 L36 90 M152 96 L164 90"
+            stroke="#141414"
+            strokeWidth={6}
+            strokeLinecap="round"
+          />
+          <Path
+            d="M62 96 Q72 90 84 93"
+            stroke="#FFFFFF"
+            strokeWidth={5}
+            strokeLinecap="round"
+            fill="none"
+            opacity={0.55}
+          />
+          <Path
+            d="M116 96 Q126 90 138 93"
+            stroke="#FFFFFF"
+            strokeWidth={5}
+            strokeLinecap="round"
+            fill="none"
+            opacity={0.35}
+          />
         </G>
       );
     case "hearts":
+      // Heart eyes stand in for the eyes (see coversEyes).
       return (
         <G>
-          <Path d={heartPath(78, EYE_Y, 15)} fill="#FF3B6B" />
-          <Path d={heartPath(122, EYE_Y, 15)} fill="#FF3B6B" />
-          <Circle cx={72} cy={EYE_Y - 6} r={3.5} fill="#FFFFFF" opacity={0.8} />
-          <Circle cx={116} cy={EYE_Y - 6} r={3.5} fill="#FFFFFF" opacity={0.8} />
+          <Path d={heartPath(78, EYE_Y + 1, 21)} fill="#FF3B6B" />
+          <Path d={heartPath(122, EYE_Y + 1, 21)} fill="#FF3B6B" />
+          <Ellipse cx={70} cy={EYE_Y - 6} rx={5} ry={3.5} fill="#FFFFFF" opacity={0.75} />
+          <Ellipse cx={114} cy={EYE_Y - 6} rx={5} ry={3.5} fill="#FFFFFF" opacity={0.75} />
         </G>
       );
     case "monocle":
       return (
         <G>
-          <Circle
-            cx={122}
-            cy={EYE_Y}
-            r={24}
-            stroke="#E0A100"
-            strokeWidth={5}
-            fill="#FFFFFF"
-            fillOpacity={0.15}
-          />
-          <Path d="M144 122 Q156 150 140 172" stroke="#E0A100" strokeWidth={2.5} fill="none" />
+          <Circle cx={122} cy={EYE_Y} r={25} fill="#FFFFFF" fillOpacity={0.2} />
+          <Circle cx={122} cy={EYE_Y} r={25} stroke="#E0A100" strokeWidth={6} fill="none" />
+          <Ellipse cx={112} cy={99} rx={6} ry={3.5} fill="#FFFFFF" opacity={0.6} />
+          <Path d="M146 122 Q160 150 142 176" stroke="#E0A100" strokeWidth={3} fill="none" />
         </G>
       );
     case "starry":
+      // Star-shaped shades with dark lenses; they stand in for the eyes (see coversEyes).
       return (
         <G>
-          <Path d={starPath(78, EYE_Y, 26, 12)} fill="#FFC300" />
-          <Path d={starPath(122, EYE_Y, 26, 12)} fill="#FFC300" />
-          <Path d="M98 108 L102 108" stroke="#E0A100" strokeWidth={5} />
-          <Path d={starPath(78, EYE_Y + 2, 14, 6.5)} fill="#141414" opacity={0.85} />
-          <Path d={starPath(122, EYE_Y + 2, 14, 6.5)} fill="#141414" opacity={0.85} />
+          <Path d={starPath(78, EYE_Y + 2, 27, 16)} fill="#FFC300" />
+          <Path d={starPath(122, EYE_Y + 2, 27, 16)} fill="#FFC300" />
+          <Circle cx={78} cy={EYE_Y + 3} r={14} fill="#141414" />
+          <Circle cx={122} cy={EYE_Y + 3} r={14} fill="#141414" />
+          <Ellipse cx={72} cy={EYE_Y - 2} rx={4.5} ry={3} fill="#FFFFFF" opacity={0.6} />
+          <Ellipse cx={116} cy={EYE_Y - 2} rx={4.5} ry={3} fill="#FFFFFF" opacity={0.6} />
         </G>
       );
     default:
       return null;
   }
 }
+
+/** Face items that stand in for the eyes rather than sit in front of them. */
+const coversEyes = (face) => face === "hearts" || face === "starry" || face === "shades";
 
 function TwoEyes({ y = EYE_Y }) {
   return (
@@ -679,8 +731,8 @@ export default function Mascot({
     ],
   }));
   const shadowStyle = useAnimatedStyle(() => ({
-    transform: [{ scaleX: 1 - 0.18 * bob.value }],
-    opacity: 0.22 - 0.08 * bob.value,
+    transform: [{ scaleX: 1 - 0.16 * bob.value }],
+    opacity: 1 - 0.35 * bob.value,
   }));
   const eyeStyle = useAnimatedStyle(() => ({ transform: [{ scaleY: blink.value }] }));
 
@@ -691,20 +743,31 @@ export default function Mascot({
 
   return (
     <View style={{ width: size, height }}>
+      {/* Soft ground shadow: a blurred-edged pool that fades out, never a hard disc. */}
       <Animated.View
+        pointerEvents="none"
         style={[
           {
             position: "absolute",
-            bottom: height * 0.015,
-            left: size * 0.22,
-            width: size * 0.56,
-            height: size * 0.07,
-            borderRadius: size,
-            backgroundColor: "#1A1A40",
+            bottom: -height * 0.03,
+            left: size * 0.12,
+            width: size * 0.76,
+            height: size * 0.14,
           },
           shadowStyle,
         ]}
-      />
+      >
+        <Svg width="100%" height="100%" viewBox="0 0 100 20" preserveAspectRatio="none">
+          <Defs>
+            <RadialGradient id={`${gid}-shadow`} cx="50%" cy="50%" rx="50%" ry="50%">
+              <Stop offset="0" stopColor="#1A1A40" stopOpacity="0.26" />
+              <Stop offset="0.55" stopColor="#1A1A40" stopOpacity="0.12" />
+              <Stop offset="1" stopColor="#1A1A40" stopOpacity="0" />
+            </RadialGradient>
+          </Defs>
+          <Ellipse cx="50" cy="10" rx="50" ry="10" fill={`url(#${gid}-shadow)`} />
+        </Svg>
+      </Animated.View>
       <Animated.View style={[{ width: size, height }, bodyStyle]}>
         <Svg width="100%" height="100%" viewBox={`0 0 ${W} ${H}`}>
           <Defs>
@@ -735,25 +798,25 @@ export default function Mascot({
               // arms flung up and out to the sides, with little round hands
               <G>
                 <Ellipse
-                  cx={20}
+                  cx={25}
                   cy={104}
                   rx={12}
                   ry={24}
                   fill={c.base}
                   rotation={-38}
-                  origin="20,104"
+                  origin="25,104"
                 />
                 <Ellipse
-                  cx={180}
+                  cx={175}
                   cy={104}
                   rx={12}
                   ry={24}
                   fill={c.base}
                   rotation={38}
-                  origin="180,104"
+                  origin="175,104"
                 />
-                <Circle cx={8} cy={86} r={11} fill={c.light} />
-                <Circle cx={192} cy={86} r={11} fill={c.light} />
+                <Circle cx={14} cy={86} r={11} fill={c.light} />
+                <Circle cx={186} cy={86} r={11} fill={c.light} />
               </G>
             ) : (
               <G>
@@ -790,7 +853,7 @@ export default function Mascot({
               rotation={-25}
               origin="70,80"
             />
-            <FrontParts variant={kind} c={c} />
+            <FrontParts variant={kind} c={c} face={face} />
             {/* cheeks */}
             <Ellipse cx={56} cy={140} rx={12} ry={7} fill="#FF5C8A" opacity={0.35} />
             <Ellipse cx={144} cy={140} rx={12} ry={7} fill="#FF5C8A" opacity={0.35} />
@@ -801,7 +864,7 @@ export default function Mascot({
             {silhouette && face && <Eyewear id={face} />}
           </G>
         </Svg>
-        {!silhouette && (
+        {!silhouette && !coversEyes(face) && (
           <Animated.View
             style={[
               { position: "absolute", top: 0, left: 0, width: size, height },

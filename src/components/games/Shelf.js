@@ -1,0 +1,189 @@
+import { Ionicons } from "@expo/vector-icons";
+import { router } from "expo-router";
+import { ScrollView, Text, View } from "react-native";
+
+import { cardShadow, display } from "../../theme";
+import PressableScale from "../PressableScale";
+import GameArt from "./GameArt";
+import { ProgressLabel } from "./Spotlight";
+
+function NewTag() {
+  return (
+    <View className="absolute left-2 top-2 rounded-full bg-white px-2 py-0.5">
+      <Text className="font-body-black text-[10px] text-ink">NEW</Text>
+    </View>
+  );
+}
+
+/** Portrait card: art window on top, title and progress below. */
+function TallCard({ game, progress, showNew }) {
+  const w = 158;
+  return (
+    <View
+      style={[{ width: w, borderRadius: 26, backgroundColor: "#FFFFFF", padding: 8 }, cardShadow]}
+    >
+      <View>
+        <GameArt game={game} width={142} height={132} />
+        {showNew && progress.isNew && <NewTag />}
+      </View>
+      <View className="px-1.5 pb-1 pt-2">
+        <Text numberOfLines={1} className="font-body-black text-base text-ink">
+          {game.title}
+        </Text>
+        <Text numberOfLines={2} className="h-8 font-body text-xs leading-4 text-ink-mute">
+          {game.tagline}
+        </Text>
+        <View className="mt-1.5">
+          <ProgressLabel game={game} progress={progress} size={12} />
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** Landscape card: art square on the left, details and a progress bar on the right. */
+function WideCard({ game, progress, showNew }) {
+  const ratio = progress.maxStars ? progress.stars / progress.maxStars : 0;
+  return (
+    <View
+      style={[
+        {
+          width: 272,
+          borderRadius: 26,
+          backgroundColor: "#FFFFFF",
+          padding: 8,
+          flexDirection: "row",
+        },
+        cardShadow,
+      ]}
+    >
+      <View>
+        <GameArt game={game} width={104} height={104} />
+        {showNew && progress.isNew && <NewTag />}
+      </View>
+      <View
+        style={{
+          flex: 1,
+          paddingHorizontal: 12,
+          paddingVertical: 6,
+          justifyContent: "space-between",
+        }}
+      >
+        <View>
+          <Text numberOfLines={1} className="font-body-black text-base text-ink">
+            {game.title}
+          </Text>
+          <Text numberOfLines={2} className="font-body text-xs leading-4 text-ink-mute">
+            {game.tagline}
+          </Text>
+        </View>
+        <View>
+          <ProgressLabel game={game} progress={progress} size={12} />
+          {!game.endless && progress.maxStars > 0 && (
+            <View className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#F1EEF6]">
+              <View
+                style={{
+                  width: `${Math.round(ratio * 100)}%`,
+                  height: "100%",
+                  borderRadius: 99,
+                  backgroundColor: game.accent,
+                }}
+              />
+            </View>
+          )}
+        </View>
+      </View>
+    </View>
+  );
+}
+
+/** Small round card for "Jump back in": the buddy in a gradient circle and the title. */
+function MiniCard({ game }) {
+  return (
+    <View style={{ width: 92, alignItems: "center" }}>
+      <View style={[{ borderRadius: 46, backgroundColor: "#FFFFFF", padding: 4 }, cardShadow]}>
+        <GameArt game={game} width={84} height={84} radius={42} />
+      </View>
+    </View>
+  );
+}
+
+const CARDS = { tall: TallCard, wide: WideCard, mini: MiniCard };
+
+/**
+ * One themed shelf: a medallion and title, then the games scrolling sideways.
+ * `shape` picks the card: tall, wide or mini.
+ */
+export default function Shelf({
+  title,
+  icon,
+  color,
+  tone,
+  games,
+  progressOf,
+  shape = "tall",
+  showNew = false, // "NEW" tags only mean something once some games have been played
+}) {
+  const Card = CARDS[shape];
+  return (
+    <View style={{ marginTop: 26 }}>
+      <View className="flex-row items-center px-5">
+        <View
+          style={[
+            {
+              width: 34,
+              height: 34,
+              borderRadius: 17,
+              backgroundColor: "#FFFFFF",
+              alignItems: "center",
+              justifyContent: "center",
+              marginRight: 10,
+            },
+            cardShadow,
+          ]}
+        >
+          <Ionicons name={icon} size={18} color={color} />
+        </View>
+        <Text style={[display(26), { color: tone, flex: 1 }]} accessibilityRole="header">
+          {title}
+        </Text>
+        {shape !== "mini" && (
+          <Text className="font-body-bold text-sm" style={{ color: tone, opacity: 0.75 }}>
+            {games.length} {games.length === 1 ? "game" : "games"}
+          </Text>
+        )}
+      </View>
+      <ScrollView
+        horizontal
+        showsHorizontalScrollIndicator={false}
+        contentContainerStyle={{
+          paddingHorizontal: 20,
+          paddingTop: 12,
+          paddingBottom: 16,
+          gap: shape === "mini" ? 10 : 14,
+        }}
+      >
+        {games.map((g) => (
+          <PressableScale
+            key={g.id}
+            onPress={() => router.push(g.route)}
+            scaleTo={0.95}
+            accessibilityRole="button"
+            accessibilityLabel={`Play ${g.title}`}
+          >
+            <Card game={g} progress={progressOf(g)} showNew={showNew} />
+            {shape === "mini" && (
+              <Text
+                numberOfLines={1}
+                className="mt-1.5 text-center font-body-bold text-xs"
+                style={{ color: tone, width: 92 }}
+              >
+                {g.title}
+              </Text>
+            )}
+          </PressableScale>
+        ))}
+      </ScrollView>
+    </View>
+  );
+}

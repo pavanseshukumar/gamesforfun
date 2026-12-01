@@ -2,7 +2,7 @@
  * Game library helpers: how many levels each game has, the player's progress
  * in it, and the sort orders for the All Games screen.
  */
-import { LEVELS as BLOB_LEVELS } from "./blob/levels";
+import { hashString } from "../lib/random";
 import { CHALLENGES } from "./challenges";
 import { LEVEL_COUNT as BRIDGE_COUNT } from "./bridges/levels";
 import { LEVEL_NAMES as LIGHT_LEVELS } from "./lights/levels";
@@ -14,7 +14,6 @@ import { LEVEL_COUNT as SHAPE_COUNT } from "./shapes/levels";
 import { LEVELS as SLIDER_LEVELS } from "./slider/levels";
 
 const LEVEL_GAMES = {
-  "blob-launch": BLOB_LEVELS.length,
   slider: SLIDER_LEVELS.length,
   maze: MAZE_LEVELS.length,
   pipes: PIPE_LEVELS.length,
@@ -46,6 +45,32 @@ export function progressFor(game, { best = {}, plays = {}, levels = {}, lastPlay
     isNew: !(plays[game.id] > 0),
   };
 }
+
+/**
+ * Today's spotlight picks for the Games tab: games the player hasn't tried come
+ * first, then the ones played longest ago. Ties are shuffled by the day, so
+ * the spotlight changes every day but stays put within one.
+ */
+export function spotlightFor(games, state, day, count = 3) {
+  const seed = hashString(`spotlight:${day}`);
+  return games
+    .map((g) => ({
+      g,
+      played: (state.plays?.[g.id] ?? 0) > 0,
+      last: state.lastPlayed?.[g.id] ?? 0,
+      shuffle: (hashString(g.id) ^ seed) >>> 0,
+    }))
+    .sort((a, b) => a.played - b.played || a.last - b.last || a.shuffle - b.shuffle)
+    .slice(0, count)
+    .map((x) => x.g);
+}
+
+/** Games played before, most recent first. */
+export const recentlyPlayed = (games, state, count = 8) =>
+  games
+    .filter((g) => (state.lastPlayed?.[g.id] ?? 0) > 0)
+    .sort((a, b) => state.lastPlayed[b.id] - state.lastPlayed[a.id])
+    .slice(0, count);
 
 export const SORTS = [
   { id: "order", label: "Featured" },

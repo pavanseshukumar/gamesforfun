@@ -13,7 +13,6 @@ import Animated, {
   useAnimatedStyle,
   useSharedValue,
   withSequence,
-  withSpring,
   withTiming,
   ZoomIn,
 } from "react-native-reanimated";
@@ -34,6 +33,7 @@ import { haptic } from "../../lib/haptics";
 import { popFor, sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
 import { cardShadow, display, INK } from "../../theme";
+import { settle } from "../../lib/motion";
 
 const GAME = getGame("quick-math");
 const METRIC_UNITS = { score: "pts", correct: "correct", streak: "in a row" };
@@ -257,7 +257,7 @@ function QuickMath() {
       if (Math.abs(e.translationX) > 90 || Math.abs(e.velocityX) > 800) {
         scheduleOnRN(commit, e.translationX > 0 ? "right" : "left");
       } else {
-        x.set(withSpring(0, { damping: 14, stiffness: 200 }));
+        x.set(settle(0));
       }
     },
   });
@@ -297,7 +297,7 @@ function QuickMath() {
           ⏱ {secs}s
         </Text>
         {streak >= 3 && (
-          <Animated.View key={mult} entering={ZoomIn.springify()}>
+          <Animated.View key={mult} entering={ZoomIn}>
             <View className="rounded-full bg-ink px-3 py-1">
               <Text className="font-body-black text-xs text-white">
                 🔥 {streak} in a row{mult > 1 ? ` · ×${mult}` : ""}
@@ -318,7 +318,7 @@ function QuickMath() {
         {phase === "playing" && question && (
           <GestureDetector gesture={drag}>
             <Animated.View style={[{ width: "100%", maxWidth: 340 }, cardStyle]}>
-              <Animated.View key={question.id} entering={ZoomIn.springify().damping(14)}>
+              <Animated.View key={question.id} entering={ZoomIn}>
                 <View style={cardShadow} className="overflow-hidden rounded-[32px] bg-white">
                   <View className="h-2 bg-[#EEE]">
                     <Animated.View style={[{ height: "100%" }, timerStyle]} />
@@ -392,7 +392,7 @@ function QuickMath() {
         {hint && phase === "playing" && (
           <Animated.View
             key={hint}
-            entering={FadeInUp.springify()}
+            entering={FadeInUp}
             exiting={FadeOut}
             style={{ position: "absolute", bottom: 4 }}
           >
@@ -403,7 +403,7 @@ function QuickMath() {
         )}
         {toast && (
           <Animated.View
-            entering={ZoomIn.springify()}
+            entering={ZoomIn}
             exiting={FadeOut}
             style={{ position: "absolute", top: 4 }}
           >
@@ -415,7 +415,7 @@ function QuickMath() {
 
         {phase === "ready" && (
           <Animated.View entering={FadeIn} style={{ alignItems: "center", padding: 12 }}>
-            <Animated.View entering={ZoomIn.springify().damping(11)}>
+            <Animated.View entering={ZoomIn}>
               <Mascot variant={GAME.mascot} size={130} mood="cool" />
             </Animated.View>
             <Text style={[display(44), { marginTop: 6 }]}>Quick Math</Text>

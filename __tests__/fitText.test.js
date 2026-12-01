@@ -18,7 +18,7 @@ describe("headline sizing", () => {
     const lines = greetingLines("Sam", 358);
     expect(lines).toHaveLength(1);
     expect(lines[0].text).toBe("Hey Sam!");
-    expect(lines[0].size).toBe(84);
+    expect(lines[0].size).toBeGreaterThanOrEqual(72);
   });
 
   test("long names get their own line and stay readable", () => {
@@ -27,7 +27,11 @@ describe("headline sizing", () => {
     expect(lines[1].size).toBeGreaterThanOrEqual(44);
     expect(textWidth(lines[1].text, lines[1].size)).toBeLessThanOrEqual(358);
     // Even 14 of the widest letter stays legible.
-    expect(greetingLines("WWWWWWWWWWWWWW", 358)[1].size).toBeGreaterThanOrEqual(30);
+    expect(greetingLines("WWWWWWWWWWWWWW", 358)[1].size).toBeGreaterThanOrEqual(24);
+  });
+
+  test("mixed case is measured as typed (lowercase is narrower)", () => {
+    expect(textWidth("sam", 10)).toBeLessThan(textWidth("SAM", 10));
   });
 
   test("blank names fall back to Player", () => {

@@ -368,7 +368,7 @@ export default function MazeDash() {
               px.set(tx * cell);
               py.set(ty * cell);
               setVisited((v) => new Set([...v, twin]));
-              warp.set(withTiming(1, { duration: 240, easing: Easing.out(Easing.back(2)) }));
+              warp.set(withTiming(1, { duration: 240, easing: Easing.out(Easing.cubic) }));
             }, 160);
             setTimeout(release, 420);
             return;
@@ -527,7 +527,7 @@ export default function MazeDash() {
             setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })
           }
         >
-          <Animated.View entering={ZoomIn.springify().damping(14)} key={levelIdx}>
+          <Animated.View entering={ZoomIn} key={levelIdx}>
             <View
               style={[{ padding: 6, borderRadius: 18, backgroundColor: "#FFFFFF" }, cardShadow]}
             >

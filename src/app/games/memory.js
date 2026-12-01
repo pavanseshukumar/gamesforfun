@@ -232,7 +232,7 @@ function Banner({ banner }) {
     if (!banner) return;
     s.set(0.5);
     o.set(1);
-    s.set(withTiming(1, { duration: 280, easing: Easing.out(Easing.back(2.4)) }));
+    s.set(withTiming(1, { duration: 280, easing: Easing.out(Easing.cubic) }));
     o.set(withDelay(750, withTiming(0, { duration: 300 })));
   }, [banner, s, o]);
   const style = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ scale: s.value }] }));

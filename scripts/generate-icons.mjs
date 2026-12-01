@@ -185,16 +185,14 @@ const JOBS = [
       </g>`,
   },
   {
-    // Splash: the crew over a wordmark, on a transparent canvas (background colour comes from app.json)
+    // Splash: deliberately empty. The native splash shows only the Mochi colour field
+    // (app.json backgroundColor #B08CFF); src/components/AnimatedSplash.js then draws
+    // Mochi rising into the buddy picker's stage, so launch is one continuous frame.
     file: "splash-icon.png",
     w: 1024,
     h: 1024,
     transparent: true,
-    body:
-      place(mascot("peep", "happy"), 150, 250, 300) +
-      place(mascot("rex", "wow"), 574, 250, 300) +
-      place(mascot("mochi", "cheer"), 312, 170, 400) +
-      `<text x="512" y="800" text-anchor="middle" font-family="Anton" font-size="190" fill="#141414">PLAYZO</text>`,
+    body: "",
   },
   {
     file: "favicon.png",

@@ -2,8 +2,8 @@ import { useId } from "react";
 import Svg, { Circle, Defs, Ellipse, Path, RadialGradient, Stop } from "react-native-svg";
 
 /**
- * The Grumps: Blob Launch's grumpy little villains. Original SVG, drawn to
- * fill a `size`×`size` box (the physics body is a circle of the same size).
+ * The Grumps: Slice Splash's grumpy little villains. Original SVG, drawn to
+ * fill a `size`×`size` box.
  */
 export default function Grump({ size }) {
   const gid = `grump-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;

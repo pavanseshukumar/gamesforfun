@@ -5,7 +5,6 @@ import { BURROW_DEFAULTS } from "../src/games/burrow/levels";
 import { COLOR_CATCH_DEFAULTS } from "../src/games/colorCatch/levels";
 import { FEED_DEFAULTS } from "../src/games/feed/levels";
 import { FUSION_DEFAULTS } from "../src/games/fusion/levels";
-import { HOP_DEFAULTS } from "../src/games/hopAcross/levels";
 import { BALANCE_DEFAULTS } from "../src/games/balance/levels";
 import { MATH_DEFAULTS } from "../src/games/math/levels";
 import { MEMORY_DEFAULTS } from "../src/games/memory/levels";
@@ -31,7 +30,6 @@ const DEFAULTS = {
   memory: MEMORY_DEFAULTS,
   balance: BALANCE_DEFAULTS,
   odd: ODD_DEFAULTS,
-  "hop-across": HOP_DEFAULTS,
   feed: FEED_DEFAULTS,
   parade: PARADE_DEFAULTS,
   burrow: BURROW_DEFAULTS,

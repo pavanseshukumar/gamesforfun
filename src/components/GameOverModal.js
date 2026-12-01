@@ -8,6 +8,7 @@ import { sfx, sfxLater } from "../lib/sound";
 import { display } from "../theme";
 import { GhostButton, PrimaryButton } from "./Buttons";
 import Confetti from "./Confetti";
+import { useRoundOver } from "./ExitConfirm";
 import Mascot from "./Mascot";
 
 /**
@@ -29,6 +30,7 @@ export default function GameOverModal({
   mood = "fail", // "success" for rounds you complete (puzzles), "fail" for game overs
 }) {
   const { isNewBest, xpGained, levelUp } = result;
+  useRoundOver(); // the round is over: going back no longer asks first
 
   // One jingle per round: fanfare for a record, sparkle for a finish, a gentle
   // descending tune for a game over, plus a chime on level-up.
@@ -55,10 +57,7 @@ export default function GameOverModal({
     >
       {isNewBest && <Confetti />}
 
-      <Animated.View
-        entering={ZoomIn.springify().damping(13).stiffness(170)}
-        style={{ width: "100%", maxWidth: 360 }}
-      >
+      <Animated.View entering={ZoomIn} style={{ width: "100%", maxWidth: 360 }}>
         <View style={{ alignItems: "center", marginBottom: -54, zIndex: 2 }}>
           <Mascot variant={game.mascot} size={130} mood={isNewBest ? "cheer" : "wow"} />
         </View>
@@ -73,7 +72,7 @@ export default function GameOverModal({
             <Text style={[display(40), { textAlign: "center" }]}>{title}</Text>
 
             {isNewBest && (
-              <Animated.View entering={ZoomIn.delay(250).springify()}>
+              <Animated.View entering={ZoomIn.delay(250)}>
                 <View className="mt-1 rounded-full bg-ink px-4 py-1">
                   <Text className="font-body-black text-xs uppercase tracking-[2px] text-sun">
                     New best!
@@ -93,7 +92,7 @@ export default function GameOverModal({
             )}
             {extra}
 
-            <Animated.View entering={FadeInUp.delay(350).springify()}>
+            <Animated.View entering={FadeInUp.delay(350)}>
               <View className="mt-4 flex-row gap-2">
                 {xpGained > 0 && (
                   <View className="rounded-full bg-[#FFF3C4] px-4 py-1.5">

@@ -41,6 +41,7 @@ export const useGameStore = create(
       name: "Player",
       avatar: "mochi",
       onboarded: false, // false until the intro screens are finished
+      account: null, // { email, signedInAt } once signed in with an email code; null = guest
       outfit: EMPTY_OUTFIT, // Dress-Up: { hat, face, neck } item ids or null
       haptics: true,
       sound: true,
@@ -152,6 +153,8 @@ export const useGameStore = create(
       setName: (name) => set({ name }),
       setOnboarded: (onboarded) => set({ onboarded }),
       setAvatar: (avatar) => set({ avatar }),
+      setAccount: (account) => set({ account }),
+      signOut: () => set({ account: null }),
       /** Puts an item on (or takes the slot off with null). */
       setOutfitItem: (slot, id) =>
         set((s) => ({ outfit: { ...EMPTY_OUTFIT, ...s.outfit, [slot]: id } })),

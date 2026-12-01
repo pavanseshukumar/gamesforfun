@@ -1,0 +1,492 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-01T17:49:32.256Z",
+  "title": "Design System: Playzo",
+  "extensions": {
+    "colorMeta": {
+      "ink": {
+        "role": "primary",
+        "displayName": "Playroom Ink",
+        "canonical": "#141414",
+        "tonalRamp": [
+          "#060606",
+          "#0A0A0A",
+          "#0E0E0E",
+          "#141414",
+          "#4F4F4F",
+          "#8A8A8A",
+          "#BDBDBD",
+          "#E8E8E8"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "canonical": "#3D3D3D",
+        "tonalRamp": [
+          "#111111",
+          "#1F1F1F",
+          "#2C2C2C",
+          "#3D3D3D",
+          "#6E6E6E",
+          "#9E9E9E",
+          "#C9C9C9",
+          "#ECECEC"
+        ]
+      },
+      "ink-mute": {
+        "role": "neutral",
+        "displayName": "Muted Ink",
+        "canonical": "#6B6B6B",
+        "tonalRamp": [
+          "#1E1E1E",
+          "#363636",
+          "#4D4D4D",
+          "#6B6B6B",
+          "#909090",
+          "#B5B5B5",
+          "#D6D6D6",
+          "#F0F0F0"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper White",
+        "canonical": "#FFFFFF",
+        "tonalRamp": [
+          "#474747",
+          "#808080",
+          "#B8B8B8",
+          "#FFFFFF",
+          "#FFFFFF",
+          "#FFFFFF",
+          "#FFFFFF",
+          "#FFFFFF"
+        ]
+      },
+      "hairline-lilac": {
+        "role": "neutral",
+        "displayName": "Hairline Lilac",
+        "canonical": "#F1EEF6",
+        "tonalRamp": [
+          "#434345",
+          "#79777B",
+          "#AEABB1",
+          "#F1EEF6",
+          "#F5F2F8",
+          "#F8F7FB",
+          "#FBFAFC",
+          "#FEFDFE"
+        ]
+      },
+      "star-gold": {
+        "role": "tertiary",
+        "displayName": "Star Gold",
+        "canonical": "#FFB800",
+        "tonalRamp": [
+          "#473400",
+          "#805C00",
+          "#B88400",
+          "#FFB800",
+          "#FFCA40",
+          "#FFDC80",
+          "#FFEBB8",
+          "#FFF8E6"
+        ]
+      },
+      "danger-red": {
+        "role": "neutral",
+        "displayName": "Warning Red",
+        "canonical": "#D93B3F",
+        "tonalRamp": [
+          "#3D1112",
+          "#6D1E20",
+          "#9C2A2D",
+          "#D93B3F",
+          "#E36C6F",
+          "#EC9D9F",
+          "#F4C8C9",
+          "#FBEBEC"
+        ]
+      },
+      "buddy-mochi": {
+        "role": "secondary",
+        "displayName": "Mochi Lilac (launch field)",
+        "canonical": "#B08CFF",
+        "tonalRamp": [
+          "#312747",
+          "#584680",
+          "#7F65B8",
+          "#B08CFF",
+          "#C4A9FF",
+          "#D8C6FF",
+          "#E9DFFF",
+          "#F7F4FF"
+        ]
+      },
+      "buddy-bun": {
+        "role": "secondary",
+        "displayName": "Bun Blush",
+        "canonical": "#FFB3CF",
+        "tonalRamp": [
+          "#47323A",
+          "#805A68",
+          "#B88195",
+          "#FFB3CF",
+          "#FFC6DB",
+          "#FFD9E7",
+          "#FFEAF2",
+          "#FFF7FA"
+        ]
+      },
+      "buddy-rex": {
+        "role": "secondary",
+        "displayName": "Rex Green",
+        "canonical": "#4FCF7A",
+        "tonalRamp": [
+          "#163A22",
+          "#28683D",
+          "#399558",
+          "#4FCF7A",
+          "#7BDB9B",
+          "#A7E7BD",
+          "#CEF2DA",
+          "#EDFAF2"
+        ]
+      },
+      "buddy-pom": {
+        "role": "secondary",
+        "displayName": "Pom Caramel",
+        "canonical": "#D2905A",
+        "tonalRamp": [
+          "#3B2819",
+          "#69482D",
+          "#976841",
+          "#D2905A",
+          "#DDAC83",
+          "#E9C8AD",
+          "#F2E0D1",
+          "#FBF4EF"
+        ]
+      },
+      "buddy-pengu": {
+        "role": "secondary",
+        "displayName": "Pengu Navy",
+        "canonical": "#2F3E6E",
+        "tonalRamp": [
+          "#0D111F",
+          "#181F37",
+          "#222D4F",
+          "#2F3E6E",
+          "#636E92",
+          "#979FB7",
+          "#C5C9D6",
+          "#EAECF1"
+        ]
+      },
+      "buddy-kit": {
+        "role": "secondary",
+        "displayName": "Kit Orange",
+        "canonical": "#FF8A3D",
+        "tonalRamp": [
+          "#472711",
+          "#80451F",
+          "#B8632C",
+          "#FF8A3D",
+          "#FFA76E",
+          "#FFC59E",
+          "#FFDEC9",
+          "#FFF3EC"
+        ]
+      },
+      "buddy-peep": {
+        "role": "secondary",
+        "displayName": "Peep Yellow",
+        "canonical": "#FFD23F",
+        "tonalRamp": [
+          "#473B12",
+          "#806920",
+          "#B8972D",
+          "#FFD23F",
+          "#FFDD6F",
+          "#FFE99F",
+          "#FFF2C9",
+          "#FFFBEC"
+        ]
+      },
+      "buddy-koko": {
+        "role": "secondary",
+        "displayName": "Koko Slate",
+        "canonical": "#9FAEC4",
+        "tonalRamp": [
+          "#2D3137",
+          "#505762",
+          "#727D8D",
+          "#9FAEC4",
+          "#B7C2D3",
+          "#CFD7E2",
+          "#E4E8EE",
+          "#F5F7F9"
+        ]
+      },
+      "buddy-hop": {
+        "role": "secondary",
+        "displayName": "Hop Lime",
+        "canonical": "#7ED957",
+        "tonalRamp": [
+          "#233D18",
+          "#3F6D2C",
+          "#5B9C3F",
+          "#7ED957",
+          "#9EE381",
+          "#BFECAB",
+          "#DBF4D0",
+          "#F2FBEE"
+        ]
+      },
+      "buddy-hoot": {
+        "role": "secondary",
+        "displayName": "Hoot Teal",
+        "canonical": "#3FBFC9",
+        "tonalRamp": [
+          "#123538",
+          "#206065",
+          "#2D8A91",
+          "#3FBFC9",
+          "#6FCFD7",
+          "#9FDFE4",
+          "#C9EDF0",
+          "#ECF9FA"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Hub screen titles via display(44), in the buddy tone."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Showcase game titles and modal titles (36 to 40pt); scores up to 72pt."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Shelf and section headers on the buddy field (26pt)."
+      },
+      "card-title": {
+        "displayName": "Card title",
+        "purpose": "Game titles on shelf cards (ExtraBold 16pt)."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Descriptive text (Medium)."
+      },
+      "body-small": {
+        "displayName": "Body small",
+        "purpose": "Taglines and row details on white cards, in muted ink."
+      },
+      "subtitle": {
+        "displayName": "Subtitle",
+        "purpose": "Subtitles and taglines on colour (SemiBold)."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Button labels and progress labels (Bold)."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card-lift",
+        "value": "0 8px 18px rgba(26,26,64,0.12)",
+        "purpose": "cardShadow: every white card, pill, icon button and medallion (Android elevation 6)."
+      },
+      {
+        "name": "tab-bar-lift",
+        "value": "0 12px 24px rgba(106,63,214,0.26), 0 0 0 1px rgba(138,92,255,0.16)",
+        "purpose": "The floating tab pill and Surprise button only (elevation 14)."
+      },
+      {
+        "name": "modal-scrim",
+        "value": "rgba(20,20,30,0.45)",
+        "purpose": "Full-screen scrim behind the end-of-round modal."
+      }
+    ],
+    "motion": [
+      {
+        "name": "duration-fast",
+        "value": "120ms",
+        "purpose": "DURATION.fast: press-in and press-out scale."
+      },
+      {
+        "name": "duration-base",
+        "value": "220ms",
+        "purpose": "DURATION.base: default settle() duration."
+      },
+      {
+        "name": "duration-slow",
+        "value": "500ms",
+        "purpose": "DURATION.slow: larger moves."
+      },
+      {
+        "name": "ease-settle",
+        "value": "cubic-bezier(0.33, 1, 0.68, 1)",
+        "purpose": "settle(): Easing.out(Easing.cubic), reduce-motion aware. No springs or overshoot anywhere."
+      },
+      {
+        "name": "entrance-fade-up",
+        "value": "FadeInDown 400-450ms, staggered 70-80ms",
+        "purpose": "Hub screen first reveal: one staggered fade-up."
+      },
+      {
+        "name": "tab-icon-fade",
+        "value": "200ms, Easing.inOut(Easing.cubic)",
+        "purpose": "Tab icon colour crossfade."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "showcase-max",
+        "value": "520px"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Black pill: the primary action everywhere.",
+      "html": "<button class=\"ds-btn-primary\"><svg width=\"18\" height=\"18\" viewBox=\"0 0 24 24\" fill=\"#fff\"><path d=\"M8 5v14l11-7z\"/></svg>Play</button>",
+      "css": ".ds-btn-primary{display:inline-flex;align-items:center;gap:8px;background:#141414;color:#fff;font-family:'Baloo 2', ui-rounded, system-ui, sans-serif;font-weight:700;font-size:16px;padding:16px 28px;border:none;border-radius:999px;transition:transform 120ms cubic-bezier(0.33,1,0.68,1);cursor:pointer}.ds-btn-primary:hover{transform:scale(0.97)}.ds-btn-primary:active{transform:scale(0.94)}.ds-btn-primary:focus-visible{outline:3px solid #B08CFF;outline-offset:3px}"
+    },
+    {
+      "name": "Soft Button",
+      "kind": "button",
+      "refersTo": "button-soft",
+      "description": "White pill with card shadow: the friendly second choice.",
+      "html": "<button class=\"ds-btn-soft\">Play as a guest</button>",
+      "css": ".ds-btn-soft{background:#fff;color:#141414;font-family:'Baloo 2', ui-rounded, system-ui, sans-serif;font-weight:700;font-size:16px;padding:16px 28px;border:none;border-radius:999px;box-shadow:0 8px 18px rgba(26,26,64,0.12);transition:transform 120ms cubic-bezier(0.33,1,0.68,1);cursor:pointer}.ds-btn-soft:hover{transform:scale(0.97)}.ds-btn-soft:active{transform:scale(0.94)}.ds-btn-soft:focus-visible{outline:3px solid #141414;outline-offset:3px}"
+    },
+    {
+      "name": "Ghost Button",
+      "kind": "button",
+      "refersTo": "button-ghost",
+      "description": "Outlined ink pill for secondary actions.",
+      "html": "<button class=\"ds-btn-ghost\">Maybe later</button>",
+      "css": ".ds-btn-ghost{background:transparent;color:#141414;font-family:'Baloo 2', ui-rounded, system-ui, sans-serif;font-weight:700;font-size:16px;padding:14px 28px;border:2px solid #141414;border-radius:999px;transition:transform 120ms cubic-bezier(0.33,1,0.68,1);cursor:pointer}.ds-btn-ghost:hover{transform:scale(0.97)}.ds-btn-ghost:active{transform:scale(0.94)}.ds-btn-ghost:focus-visible{outline:3px solid #B08CFF;outline-offset:3px}"
+    },
+    {
+      "name": "Icon Button",
+      "kind": "button",
+      "refersTo": "button-icon",
+      "description": "48pt white circle with an ink glyph and optional count badge.",
+      "html": "<button class=\"ds-icon-btn\" aria-label=\"Back\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#141414\" stroke-width=\"2.6\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M15 18l-6-6 6-6\"/></svg><span class=\"ds-icon-badge\">2</span></button>",
+      "css": ".ds-icon-btn{position:relative;width:48px;height:48px;border-radius:50%;background:#fff;border:none;display:inline-flex;align-items:center;justify-content:center;box-shadow:0 8px 18px rgba(26,26,64,0.12);transition:transform 120ms cubic-bezier(0.33,1,0.68,1);cursor:pointer}.ds-icon-btn:active{transform:scale(0.94)}.ds-icon-btn:focus-visible{outline:3px solid #141414;outline-offset:3px}.ds-icon-badge{position:absolute;top:-2px;left:-2px;min-width:20px;height:20px;border-radius:10px;background:#141414;color:#fff;border:2px solid #fff;font-family:'Baloo 2', ui-rounded, system-ui, sans-serif;font-weight:800;font-size:11px;display:flex;align-items:center;justify-content:center;padding:0 5px;box-sizing:border-box}"
+    },
+    {
+      "name": "Stat Pill",
+      "kind": "chip",
+      "refersTo": "stat-pill",
+      "description": "White pill showing stars collected.",
+      "html": "<span class=\"ds-stat-pill\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"#FFB800\"><path d=\"M12 2l3 6.9 7.5.7-5.7 5 1.7 7.4L12 18.3 5.5 22l1.7-7.4-5.7-5 7.5-.7z\"/></svg><b>42</b><span class=\"ds-stat-total\"> / 120</span></span>",
+      "css": ".ds-stat-pill{display:inline-flex;align-items:center;gap:6px;background:#fff;border-radius:999px;padding:8px 14px;box-shadow:0 8px 18px rgba(26,26,64,0.12);font-family:'Baloo 2', ui-rounded, system-ui, sans-serif;font-size:14px;color:#141414}.ds-stat-pill b{font-weight:800}.ds-stat-total{font-weight:700;color:#6B6B6B}"
+    },
+    {
+      "name": "Section Card",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Titled white card with list rows, sitting on the buddy colour field.",
+      "html": "<div class=\"ds-field\"><div class=\"ds-section-title\">Sound and feel</div><div class=\"ds-card\"><div class=\"ds-row\"><span class=\"ds-row-chip\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"#8A5CFF\"><path d=\"M3 9v6h4l5 5V4L7 9z\"/></svg></span><span class=\"ds-row-text\"><b>Sound</b><small>Pops, jingles and cheers</small></span></div><div class=\"ds-row ds-row-last\"><span class=\"ds-row-chip ds-chip-pink\"><svg width=\"21\" height=\"21\" viewBox=\"0 0 24 24\" fill=\"#FF4FA0\"><circle cx=\"12\" cy=\"12\" r=\"6\"/></svg></span><span class=\"ds-row-text\"><b>Haptics</b><small>Little buzzes on taps</small></span></div></div></div>",
+      "css": ".ds-field{background:radial-gradient(ellipse 80% 48% at 50% 20%,rgba(255,255,255,0.62),rgba(255,255,255,0.16) 55%,rgba(255,255,255,0) 100%),#B08CFF;padding:20px;font-family:'Baloo 2', ui-rounded, system-ui, sans-serif}.ds-section-title{color:#141414;opacity:.85;font-weight:800;font-size:15px;margin:0 0 8px 4px}.ds-card{background:#fff;border-radius:28px;overflow:hidden;box-shadow:0 8px 18px rgba(26,26,64,0.12)}.ds-row{display:flex;align-items:center;gap:12px;padding:14px 16px;border-bottom:1px solid #F1EEF6}.ds-row-last{border-bottom:none}.ds-row-chip{width:44px;height:44px;border-radius:16px;background:rgba(138,92,255,0.12);display:flex;align-items:center;justify-content:center}.ds-chip-pink{background:rgba(255,79,160,0.12)}.ds-row-text{display:flex;flex-direction:column;color:#141414}.ds-row-text b{font-weight:700;font-size:16px}.ds-row-text small{font-weight:500;font-size:12px;color:#6B6B6B}"
+    },
+    {
+      "name": "Shelf Card",
+      "kind": "card",
+      "refersTo": "shelf-card",
+      "description": "White card with a gradient art window (buddy at its foot), title, tagline and stars.",
+      "html": "<div class=\"ds-shelf-card\" tabindex=\"0\"><div class=\"ds-art\"><span class=\"ds-art-pool\"></span><span class=\"ds-art-buddy\"></span></div><div class=\"ds-shelf-body\"><b>Tap Rush</b><small>Tap the buddies fast!</small><span class=\"ds-progress\"><svg width=\"13\" height=\"13\" viewBox=\"0 0 24 24\" fill=\"#FFB800\"><path d=\"M12 2l3 6.9 7.5.7-5.7 5 1.7 7.4L12 18.3 5.5 22l1.7-7.4-5.7-5 7.5-.7z\"/></svg>7/15</span></div></div>",
+      "css": ".ds-shelf-card{width:158px;background:#fff;border-radius:26px;padding:8px;box-shadow:0 8px 18px rgba(26,26,64,0.12);font-family:'Baloo 2', ui-rounded, system-ui, sans-serif;color:#141414;transition:transform 120ms cubic-bezier(0.33,1,0.68,1);cursor:pointer}.ds-shelf-card:active{transform:scale(0.95)}.ds-shelf-card:focus-visible{outline:3px solid #141414;outline-offset:3px}.ds-art{position:relative;height:132px;border-radius:20px;overflow:hidden;background:linear-gradient(135deg,#FFB347,#FF6B3D);display:flex;align-items:flex-end;justify-content:center}.ds-art-pool{position:absolute;right:-26px;top:-26px;width:99px;height:99px;border-radius:50%;background:rgba(255,255,255,0.22)}.ds-art-buddy{width:72px;height:64px;border-radius:36px 36px 8px 8px;background:#B08CFF;margin-bottom:-4px}.ds-shelf-body{display:flex;flex-direction:column;padding:8px 6px 4px}.ds-shelf-body b{font-weight:800;font-size:16px}.ds-shelf-body small{font-weight:500;font-size:12px;color:#6B6B6B}.ds-progress{display:inline-flex;align-items:center;gap:4px;margin-top:6px;font-weight:700;font-size:12px}"
+    },
+    {
+      "name": "Game Showcase",
+      "kind": "custom",
+      "refersTo": "showcase-card",
+      "description": "Signature: white-rimmed gradient showcase with a black Play pill; the buddy leans out above the top edge.",
+      "html": "<div class=\"ds-showcase\"><span class=\"ds-showcase-buddy\"></span><div class=\"ds-showcase-frame\"><div class=\"ds-showcase-art\"><span class=\"ds-pool\"></span><h3>Bounce Buddy</h3><p>Keep your buddy in the air.</p><div class=\"ds-showcase-foot\"><span class=\"ds-progress\"><svg width=\"14\" height=\"14\" viewBox=\"0 0 24 24\" fill=\"#FFB800\"><path d=\"M12 2l3 6.9 7.5.7-5.7 5 1.7 7.4L12 18.3 5.5 22l1.7-7.4-5.7-5 7.5-.7z\"/></svg>4/12</span><button class=\"ds-play\">Play</button></div></div></div></div>",
+      "css": ".ds-showcase{position:relative;width:300px;height:346px;font-family:'Baloo 2', ui-rounded, system-ui, sans-serif;color:#141414}.ds-showcase-buddy{position:absolute;right:30px;top:0;z-index:2;width:110px;height:110px;border-radius:50%;background:#FFB3CF;box-shadow:inset 0 -10px 0 #E57FA6}.ds-showcase-frame{position:absolute;left:0;right:0;bottom:0;height:288px;background:#fff;border-radius:38px;padding:6px;box-shadow:0 8px 18px rgba(26,26,64,0.12);box-sizing:border-box}.ds-showcase-art{position:relative;height:100%;border-radius:32px;overflow:hidden;padding:18px;box-sizing:border-box;display:flex;flex-direction:column;justify-content:flex-end;background:linear-gradient(135deg,#FF9BCB,#FF6FB1)}.ds-pool{position:absolute;right:-70px;top:-60px;width:240px;height:240px;border-radius:50%;background:rgba(255,255,255,0.2)}.ds-showcase-art h3{position:relative;margin:0;font-weight:800;font-size:36px;line-height:1.25}.ds-showcase-art p{position:relative;margin:0;font-weight:600;font-size:15px;opacity:.78}.ds-showcase-foot{position:relative;display:flex;align-items:center;justify-content:space-between;margin-top:16px}.ds-progress{display:inline-flex;align-items:center;gap:4px;font-weight:700;font-size:13px}.ds-play{background:#141414;color:#fff;border:none;border-radius:999px;padding:12px 20px;font-family:inherit;font-weight:800;font-size:16px;cursor:pointer;transition:transform 120ms cubic-bezier(0.33,1,0.68,1)}.ds-play:active{transform:scale(0.94)}.ds-play:focus-visible{outline:3px solid #fff;outline-offset:2px}"
+    },
+    {
+      "name": "Tab Bar",
+      "kind": "nav",
+      "refersTo": "",
+      "description": "Floating white pill with icon-only tabs, plus the round cotton-candy Surprise button.",
+      "html": "<nav class=\"ds-tabs\"><div class=\"ds-tab-pill\"><span class=\"ds-tab\"><svg width=\"26\" height=\"26\" viewBox=\"0 0 24 24\" fill=\"#FF4FA0\"><path d=\"M12 3l9 8h-3v9h-5v-6h-2v6H6v-9H3z\"/></svg></span><span class=\"ds-tab\"><svg width=\"26\" height=\"26\" viewBox=\"0 0 24 24\" fill=\"#B9B0D0\"><rect x=\"2\" y=\"7\" width=\"20\" height=\"11\" rx=\"5\"/></svg></span><span class=\"ds-tab\"><svg width=\"26\" height=\"26\" viewBox=\"0 0 24 24\" fill=\"#B9B0D0\"><path d=\"M8 3l4 2 4-2 5 4-3 3v11H6V10L3 7z\"/></svg></span></div><button class=\"ds-surprise\" aria-label=\"Surprise game\"><svg width=\"28\" height=\"28\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"#fff\" stroke-width=\"2.4\" stroke-linecap=\"round\"><path d=\"M3 7h4l10 10h4M3 17h4l3-3M14 10l3-3h4\"/></svg></button></nav>",
+      "css": ".ds-tabs{display:flex;gap:12px;align-items:center}.ds-tab-pill{flex:1;height:64px;border-radius:32px;background:#fff;border:1px solid rgba(138,92,255,0.16);box-shadow:0 12px 24px rgba(106,63,214,0.26);display:flex;align-items:center;justify-content:space-around;padding:0 8px}.ds-tab{width:64px;height:44px;display:flex;align-items:center;justify-content:center;transition:opacity 200ms cubic-bezier(0.65,0,0.35,1)}.ds-surprise{width:64px;height:64px;border-radius:50%;border:3px solid #fff;box-shadow:0 12px 24px rgba(106,63,214,0.26);background:linear-gradient(135deg,#FF8CC6,#C9A8FF,#8FCBFF);display:flex;align-items:center;justify-content:center;cursor:pointer}.ds-surprise:focus-visible{outline:3px solid #141414;outline-offset:3px}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Buddy's Playroom",
+    "overview": "Every screen is a room painted in the colour of the child's own buddy. The player's buddy colour (one of ten flat, saturated fields) floods the whole screen edge to edge, lit by one soft white pool of light near the top. On that field sit bright white objects: rounded cards, pills and round medallions, each lifted by the same soft lilac-navy shadow. Inside the white objects, games show up as gradient art windows, and the drawn animal buddies lean out of them. Ink-black type in one rounded family, Baloo 2, does all the talking.\n\nThe system is toy-like but considered: chunky radii, generous gutters, big ExtraBold headlines in normal case, and a single black pill that always means \"go\". Colour comes from the buddies and the games, never from chrome; the chrome is white, ink and shadow. Motion is calm: things fade up and ease into place with a smooth cubic ease-out, and nothing springs, wobbles or overshoots.\n\nGame screens use their own soft three-stop gradient backdrop (`BACKDROPS`) instead of the buddy field, so each game has a room of its own while keeping the same white-card, ink-type, black-pill language.",
+    "keyCharacteristics": [
+      "Full-bleed buddy colour field with one radial white light pool on every hub screen (Home, Games, Dress up, Profile, Trophies, Settings, onboarding).",
+      "White rounded objects (cards, pills, round medallions) under one shared soft shadow.",
+      "Games appear as diagonal two-stop gradient art windows framed in white, with their buddy breaking the frame.",
+      "One typeface, Baloo 2, in four weights; headlines ExtraBold at 1.25x line height, normal case.",
+      "Black pill as the single primary action; white pill as the friendly second choice.",
+      "Calm ease-out motion only (120 / 220 / 500 ms), respecting reduce-motion."
+    ],
+    "rules": [
+      {
+        "name": "The Buddy Owns the Room Rule",
+        "body": "Hub screens are painted in the player's buddy colour via `BuddyField` / `BuddyScreen`, never a fixed brand colour; text tone on the field always comes from `toneFor(buddy)`, never a hard-coded ink.",
+        "section": "colors"
+      },
+      {
+        "name": "The White Chrome Rule",
+        "body": "UI surfaces are Paper White with Playroom Ink content. Saturated colour belongs to buddies, games, category medallion icons and stars, not to cards, bars or buttons.",
+        "section": "colors"
+      },
+      {
+        "name": "The Tall Line Box Rule",
+        "body": "Baloo's line box is about 1.6em; headlines always go through `display(size)` (1.25x line height, `includeFontPadding: false`) and never below 1.25x, or ascenders clip.",
+        "section": "typography"
+      },
+      {
+        "name": "The Named Font Rule",
+        "body": "Weight is chosen by font family name (`font-body`, `font-body-semi`, `font-body-bold`, `font-body-black`, or `FONTS`), never by `fontWeight`, which custom fonts ignore.",
+        "section": "typography"
+      },
+      {
+        "name": "The Rail Rule",
+        "body": "Collections scroll sideways in rails whose first card aligns to the 20pt gutter and whose last card runs off-screen; vertical grids of uniform tiles are not the library pattern.",
+        "section": "layout"
+      },
+      {
+        "name": "The One Shadow Rule",
+        "body": "White surfaces use `cardShadow` and nothing else; the only stronger lift is the tab bar. No hard offset shadows, no coloured glows on cards.",
+        "section": "elevation"
+      },
+      {
+        "name": "The Light Pool Rule",
+        "body": "Depth on colour comes from soft translucent white circles (12 to 22% white) bleeding off a corner, and on the field from the radial glow (62% to 0% white); not from darker gradients or inner shadows.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** paint hub screens with `BuddyScreen` / `BuddyField` and take text colour from `useBuddyTone().tone`.",
+      "**Do** put every surface in Paper White with `cardShadow`, and every primary action in the Playroom Ink pill (`PrimaryButton`).",
+      "**Do** set headlines with `display(size)` and body text with the named Baloo 2 families.",
+      "**Do** frame game art as a gradient window inside a white rim, with the game's buddy in or breaking out of it.",
+      "**Do** move things with `settle(to, DURATION.*)` (cubic ease-out; 120 / 220 / 500 ms) and enter with plain timed fades (`FadeIn`, `FadeInDown`), staggered 70 to 80ms.",
+      "**Do** use Ionicons for UI glyphs and the `Mascot` buddies for character art."
+    ],
+    "donts": [
+      "**Don't** use springs, `springify()`, `Easing.back` or any overshoot.",
+      "**Don't** introduce a second typeface or set weight with `fontWeight`.",
+      "**Don't** set a headline line height below 1.25x.",
+      "**Don't** use emoji as icons or art; reuse the buddies.",
+      "**Don't** colour chrome (cards, bars, buttons) with saturated hues; colour belongs to buddies, games, medallion icons and stars.",
+      "**Don't** add hard offset shadows or a second card shadow."
+    ]
+  }
+}

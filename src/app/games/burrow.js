@@ -128,7 +128,7 @@ function Letter({ ch, cell, x, y, pop, picked }) {
       <Animated.View style={style}>
         <Text
           style={{
-            fontFamily: "Outfit_800ExtraBold",
+            fontFamily: "Baloo2_800ExtraBold",
             fontSize: cell * 0.46,
             color: picked ? "#4B1FA8" : "#3B2A22",
           }}

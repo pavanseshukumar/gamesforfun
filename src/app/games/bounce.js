@@ -9,7 +9,6 @@ import Animated, {
   useFrameCallback,
   useSharedValue,
   withSequence,
-  withSpring,
   withTiming,
   ZoomIn,
 } from "react-native-reanimated";
@@ -27,7 +26,7 @@ import { getGame } from "../../games/registry";
 import useChallenge from "../../games/useChallenge";
 import { haptic } from "../../lib/haptics";
 import { sfx } from "../../lib/sound";
-import { BOUNCY } from "../../lib/motion";
+import { settle } from "../../lib/motion";
 import { useGameStore } from "../../store/useGameStore";
 import { display } from "../../theme";
 
@@ -314,8 +313,8 @@ function BounceBuddy() {
         const s0 = sim.get();
         setPlatforms((list) => [...list.slice(-6), { level, x: mx, w: s0.mw, type: landedType }]);
 
-        squash.set(withSequence(withTiming(1, { duration: 70 }), withSpring(0, BOUNCY)));
-        cam.set(withSpring(level * STEP, { damping: 16, stiffness: 120 }));
+        squash.set(withSequence(withTiming(1, { duration: 70 }), settle(0)));
+        cam.set(settle(level * STEP));
         dusk.set(withTiming(Math.min(1, Math.max(0, (level - 15) / 15)), { duration: 900 }));
         night.set(withTiming(Math.min(1, Math.max(0, (level - 35) / 15)), { duration: 900 }));
 
@@ -340,12 +339,15 @@ function BounceBuddy() {
         const upcoming = typeFor(level + 1, cfg);
         setNextType(upcoming);
         const w = widthFor(level + 1, cfg);
+        // Worked out here on the JS thread: the worklet below runs on the UI
+        // thread, where calling a plain JS function crashes the app.
+        const speed = speedFor(level + 1, cfg);
         const dir = Math.random() < 0.5 ? 1 : -1;
         sim.modify((s) => {
           "worklet";
           s.n = level;
           s.mw = w;
-          s.mspeed = speedFor(level + 1, cfg);
+          s.mspeed = speed;
           s.mdir = dir;
           s.mx = dir === 1 ? w / 2 + EDGE : s.w - w / 2 - EDGE;
           s.waiting = false;
@@ -573,7 +575,7 @@ function BounceBuddy() {
               backgroundColor: "rgba(255,242,248,0.85)",
             }}
           >
-            <Animated.View entering={ZoomIn.springify().damping(11)}>
+            <Animated.View entering={ZoomIn}>
               <Mascot variant={GAME.mascot} size={130} mood="cheer" />
             </Animated.View>
             <Text style={[display(44), { marginTop: 6 }]}>Bounce Buddy</Text>
