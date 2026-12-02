@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Text, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
+  cancelAnimation,
   Easing,
   FadeIn,
   FadeInUp,
@@ -18,13 +19,12 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { PrimaryButton } from "../../components/Buttons";
-import { ChallengeGoal, ChallengeResult, LevelsButton } from "../../components/Challenge";
-import GameHeader from "../../components/GameHeader";
+import { ChallengeResult } from "../../components/Challenge";
 import GameOverModal from "../../components/GameOverModal";
-import GradientScreen from "../../components/GradientScreen";
-import Mascot from "../../components/Mascot";
 import PressableScale from "../../components/PressableScale";
+import GameStage from "../../components/stage/GameStage";
+import { CardText, StartCard } from "../../components/stage/StageCard";
+import { StageBar, StageHeader } from "../../components/stage/StageHud";
 import { MATH_DEFAULTS } from "../../games/math/levels";
 import { cardTime, makeQuestion, multiplierFor, tierFor, TIERS } from "../../games/math/logic";
 import { getGame } from "../../games/registry";
@@ -89,6 +89,10 @@ function QuickMath() {
   const timer = useSharedValue(1); // per-card time left (1 → 0)
   const glow = useSharedValue(0); // +1 green flash, -1 red flash
   const shake = useSharedValue(0);
+  const cardMs = useRef(0); // current card's full time
+  const pausedAt = useRef(0);
+  const [paused, setPaused] = useState(false); // "Leave the game?" is open
+  const roundBar = useSharedValue(1);
 
   const nextCard = useCallback(() => {
     const r = run.current;
@@ -98,6 +102,7 @@ function QuickMath() {
     x.set(0);
     r.busy = false;
     const secs = cardTime(r.correct) * cfg.cardScale;
+    cardMs.current = secs * 1000;
     timer.set(1);
     timer.set(withTiming(0, { duration: secs * 1000, easing: Easing.linear }));
     clearTimeout(cardTimer.current);
@@ -215,6 +220,7 @@ function QuickMath() {
     setResult(null);
     setTier(cfg.startTier);
     setTimeLeft(ROUND_MS);
+    roundBar.set(1);
     setPhase("playing");
     sfx("go");
     nextCard();
@@ -222,17 +228,41 @@ function QuickMath() {
 
   // Round clock.
   useEffect(() => {
-    if (phase !== "playing") return undefined;
+    if (phase !== "playing" || paused) return undefined;
     const id = setInterval(() => {
       const left = Math.max(0, run.current.endAt - Date.now());
       setTimeLeft(left);
+      roundBar.set(left / ROUND_MS);
       if (left <= 0) {
         clearInterval(id);
         finish();
       }
     }, 100);
     return () => clearInterval(id);
-  }, [phase, finish]);
+  }, [phase, paused, finish, roundBar, ROUND_MS]);
+
+  // "Leave the game?" freezes the round clock and the card's timer until you stay.
+  const onExitAsk = useCallback(
+    (asking) => {
+      if (asking) {
+        if (phase !== "playing" || pausedAt.current) return;
+        pausedAt.current = Date.now();
+        clearTimeout(cardTimer.current);
+        cancelAnimation(timer);
+        setPaused(true);
+        return;
+      }
+      if (!pausedAt.current) return;
+      run.current.endAt += Date.now() - pausedAt.current;
+      pausedAt.current = 0;
+      setPaused(false);
+      const q = question;
+      const left = timer.get() * cardMs.current;
+      timer.set(withTiming(0, { duration: left, easing: Easing.linear }));
+      cardTimer.current = setTimeout(() => answerRef.current?.(null, q), left);
+    },
+    [phase, question, timer],
+  );
 
   useEffect(() => () => clearTimeout(cardTimer.current), []);
 
@@ -273,7 +303,7 @@ function QuickMath() {
   }));
   const timerStyle = useAnimatedStyle(() => ({
     width: `${timer.value * 100}%`,
-    backgroundColor: timer.value < 0.3 ? RED : INK,
+    backgroundColor: timer.value < 0.3 ? RED : "#FF9A3D",
   }));
   const glowStyle = useAnimatedStyle(() => ({
     opacity: Math.abs(glow.value) * 0.35,
@@ -285,27 +315,32 @@ function QuickMath() {
   const fill = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 };
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
+    <GameStage theme={GAME.id} confirmExit={phase !== "ready"} onExitAsk={onExitAsk}>
+      <StageHeader
         title={challenge.level ? `Level ${challenge.n}` : GAME.title}
-        score={score}
+        value={score}
         best={challenge.level ? challenge.bestLabel : best}
       />
-
-      <View className="mt-4 flex-row items-center justify-between px-5">
-        <Text className={`font-body-black text-sm ${secs <= 10 ? "text-[#E5484D]" : "text-ink"}`}>
-          ⏱ {secs}s
-        </Text>
-        {streak >= 3 && (
-          <Animated.View key={mult} entering={ZoomIn}>
-            <View className="rounded-full bg-ink px-3 py-1">
-              <Text className="font-body-black text-xs text-white">
-                🔥 {streak} in a row{mult > 1 ? ` · ×${mult}` : ""}
-              </Text>
-            </View>
-          </Animated.View>
-        )}
-      </View>
+      <StageBar
+        icon="time"
+        text={`${secs}s`}
+        warn={phase === "playing" && secs <= 10}
+        progress={roundBar}
+        colors={["#FFE08A", "#FF9A3D"]}
+        right={
+          streak >= 3 ? (
+            <Animated.View key={mult} entering={FadeIn.duration(220)}>
+              <View className="flex-row items-center rounded-full bg-[#FFC266] px-2 py-0.5">
+                <Ionicons name="flame" size={12} color={INK} />
+                <Text className="ml-0.5 font-body-black text-xs text-ink">
+                  {streak}
+                  {mult > 1 ? ` ×${mult}` : ""}
+                </Text>
+              </View>
+            </Animated.View>
+          ) : null
+        }
+      />
 
       <Animated.View
         style={[
@@ -407,40 +442,10 @@ function QuickMath() {
             exiting={FadeOut}
             style={{ position: "absolute", top: 4 }}
           >
-            <View className="rounded-full bg-ink px-5 py-2">
-              <Text className="font-body-black text-white">⬆ {toast}</Text>
+            <View className="flex-row items-center rounded-full bg-[#FFC266] px-5 py-2">
+              <Ionicons name="arrow-up-circle" size={16} color={INK} />
+              <Text className="ml-1.5 font-body-black text-ink">{toast}</Text>
             </View>
-          </Animated.View>
-        )}
-
-        {phase === "ready" && (
-          <Animated.View entering={FadeIn} style={{ alignItems: "center", padding: 12 }}>
-            <Animated.View entering={ZoomIn}>
-              <Mascot variant={GAME.mascot} size={130} mood="cool" />
-            </Animated.View>
-            <Text style={[display(44), { marginTop: 6 }]}>Quick Math</Text>
-            {challenge.level ? (
-              <ChallengeGoal level={challenge.level} n={challenge.n} />
-            ) : (
-              <Text className="mt-2 text-center font-body-semi text-sm leading-5 text-ink-soft">
-                Swipe right if the sum is true, left if it&apos;s false.{"\n"}Streaks multiply your
-                points · mistakes cost 3 seconds.{"\n"}60 seconds — how far can you climb?
-              </Text>
-            )}
-            <PrimaryButton
-              title="Start"
-              icon="calculator"
-              onPress={start}
-              style={{ marginTop: 18 }}
-            />
-            {!challenge.level && (
-              <LevelsButton
-                gameId={GAME.id}
-                count={challenge.count}
-                onPress={challenge.openLevels}
-                style={{ marginTop: 10 }}
-              />
-            )}
           </Animated.View>
         )}
       </Animated.View>
@@ -486,6 +491,22 @@ function QuickMath() {
         </View>
       )}
 
+      {phase === "ready" && (
+        <StartCard
+          theme={GAME.id}
+          gameId={GAME.id}
+          mascot={GAME.mascot}
+          title="Quick Math"
+          challenge={challenge}
+          onStart={start}
+          startIcon="calculator"
+        >
+          <CardText>
+            Swipe right if the sum is true, left if it&apos;s false.{"\n"}Streaks multiply your
+            points, and a mistake costs 3 seconds.
+          </CardText>
+        </StartCard>
+      )}
       {phase === "over" && result?.challenge && (
         <ChallengeResult
           game={GAME}
@@ -509,6 +530,6 @@ function QuickMath() {
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }
