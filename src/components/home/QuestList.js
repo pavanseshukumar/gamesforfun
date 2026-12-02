@@ -1,7 +1,8 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
+import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
-import Animated, { FadeInDown } from "react-native-reanimated";
+import Animated, { FadeInDown, useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import Svg, {
   Defs,
   Ellipse,
@@ -11,15 +12,21 @@ import Svg, {
   Stop,
 } from "react-native-svg";
 
+import { settle } from "../../lib/motion";
 import { INK } from "../../theme";
 import { GLASS, GOLD, MUTED } from "../BuddyPage";
 import GameArt from "../games/GameArt";
+import Mascot from "../Mascot";
 import PressableScale from "../PressableScale";
 import { stageFor } from "../stage/stages";
 
 const ICON = 54;
 const GREEN = "#3DDC84";
 const FONT_CAP = 1.25; // text grows with the OS setting, but never past the row
+const TRAIL = 58; // the trail's column, left of the cards
+const NODE = 30;
+const BUDDY = 42;
+const BEND = 15; // how far the trail swings between nodes
 
 /** The round picture at a quest's start: the game's own art, or the puzzle on its stage. */
 function QuestIcon({ quest }) {
@@ -243,67 +250,221 @@ function GiftBox({ opened, size = ICON }) {
   );
 }
 
-/** Today's quests as glass rows, ending with the bonus gift. */
-export default function QuestList({ quests, gift }) {
+/** A stop on the trail: the quest's number, a gold sparkle to claim, or a tick once done. */
+function Node({ state, index, accent, gift }) {
+  const done = state === "claimed";
+  const ready = state === "ready";
+  const fill = done ? GREEN : ready ? GOLD : "#1B1840";
   return (
-    <View style={{ gap: 10 }}>
-      {quests.map((q, i) => {
-        const accent = q.game ? stageFor(q.game.id).accent : stageFor("daily").accent;
-        const showBar = q.state === "open" && q.target > 1;
-        return (
-          <Row
-            key={q.key}
-            index={i}
-            icon={<QuestIcon quest={q} />}
-            title={q.title}
-            goal={q.goal}
-            meta={q.meta}
-            ratio={showBar ? q.progress / q.target : null}
-            state={q.state}
-            accent={accent}
-            label="Claim"
-            onPress={q.state === "ready" ? q.onClaim : q.state === "open" ? q.onPlay : null}
-            a11y={`${q.title}. ${q.goal}. ${q.meta}`}
+    <View
+      style={{
+        width: NODE,
+        height: NODE,
+        borderRadius: NODE / 2,
+        backgroundColor: fill,
+        borderWidth: done || ready ? 0 : 2,
+        borderColor: gift ? "rgba(255,216,77,0.6)" : accent,
+        alignItems: "center",
+        justifyContent: "center",
+      }}
+    >
+      {done ? (
+        <Ionicons name="checkmark" size={18} color={INK} />
+      ) : ready ? (
+        <Ionicons name={gift ? "gift" : "sparkles"} size={15} color={INK} />
+      ) : gift ? (
+        <Ionicons name="gift" size={14} color={GOLD} />
+      ) : (
+        <Text maxFontSizeMultiplier={1} className="font-body-black text-[13px] text-white">
+          {index + 1}
+        </Text>
+      )}
+    </View>
+  );
+}
+
+/**
+ * Today's quests as a trail: a dotted path winds down through a node for each
+ * quest to the bonus gift, with the cards beside it. The player's buddy stands
+ * on the next unfinished node and walks the path when one is finished.
+ */
+export default function QuestList({ quests, gift, buddy, outfit }) {
+  const count = quests.length + 1;
+  // Each row's centre, measured: the trail runs through them.
+  const [ys, setYs] = useState(() => Array(count).fill(null));
+  const [height, setHeight] = useState(0);
+  const measured = ys.length === count && ys.every((y) => y != null);
+  const onRow = (i) => (e) => {
+    const { y, height: h } = e.nativeEvent.layout;
+    const c = Math.round(y + h / 2);
+    setYs((prev) => {
+      if (prev[i] === c && prev.length === count) return prev;
+      const next = Array.from({ length: count }, (_, k) => prev[k] ?? null);
+      next[i] = c;
+      return next;
+    });
+  };
+
+  // Where the buddy stands: the first quest not done yet, or the gift.
+  const next = quests.findIndex((q) => q.state !== "claimed");
+  const target = next === -1 ? quests.length : next;
+  const walk = useSharedValue(target);
+  useEffect(() => {
+    const distance = Math.abs(walk.get() - target);
+    walk.set(settle(target, Math.min(1600, 300 + distance * 650)));
+  }, [target, walk]);
+
+  const cx = TRAIL / 2;
+  const pts = measured ? ys : [];
+  // One curve per gap between stops; the stretch already walked is drawn gold.
+  const segment = (i) => {
+    const a = pts[i - 1];
+    const y = pts[i];
+    const b = i % 2 ? BEND : -BEND;
+    const h = (y - a) * 0.5;
+    return `M ${cx} ${a} C ${cx + b} ${a + h} ${cx + b} ${y - h} ${cx} ${y}`;
+  };
+  const walked = pts.map((_, i) => (i > 0 && i <= target ? segment(i) : "")).join(" ");
+  const ahead = pts.map((_, i) => (i > target ? segment(i) : "")).join(" ");
+  // The buddy follows the same curves (cubic Bézier per segment).
+  const buddyStyle = useAnimatedStyle(() => {
+    if (pts.length < 2) return { opacity: 0 };
+    const t = Math.max(0, Math.min(pts.length - 1, walk.value));
+    const i = Math.min(pts.length - 2, Math.floor(t));
+    const f = t - i;
+    const u = 1 - f;
+    const ay = pts[i];
+    const by = pts[i + 1];
+    const b = (i + 1) % 2 ? BEND : -BEND;
+    const h = (by - ay) * 0.5;
+    const x = u * u * u * cx + 3 * u * u * f * (cx + b) + 3 * u * f * f * (cx + b) + f * f * f * cx;
+    const y = u * u * u * ay + 3 * u * u * f * (ay + h) + 3 * u * f * f * (by - h) + f * f * f * by;
+    return {
+      opacity: 1,
+      transform: [{ translateX: x - BUDDY / 2 }, { translateY: y - NODE / 2 - BUDDY * 1.1 + 6 }],
+    };
+  });
+
+  const giftGoal =
+    gift.state === "claimed"
+      ? "Opened! See you tomorrow"
+      : gift.state === "ready"
+        ? "Every goal done. Open it!"
+        : "Finish every goal to open it";
+
+  return (
+    <View onLayout={(e) => setHeight(e.nativeEvent.layout.height)}>
+      {measured && height > 0 ? (
+        <Svg
+          width={TRAIL}
+          height={height}
+          style={{ position: "absolute", left: 0, top: 0 }}
+          pointerEvents="none"
+        >
+          {walked.trim() ? (
+            <Path
+              d={walked}
+              stroke={GOLD}
+              strokeOpacity={0.9}
+              strokeWidth={5}
+              strokeDasharray="1 11"
+              strokeLinecap="round"
+              fill="none"
+            />
+          ) : null}
+          <Path
+            d={ahead}
+            stroke="#FFFFFF"
+            strokeOpacity={0.45}
+            strokeWidth={5}
+            strokeDasharray="1 11"
+            strokeLinecap="round"
+            fill="none"
           />
-        );
-      })}
-      <Row
-        index={quests.length}
-        icon={
-          <View
-            style={{
-              width: ICON,
-              height: ICON,
-              borderRadius: ICON / 2,
-              backgroundColor: "rgba(255,216,77,0.14)",
-              alignItems: "center",
-              justifyContent: "center",
-            }}
-          >
-            <GiftBox opened={gift.state === "claimed"} size={ICON * 0.78} />
+        </Svg>
+      ) : null}
+
+      <View style={{ gap: 14 }}>
+        {quests.map((q, i) => {
+          const accent = q.game ? stageFor(q.game.id).accent : stageFor("daily").accent;
+          const showBar = q.state === "open" && q.target > 1;
+          return (
+            <View
+              key={q.key}
+              onLayout={onRow(i)}
+              style={{ flexDirection: "row", alignItems: "center" }}
+            >
+              <View style={{ width: TRAIL, alignItems: "center" }}>
+                <Node state={q.state} index={i} accent={accent} />
+              </View>
+              <View style={{ flex: 1 }}>
+                <Row
+                  index={i}
+                  icon={<QuestIcon quest={q} />}
+                  title={q.title}
+                  goal={q.goal}
+                  meta={q.meta}
+                  ratio={showBar ? q.progress / q.target : null}
+                  state={q.state}
+                  accent={accent}
+                  label="Claim"
+                  onPress={q.state === "ready" ? q.onClaim : q.state === "open" ? q.onPlay : null}
+                  a11y={`${q.title}. ${q.goal}. ${q.meta}`}
+                />
+              </View>
+            </View>
+          );
+        })}
+        <View
+          onLayout={onRow(quests.length)}
+          style={{ flexDirection: "row", alignItems: "center" }}
+        >
+          <View style={{ width: TRAIL, alignItems: "center" }}>
+            <Node state={gift.state} index={quests.length} accent={GOLD} gift />
           </View>
-        }
-        title="Bonus gift"
-        goal={
-          gift.state === "claimed"
-            ? "Opened! See you tomorrow"
-            : gift.state === "ready"
-              ? "Every goal done. Open it!"
-              : "Finish every goal to open it"
-        }
-        meta={gift.state === "claimed" ? `+${gift.xp} XP earned` : `+${gift.xp} XP`}
-        state={gift.state}
-        accent={GOLD}
-        label="Open"
-        onPress={gift.state === "ready" ? gift.onClaim : null}
-        a11y={
-          gift.state === "ready"
-            ? `Open your gift: plus ${gift.xp} XP`
-            : gift.state === "claimed"
-              ? "Gift opened"
-              : `Finish every goal to open a ${gift.xp} XP gift`
-        }
-      />
+          <View style={{ flex: 1 }}>
+            <Row
+              index={quests.length}
+              icon={
+                <View
+                  style={{
+                    width: ICON,
+                    height: ICON,
+                    borderRadius: ICON / 2,
+                    backgroundColor: "rgba(255,216,77,0.14)",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  <GiftBox opened={gift.state === "claimed"} size={ICON * 0.78} />
+                </View>
+              }
+              title="Bonus gift"
+              goal={giftGoal}
+              meta={gift.state === "claimed" ? `+${gift.xp} XP earned` : `+${gift.xp} XP`}
+              state={gift.state}
+              accent={GOLD}
+              label="Open"
+              onPress={gift.state === "ready" ? gift.onClaim : null}
+              a11y={
+                gift.state === "ready"
+                  ? `Open your gift: plus ${gift.xp} XP`
+                  : gift.state === "claimed"
+                    ? "Gift opened"
+                    : `Finish every goal to open a ${gift.xp} XP gift`
+              }
+            />
+          </View>
+        </View>
+      </View>
+
+      {/* The player's buddy, standing on the next stop of the trail. */}
+      <Animated.View
+        pointerEvents="none"
+        style={[{ position: "absolute", left: 0, top: 0, zIndex: 5 }, buddyStyle]}
+      >
+        <Mascot variant={buddy} size={BUDDY} mood="happy" outfit={outfit} />
+      </Animated.View>
     </View>
   );
 }

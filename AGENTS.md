@@ -128,10 +128,11 @@ Docs: https://docs.expo.dev/eas/index.md
   `BuddyField` with the player's aura, like Home, back button, title in `useBuddyTone().tone`) with its `Section` cards and
   `Row` list rows, all dark glass (`Glass`, `GLASS`, `Kicker`, `IconChip`, `Segmented`, and `BuddyButton`, the primary pill in the buddy's own colours); text is white, muted text `MUTED`, gold `GOLD`. HexBadge takes `dark` on these screens. Segmented selectors use inline `borderRadius` styles, not state-switched classes.
 - **Home:** a header (the player's buddy in an aura ring opening Profile, greeting, level, streak), then
-  `components/home/TodayCard.js` (the buddy on `components/Podium.js`, goals done as gold segments, one
-  `BuddyButton` for the next step: claim, continue or open the gift), `QuestList.js` (each goal and the
-  daily puzzle as a glass row ending with the bonus gift) and a `Shelf` of games (most recent first).
-  `home/useToday.js` turns the day's goals into quests (a goal that is the daily puzzle becomes the puzzle quest).
+  `components/home/TodayCard.js` (a gold progress ring and one `BuddyButton` for the next step: claim,
+  continue or open the gift), `QuestList.js` (the quest trail: a dotted path winds through a node per quest
+  to the bonus gift, gold where walked; the player's buddy stands on the next node and walks the same
+  cubic curves when one is done; rows are measured with `onLayout`) and a `Shelf` of games (most recent
+  first). `home/useToday.js` turns the day's goals into quests (a goal that is the daily puzzle becomes the puzzle quest).
 - **Haptics:** always go through `src/lib/haptics.js` (respects the settings toggle, no-op on web).
 - **Leaving a game:** `GameHeader` asks "Leave the game?" before going back (header button, Android
   back, iOS swipe) via `useExitConfirm` in `components/ExitConfirm.js`; once a result sheet

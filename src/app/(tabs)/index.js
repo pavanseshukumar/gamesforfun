@@ -173,12 +173,12 @@ export default function Home() {
           </Animated.View>
 
           <Animated.View entering={FadeInDown.duration(400).delay(60)} style={{ marginTop: 18 }}>
-            <TodayCard buddy={buddy} outfit={outfit} aura={aura} today={today} />
+            <TodayCard aura={aura} today={today} />
           </Animated.View>
 
           <View style={{ marginTop: 26 }}>
             <Kicker>Today&apos;s quests</Kicker>
-            <QuestList quests={today.quests} gift={today.gift} />
+            <QuestList quests={today.quests} gift={today.gift} buddy={buddy} outfit={outfit} />
           </View>
         </View>
 
