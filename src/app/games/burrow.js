@@ -10,7 +10,6 @@ import {
 } from "react-native-gesture-handler";
 import Animated, {
   Easing,
-  FadeIn,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -20,11 +19,11 @@ import Animated, {
   ZoomIn,
 } from "react-native-reanimated";
 
-import { PrimaryButton } from "../../components/Buttons";
-import { ChallengeGoal, ChallengeResult, LevelsButton } from "../../components/Challenge";
-import GameHeader from "../../components/GameHeader";
+import { ChallengeResult } from "../../components/Challenge";
 import GameOverModal from "../../components/GameOverModal";
-import GradientScreen from "../../components/GradientScreen";
+import GameStage from "../../components/stage/GameStage";
+import { AccentButton, CardText, StartCard, ThemedCard } from "../../components/stage/StageCard";
+import { StageBar, StageHeader } from "../../components/stage/StageHud";
 import Mascot from "../../components/Mascot";
 import PressableScale from "../../components/PressableScale";
 import { BURROW_DEFAULTS } from "../../games/burrow/levels";
@@ -195,47 +194,9 @@ function Floater({ text, x, y, gold }) {
         style={cardShadow}
         className={`rounded-full px-3 py-1 ${gold ? "bg-[#FFD23F]" : "bg-white"}`}
       >
-        <Text style={[display(20), { color: gold ? "#1A1A1A" : "#D9621F" }]}>{text}</Text>
+        <Text style={[display(20), { color: gold ? "#1A1A1A" : "#FFB870" }]}>{text}</Text>
       </View>
     </Animated.View>
-  );
-}
-
-function StartCard({ onPress, challenge }) {
-  const pulse = useSharedValue(1);
-  useEffect(() => {
-    pulse.set(withRepeat(withTiming(1.06, { duration: 650 }), -1, true));
-  }, [pulse]);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
-  return (
-    <View className="items-center px-6">
-      <Animated.View entering={ZoomIn.duration(320)}>
-        <Mascot variant="kit" size={130} mood="wow" />
-      </Animated.View>
-      <Text style={[display(40), { marginTop: 6 }]}>Dig in!</Text>
-      {challenge.level ? (
-        <ChallengeGoal level={challenge.level} n={challenge.n} />
-      ) : (
-        <Text className="mt-2 text-center font-body-semi text-sm leading-5 text-ink-soft">
-          Swipe across the letters (or tap the first and last){"\n"}to dig up Kit&apos;s hidden
-          words. Quick finds build{"\n"}a 🔥 combo, the ✨ treasure word scores double,{"\n"}and
-          every cleared burrow digs deeper: +{DEPTH_TIME} s!
-        </Text>
-      )}
-      <Animated.View entering={FadeIn.delay(200)}>
-        <Animated.View style={[{ marginTop: 16 }, style]}>
-          <PrimaryButton title="Start digging" icon="search" onPress={onPress} />
-        </Animated.View>
-      </Animated.View>
-      {!challenge.level && (
-        <LevelsButton
-          gameId={GAME.id}
-          count={challenge.count}
-          onPress={challenge.openLevels}
-          style={{ marginTop: 10 }}
-        />
-      )}
-    </View>
   );
 }
 
@@ -243,20 +204,28 @@ function StartCard({ onPress, challenge }) {
 function ClearedCard({ depth, bonus, onNext }) {
   return (
     <View
-      className="absolute inset-0 items-center justify-center px-8"
-      style={{ backgroundColor: "rgba(255,246,234,0.7)" }}
+      className="absolute inset-0 items-center justify-center px-6"
+      style={{ backgroundColor: "rgba(10,6,2,0.55)" }}
     >
-      <Animated.View entering={ZoomIn.duration(300)} style={{ width: "100%" }}>
-        <View style={cardShadow} className="items-center rounded-3xl bg-white px-6 py-6">
-          <Mascot variant="kit" size={100} mood="cheer" />
-          <Text style={[display(34), { marginTop: 4 }]}>Burrow {depth + 1} cleared!</Text>
-          <Text className="mt-1 font-body-bold text-sm text-ink-soft">
-            +{bonus} pts · +{DEPTH_TIME} s on the clock
+      <Animated.View
+        entering={ZoomIn.duration(300)}
+        style={{ width: "100%", alignItems: "center" }}
+      >
+        <ThemedCard theme={GAME.id} mascot={GAME.mascot}>
+          <Text style={[display(32), { color: "#FFFFFF", textAlign: "center" }]}>
+            Burrow {depth + 1} cleared!
           </Text>
-          <View style={{ marginTop: 16 }}>
-            <PrimaryButton title="Dig deeper" icon="arrow-down" onPress={onNext} />
-          </View>
-        </View>
+          <CardText>
+            +{bonus} pts · +{DEPTH_TIME} s on the clock
+          </CardText>
+          <AccentButton
+            theme={GAME.id}
+            title="Dig deeper"
+            icon="arrow-down"
+            onPress={onNext}
+            style={{ marginTop: 18 }}
+          />
+        </ThemedCard>
       </Animated.View>
     </View>
   );
@@ -339,9 +308,26 @@ function Burrow() {
     [cfg.duration, challenge, endless, recordGame],
   );
 
+  // "Leave the game?" stops the clock; staying gives back the time it was open.
+  const pausedAt = useRef(0);
+  const [paused, setPaused] = useState(false);
+  const onExitAsk = (asking) => {
+    if (asking) {
+      if (phase !== "playing" || pausedAt.current) return;
+      pausedAt.current = Date.now();
+      setPaused(true);
+      return;
+    }
+    if (!pausedAt.current) return;
+    endAt.current += Date.now() - pausedAt.current;
+    pausedAt.current = 0;
+    setPaused(false);
+  };
+  const clockBar = useSharedValue(1);
+
   // The clock (paused between Dig Deeper burrows).
   useEffect(() => {
-    if (phase !== "playing" || !cfg.duration) return undefined;
+    if (phase !== "playing" || paused || !cfg.duration) return undefined;
     const id = setInterval(() => {
       const left = Math.max(0, (endAt.current - Date.now()) / 1000);
       setTimeLeft(left);
@@ -354,7 +340,7 @@ function Burrow() {
       }
     }, 200);
     return () => clearInterval(id);
-  }, [phase, cfg.duration, finish]);
+  }, [phase, paused, cfg.duration, finish]);
 
   const newBurrow = (d, seconds, points) => {
     const r = endless ? { ...cfg, ...depthConfig(d) } : cfg;
@@ -445,15 +431,15 @@ function Burrow() {
     haptic.success();
     sfx(treasure ? "star" : popFor(Math.min(4, nextFound.length)));
     const left = puzzle.words.length - nextFound.length;
-    if (treasure) setSay("✨ Treasure word! Double points");
-    else if (nextC > 1) setSay(`🔥 Combo ×${nextC}! Keep digging`);
+    if (treasure) setSay("Treasure word! Double points");
+    else if (nextC > 1) setSay(`Combo ×${nextC}! Keep digging`);
     else setSay(left ? `${word}! ${left} to go` : "");
     setMood(treasure || nextC > 1 ? "cheer" : "happy");
 
     if (left) return;
     sfx("solved");
     if (!endless) {
-      setSay("You found them all! 🎉");
+      setSay("You found them all!");
       finish(true, nextFound, nextScore);
       return;
     }
@@ -538,7 +524,7 @@ function Burrow() {
     setScore(nextScore);
     live.current = { ...live.current, score: nextScore };
     setSniff({ cell: c, n: Date.now() });
-    setSay("👃 Kit sniffs… a word starts here!");
+    setSay("Kit sniffs… a word starts here!");
     setMood("wow");
     sfx("whoosh");
     haptic.tap();
@@ -551,54 +537,48 @@ function Burrow() {
   };
   const totalTime = endless ? cfg.duration + depth * DEPTH_TIME : cfg.duration;
   const ratio = cfg.duration ? Math.min(1, timeLeft / totalTime) : 1;
+  useEffect(() => {
+    clockBar.set(ratio);
+  }, [ratio, clockBar]);
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
-        title={challenge.level ? `Level ${challenge.n}` : "Burrow"}
-        score={score}
+    <GameStage theme={GAME.id} confirmExit={phase !== "ready"} onExitAsk={onExitAsk}>
+      <StageHeader
+        title={challenge.level ? `Level ${challenge.n}` : GAME.title}
+        value={score}
         best={challenge.level ? challenge.bestLabel : best}
       />
-
-      {phase !== "ready" && puzzle && (
-        <View className="mt-3 px-5">
-          <View className="flex-row items-center justify-between">
-            <View className="flex-shrink flex-row items-center">
-              <Mascot variant="kit" size={34} mood={mood} animated={false} />
-              <Text numberOfLines={1} className="ml-1 flex-shrink font-body-black text-sm text-ink">
-                {say}
-              </Text>
-            </View>
-            <View className="flex-row items-center gap-2">
-              {endless && (
-                <View className="rounded-full bg-white px-2.5 py-1">
-                  <Text className="font-body-black text-xs text-ink">⛏ {depth + 1}</Text>
+      {phase !== "ready" && puzzle && cfg.duration > 0 && (
+        <StageBar
+          icon="time"
+          text={`${Math.ceil(timeLeft)}s`}
+          warn={timeLeft <= 10 && phase === "playing"}
+          progress={clockBar}
+          colors={["#FFD3A0", "#FFB870"]}
+          right={
+            <View className="flex-row items-center">
+              {combo > 1 && phase === "playing" && (
+                <View className="mr-1 flex-row items-center">
+                  <Ionicons name="flame" size={12} color="#FFB870" />
+                  <Text className="ml-0.5 font-body-black text-xs text-white">×{combo}</Text>
                 </View>
               )}
-              {combo > 1 && phase === "playing" && (
-                <Text className="font-body-black text-xs text-[#E8743B]">🔥×{combo}</Text>
-              )}
-              {cfg.duration > 0 && (
-                <Text
-                  className={`font-body-black text-sm ${timeLeft <= 10 && phase === "playing" ? "text-[#E5484D]" : "text-ink"}`}
-                >
-                  ⏱ {Math.ceil(timeLeft)}s
-                </Text>
+              {endless && (
+                <View className="flex-row items-center">
+                  <Ionicons name="arrow-down" size={12} color="rgba(255,255,255,0.7)" />
+                  <Text className="font-body-black text-xs text-white">{depth + 1}</Text>
+                </View>
               )}
             </View>
-          </View>
-          {cfg.duration > 0 && (
-            <View className="mt-2 h-2 overflow-hidden rounded-full bg-white/70">
-              <View
-                style={{
-                  width: `${ratio * 100}%`,
-                  height: "100%",
-                  borderRadius: 99,
-                  backgroundColor: ratio < 0.2 ? "#F0453A" : GAME.accent,
-                }}
-              />
-            </View>
-          )}
+          }
+        />
+      )}
+      {phase !== "ready" && puzzle && (
+        <View className="mt-2 flex-row items-center px-4">
+          <Mascot variant="kit" size={34} mood={mood} animated={false} />
+          <Text numberOfLines={1} className="ml-1.5 flex-shrink font-body-black text-sm text-white">
+            {say}
+          </Text>
         </View>
       )}
 
@@ -606,11 +586,16 @@ function Burrow() {
         style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
         onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       >
-        {phase === "ready" && <StartCard onPress={start} challenge={challenge} />}
         {phase !== "ready" && puzzle && area && (
           <Animated.View key={`${depth}-${puzzle.grid.join("")}`} entering={ZoomIn.duration(300)}>
             <View
-              style={[cardShadow, { padding: 8, borderRadius: 26, backgroundColor: "#FFFFFF" }]}
+              style={{
+                padding: 8,
+                borderRadius: 26,
+                backgroundColor: "rgba(255,255,255,0.08)",
+                borderWidth: 1.5,
+                borderColor: "rgba(255,184,112,0.25)",
+              }}
             >
               <GestureDetector gesture={gesture}>
                 <View
@@ -681,16 +666,28 @@ function Burrow() {
                 <View
                   key={w.word}
                   style={{
-                    backgroundColor: got ? wordColour(w.word) : "rgba(255,255,255,0.85)",
+                    backgroundColor: got ? wordColour(w.word) : "rgba(255,255,255,0.1)",
                     borderWidth: 2,
                     borderColor: gold ? GOLD : "transparent",
                   }}
                   className="rounded-full px-3 py-1"
                 >
-                  <Text className={`font-body-black text-xs text-ink ${got ? "line-through" : ""}`}>
-                    {gold ? "✨ " : ""}
-                    {got || phase === "over" ? w.word : clueFor(w.word, rules.mystery)}
-                  </Text>
+                  <View className="flex-row items-center">
+                    {gold && (
+                      <Ionicons
+                        name="sparkles"
+                        size={11}
+                        color={got ? "#1A1A40" : "#FFD84D"}
+                        style={{ marginRight: 3 }}
+                      />
+                    )}
+                    <Text
+                      className={`font-body-black text-xs ${got ? "line-through" : ""}`}
+                      style={{ color: got ? "#1A1A40" : "#FFFFFF" }}
+                    >
+                      {got || phase === "over" ? w.word : clueFor(w.word, rules.mystery)}
+                    </Text>
+                  </View>
                 </View>
               );
             })}
@@ -703,12 +700,20 @@ function Burrow() {
                 accessibilityState={{ disabled: hintsLeft === 0 }}
               >
                 <View
-                  style={hintsLeft ? cardShadow : null}
-                  className={`flex-row items-center rounded-full px-4 py-2 ${hintsLeft ? "bg-white" : "bg-white/50"}`}
+                  className="flex-row items-center px-4 py-2"
+                  style={{
+                    borderRadius: 999,
+                    backgroundColor: hintsLeft ? "#FFB870" : "rgba(255,255,255,0.1)",
+                  }}
                 >
-                  <Ionicons name="paw" size={16} color={hintsLeft ? "#E8743B" : "#B9B0D0"} />
+                  <Ionicons
+                    name="paw"
+                    size={16}
+                    color={hintsLeft ? "#1A1A40" : "rgba(255,255,255,0.4)"}
+                  />
                   <Text
-                    className={`ml-1.5 font-body-black text-xs ${hintsLeft ? "text-ink" : "text-ink-mute"}`}
+                    className="ml-1.5 font-body-black text-xs"
+                    style={{ color: hintsLeft ? "#1A1A40" : "rgba(255,255,255,0.4)" }}
                   >
                     Sniff ×{hintsLeft} · −{HINT_COST} pts
                   </Text>
@@ -719,6 +724,24 @@ function Burrow() {
         </View>
       )}
 
+      {phase === "ready" && (
+        <StartCard
+          theme={GAME.id}
+          gameId={GAME.id}
+          mascot={GAME.mascot}
+          title="Dig in!"
+          challenge={challenge}
+          onStart={start}
+          startLabel="Start digging"
+          startIcon="search"
+        >
+          <CardText>
+            Swipe across the letters (or tap the first and last) to dig up Kit&apos;s hidden words.
+            Quick finds build a combo, the treasure word scores double, and every cleared burrow
+            digs deeper: +{DEPTH_TIME} s!
+          </CardText>
+        </StartCard>
+      )}
       {phase === "over" && result?.challenge && (
         <ChallengeResult
           game={GAME}
@@ -743,6 +766,6 @@ function Burrow() {
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }
