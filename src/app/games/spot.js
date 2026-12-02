@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import Animated, {
   Easing,
-  FadeIn,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -15,11 +14,11 @@ import Animated, {
   ZoomIn,
 } from "react-native-reanimated";
 
-import { PrimaryButton } from "../../components/Buttons";
-import { ChallengeGoal, ChallengeResult, LevelsButton } from "../../components/Challenge";
-import GameHeader from "../../components/GameHeader";
+import { ChallengeResult } from "../../components/Challenge";
 import GameOverModal from "../../components/GameOverModal";
-import GradientScreen from "../../components/GradientScreen";
+import GameStage from "../../components/stage/GameStage";
+import { CardLegend, CardText, StartCard } from "../../components/stage/StageCard";
+import { StageBar, StageHeader } from "../../components/stage/StageHud";
 import Mascot, { MASCOTS } from "../../components/Mascot";
 import { getGame } from "../../games/registry";
 import { SPOT_DEFAULTS } from "../../games/spot/levels";
@@ -46,21 +45,29 @@ const secondsSince = (t) => (Date.now() - t) / 1000;
 const plural = (name) => (name.endsWith("x") ? `${name}es` : `${name}s`);
 
 const PLACES = {
-  park: { sky: ["#BFEFA8", "#93DB7B", "#6FC765"], bush: ["#2E9A4A", "#3FAE5A"], label: "🌳 Park" },
+  park: {
+    sky: ["#BFEFA8", "#93DB7B", "#6FC765"],
+    bush: ["#2E9A4A", "#3FAE5A"],
+    label: "Park",
+    icon: "leaf",
+  },
   beach: {
     sky: ["#FFE9B8", "#F7D58E", "#EFC173"],
     bush: ["#E2A54F", "#F0BC66"],
-    label: "🏖️ Beach",
+    label: "Beach",
+    icon: "sunny",
   },
   snow: {
     sky: ["#F4FAFF", "#DDEEFF", "#C7E2FA"],
     bush: ["#FFFFFF", "#EAF4FF"],
-    label: "❄️ Snowy hill",
+    label: "Snowy hill",
+    icon: "snow",
   },
   night: {
     sky: ["#2A2F6B", "#1E2352", "#141838"],
     bush: ["#16314A", "#1D3F5A"],
-    label: "🌙 Night park",
+    label: "Night park",
+    icon: "moon",
   },
 };
 
@@ -310,42 +317,6 @@ function Floater({ text, x, y }) {
   );
 }
 
-function StartCard({ onPress, challenge }) {
-  const pulse = useSharedValue(1);
-  useEffect(() => {
-    pulse.set(withRepeat(withTiming(1.06, { duration: 650 }), -1, true));
-  }, [pulse]);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
-  return (
-    <Animated.View entering={ZoomIn.duration(320)} style={{ width: "100%" }}>
-      <View style={cardShadow} className="items-center rounded-3xl bg-white px-5 py-5">
-        <Mascot variant="pom" size={100} mood="wow" outfit={{ hat: "cap" }} />
-        <Text style={[display(36), { marginTop: 4 }]}>Where&apos;s Pom?</Text>
-        {challenge.level ? (
-          <ChallengeGoal level={challenge.level} n={challenge.n} />
-        ) : (
-          <Text className="mt-2 text-center font-body-semi text-sm leading-5 text-ink-soft">
-            Find who you&apos;re asked for: one buddy, a whole{"\n"}group, or the one in the right
-            hat. Visit the park,{"\n"}beach, snowy hill and a dark night park.{"\n"}Grab ⏰ for time
-            and ⭐ for points!
-          </Text>
-        )}
-        <Animated.View style={[{ marginTop: 16 }, style]}>
-          <PrimaryButton title="Start looking" icon="search" onPress={onPress} />
-        </Animated.View>
-        {!challenge.level && (
-          <LevelsButton
-            gameId={GAME.id}
-            count={challenge.count}
-            onPress={challenge.openLevels}
-            style={{ marginTop: 10 }}
-          />
-        )}
-      </View>
-    </Animated.View>
-  );
-}
-
 /** "Find Kit!", "Find all 3 Buns! 1/3" or "Find Kit in the Crown!" */
 function MissionCard({ scene, got }) {
   const { type, target, hat, count } = scene.mission;
@@ -358,21 +329,21 @@ function MissionCard({ scene, got }) {
         : `Find ${name}!`;
   return (
     <Animated.View key={scene.n} entering={ZoomIn.duration(240)} style={{ flexShrink: 1 }}>
-      <View
-        style={cardShadow}
-        className="flex-row items-center rounded-full bg-white py-1 pl-1 pr-3"
-      >
-        <View className="rounded-full bg-[#EAF8E2]">
+      <View className="flex-row items-center rounded-full bg-white/10 py-1 pl-1 pr-3">
+        <View className="rounded-full" style={{ backgroundColor: "rgba(255,255,255,0.14)" }}>
           <Mascot variant={target} size={40} animated={false} outfit={hat ? { hat } : null} />
         </View>
         <View className="ml-1 flex-shrink">
-          <Text numberOfLines={1} className="font-body-black text-sm text-ink">
+          <Text numberOfLines={1} className="font-body-black text-sm text-white">
             {text}
           </Text>
-          <Text className="font-body-bold text-[11px] text-ink-soft">
-            {PLACES[scene.theme].label}
-            {count > 1 ? ` · ${got}/${count}` : ""}
-          </Text>
+          <View className="flex-row items-center">
+            <Ionicons name={PLACES[scene.theme].icon} size={11} color="rgba(255,255,255,0.6)" />
+            <Text className="ml-1 font-body-bold text-[11px] text-white/60">
+              {PLACES[scene.theme].label}
+              {count > 1 ? ` · ${got}/${count}` : ""}
+            </Text>
+          </View>
         </View>
       </View>
     </Animated.View>
@@ -453,11 +424,31 @@ function Spot() {
     }, 400);
   }, [challenge, recordGame]);
 
+  // "Leave the game?" stops the clock until you stay.
+  const pausedAt = useRef(0);
+  const [paused, setPaused] = useState(false);
+  const clock = useSharedValue(1);
+  const onExitAsk = (asking) => {
+    if (asking) {
+      if (phase !== "playing" || pausedAt.current) return;
+      pausedAt.current = Date.now();
+      setPaused(true);
+      return;
+    }
+    if (!pausedAt.current) return;
+    const away = Date.now() - pausedAt.current;
+    endAt.current += away;
+    shownAt.current += away;
+    pausedAt.current = 0;
+    setPaused(false);
+  };
+
   useEffect(() => {
-    if (phase !== "playing") return undefined;
+    if (phase !== "playing" || paused) return undefined;
     const id = setInterval(() => {
       const left = Math.max(0, (endAt.current - Date.now()) / 1000);
       setTimeLeft(left);
+      clock.set(Math.min(1, left / cfg.duration));
       if (secondsSince(shownAt.current) > HINT_AFTER) setHint(true);
       if (left <= 0) {
         clearInterval(id);
@@ -466,7 +457,7 @@ function Spot() {
       }
     }, 150);
     return () => clearInterval(id);
-  }, [phase, finish]);
+  }, [phase, paused, finish, clock, cfg.duration]);
 
   const start = () => {
     rand.current = createRng(Date.now() % 1000003);
@@ -477,6 +468,7 @@ function Spot() {
     setFloaters([]);
     endAt.current = Date.now() + cfg.duration * 1000;
     setTimeLeft(cfg.duration);
+    clock.set(1);
     setPhase("playing");
     sfx("go");
     deal();
@@ -539,37 +531,47 @@ function Spot() {
   const theme = scene?.theme ?? "park";
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
-        title={challenge.level ? `Level ${challenge.n}` : "Find It"}
-        score={hud.score}
+    <GameStage theme={GAME.id} confirmExit={phase !== "ready"} onExitAsk={onExitAsk}>
+      <StageHeader
+        title={challenge.level ? `Level ${challenge.n}` : GAME.title}
+        value={hud.score}
         best={challenge.level ? challenge.bestLabel : best}
       />
-
-      <View className="mt-3 px-5">
-        <View className="flex-row items-center justify-between">
-          {phase === "playing" && scene ? <MissionCard scene={scene} got={got} /> : <View />}
-          <View className="ml-2 items-end">
-            <Text className="font-body-black text-sm text-ink">⏱ {Math.ceil(timeLeft)}s</Text>
-            <Text className="font-body-bold text-xs text-ink-soft">
-              {hud.found} found{hud.streak >= 3 ? ` · 🔥${hud.streak}` : ""}
-            </Text>
+      <StageBar
+        icon="time"
+        text={`${Math.ceil(timeLeft)}s`}
+        warn={phase === "playing" && ratio < 0.2}
+        progress={clock}
+        colors={["#CFF3B4", "#8BD86A"]}
+        right={
+          <View className="flex-row items-center">
+            {hud.streak >= 3 && (
+              <View className="mr-1 flex-row items-center">
+                <Ionicons name="flame" size={12} color="#FFB870" />
+                <Text className="ml-0.5 font-body-black text-xs text-white">{hud.streak}</Text>
+              </View>
+            )}
+            <Ionicons name="search" size={12} color="rgba(255,255,255,0.7)" />
+            <Text className="ml-0.5 font-body-black text-xs text-white">{hud.found}</Text>
           </View>
+        }
+      />
+      {phase === "playing" && scene && (
+        <View className="mt-2 flex-row px-4">
+          <MissionCard scene={scene} got={got} />
         </View>
-        <View className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/70">
-          <View
-            style={{
-              width: `${ratio * 100}%`,
-              height: "100%",
-              borderRadius: 99,
-              backgroundColor: ratio < 0.2 ? "#F0453A" : GAME.accent,
-            }}
-          />
-        </View>
-      </View>
+      )}
 
       <View
-        style={{ flex: 1, margin: 16, marginTop: 12, borderRadius: 28, overflow: "hidden" }}
+        style={{
+          flex: 1,
+          margin: 16,
+          marginTop: 10,
+          borderRadius: 28,
+          overflow: "hidden",
+          borderWidth: 1.5,
+          borderColor: "rgba(139,216,106,0.25)",
+        }}
         onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       >
         {area && <Backdrop theme={phase === "ready" ? "park" : theme} W={W} H={H} />}
@@ -629,15 +631,39 @@ function Spot() {
             ))}
           </>
         )}
-        {phase === "ready" && (
-          <View className="absolute inset-0 items-center justify-center px-5">
-            <Animated.View entering={FadeIn.duration(200)} style={{ width: "100%" }}>
-              <StartCard onPress={start} challenge={challenge} />
-            </Animated.View>
-          </View>
-        )}
       </View>
 
+      {phase === "ready" && (
+        <StartCard
+          theme={GAME.id}
+          gameId={GAME.id}
+          mascot={GAME.mascot}
+          title="Where's Pom?"
+          challenge={challenge}
+          onStart={start}
+          startLabel="Start looking"
+          startIcon="search"
+        >
+          <CardText>
+            Find who you&apos;re asked for: one buddy, a whole group, or the one in the right hat.
+            Visit the park, beach, snowy hill and a dark night park.
+          </CardText>
+          <CardLegend
+            items={[
+              {
+                key: "clock",
+                icon: <Ionicons name="alarm" size={20} color="#9FC4FF" />,
+                text: "Extra time",
+              },
+              {
+                key: "star",
+                icon: <Ionicons name="star" size={20} color="#FFD84D" />,
+                text: "Bonus points",
+              },
+            ]}
+          />
+        </StartCard>
+      )}
       {phase === "over" && result?.challenge && (
         <ChallengeResult
           game={GAME}
@@ -662,6 +688,6 @@ function Spot() {
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }
