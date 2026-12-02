@@ -8,7 +8,7 @@ import { IconButton } from "../../components/Buttons";
 import GameCard from "../../components/GameCard";
 import TodayPath from "../../components/home/TodayPath";
 import Mascot, { MASCOTS } from "../../components/Mascot";
-import BuddyField, { toneFor } from "../../components/onboarding/BuddyField";
+import BuddyField, { auraColour, toneFor } from "../../components/onboarding/BuddyField";
 import PressableScale from "../../components/PressableScale";
 import { ARCADE } from "../../games/registry";
 import useAchievements from "../../games/useAchievements";
@@ -63,7 +63,7 @@ export default function Home() {
   const cardWidth = Math.min(width * 0.62, 260);
 
   return (
-    <BuddyField buddy={buddy} lightTop="30%">
+    <BuddyField buddy={buddy} lightTop="7%" lightLeft="86%" small>
       <ScrollView
         key={revealed ? "shown" : "waiting"}
         contentContainerStyle={{ paddingTop: insets.top + 8, paddingBottom: 150 }}
@@ -94,6 +94,19 @@ export default function Home() {
             <Streak streak={streak} />
             <View style={{ width: 10 }} />
             {/* The player's own buddy opens Profile (Trophies and Settings live there). */}
+            {/* A halo in the buddy's colour, so it reads as yours on the night field. */}
+            <View
+              pointerEvents="none"
+              style={{
+                position: "absolute",
+                right: -8,
+                width: 68,
+                height: 68,
+                borderRadius: 34,
+                backgroundColor: auraColour(buddy),
+                opacity: 0.35,
+              }}
+            />
             <IconButton
               label={unseen ? `My profile, ${unseen} new trophies` : "My profile"}
               badge={unseen || null}

@@ -51,8 +51,18 @@ export function stageLayout(width, height, insetTop, insetBottom = 0) {
   return { top, height: band, size };
 }
 
+/**
+ * The colour of a buddy's aura: its own colour, or its light shade for the dark
+ * buddies (Pengu) whose colour would vanish into the night.
+ */
+export function auraColour(key) {
+  const m = MASCOTS[key] ?? MASCOTS.mochi;
+  const [r, g, b] = [1, 3, 5].map((i) => parseInt(m.base.slice(i, i + 2), 16));
+  return 0.299 * r + 0.587 * g + 0.114 * b < 90 ? m.light : m.base;
+}
+
 /** One buddy's aura: a soft pool of its colour behind where the buddy stands. */
-function Aura({ colour, cy, gid, progress, index }) {
+function Aura({ colour, cx = "50%", cy, rx = "62%", ry = "30%", gid, progress, index }) {
   const style = useAnimatedStyle(() => {
     if (!progress) return { opacity: 1 };
     // In the picker, each buddy's aura fades in as it swipes into the middle.
@@ -62,7 +72,7 @@ function Aura({ colour, cy, gid, progress, index }) {
     <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, style]}>
       <Svg width="100%" height="100%">
         <Defs>
-          <RadialGradient id={gid} cx="50%" cy={cy} rx="62%" ry="30%" fx="50%" fy={cy}>
+          <RadialGradient id={gid} cx={cx} cy={cy} rx={rx} ry={ry} fx={cx} fy={cy}>
             <Stop offset="0" stopColor={colour} stopOpacity="0.5" />
             <Stop offset="0.45" stopColor={colour} stopOpacity="0.18" />
             <Stop offset="1" stopColor={colour} stopOpacity="0" />
@@ -86,8 +96,11 @@ export default function BuddyField({
   progress = null,
   lightTop,
   lightIn = false, // fade the aura in (the splash starts as the flat native colour)
+  lightLeft, // where the aura sits across the screen (default the middle)
+  small = false, // a tighter aura, for a small avatar (Home's corner buddy)
   children,
 }) {
+  const size = small ? { rx: "42%", ry: "20%" } : {};
   const light = useSharedValue(lightIn ? 0 : 1);
   useEffect(() => {
     if (lightIn) light.set(settle(1, 600));
@@ -96,7 +109,7 @@ export default function BuddyField({
   const cy = lightTop ?? "34%";
   const gid = `field-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   // A buddy's light shade reads as a glow on the night, even for dark buddies (Pengu).
-  const glow = (key) => MASCOTS[key]?.light ?? MASCOTS.mochi.light;
+  const glow = (key) => auraColour(key);
   return (
     <View style={{ flex: 1, backgroundColor: NIGHT.base }}>
       <LinearGradient colors={[NIGHT.top, NIGHT.bottom]} style={StyleSheet.absoluteFill} />
@@ -122,7 +135,7 @@ export default function BuddyField({
             />
           ))
         ) : (
-          <Aura colour={glow(buddy)} cy={cy} gid={`${gid}one`} />
+          <Aura colour={glow(buddy)} cx={lightLeft} cy={cy} {...size} gid={`${gid}one`} />
         )}
       </Animated.View>
       {children}

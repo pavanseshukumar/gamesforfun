@@ -11,37 +11,37 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { MASCOTS } from "../games/buddies";
 import { playRoute } from "../games/playRoute";
 import { ARCADE } from "../games/registry";
 import { haptic } from "../lib/haptics";
 import { sfx } from "../lib/sound";
+import { useGameStore } from "../store/useGameStore";
+import { auraColour } from "./onboarding/BuddyField";
 
 const TABS = {
-  // Each tab wears its own colour when open.
-  index: { icon: "home", label: "Home", color: "#FF4FA0" },
-  games: { icon: "game-controller", label: "Games", color: "#2F6FF0" },
-  "dress-up": { icon: "shirt", label: "Dress up", color: "#8A4DF0" },
+  // Each tab wears its own colour when open (bright enough to glow on the night bar).
+  index: { icon: "home", label: "Home", color: "#FF7AB8" },
+  games: { icon: "game-controller", label: "Games", color: "#7AA6FF" },
+  "dress-up": { icon: "shirt", label: "Dress up", color: "#B89BFF" },
 };
 
 const BAR_H = 64;
 const GAP = 12;
-const MUTED = "#B9B0D0"; // soft lilac grey
-const CANDY = ["#FF8CC6", "#C9A8FF", "#8FCBFF"]; // the cotton candy backdrop
-const SURFACE = "#FFFFFF";
+const MUTED = "rgba(255,255,255,0.42)"; // closed tabs: soft white on the glass
 // Every tab-bar motion uses one smooth ease-in-out: no springs, no overshoot.
 const EASE = Easing.inOut(Easing.cubic);
 const FADE = { duration: 200, easing: EASE };
 
-/** Soft, raised surface shared by the pill and the round button. */
+/** Dark glass, like the game stages' HUD: a faint rim and a deep shadow lift it. */
 const surface = {
-  backgroundColor: SURFACE,
-  // A faint outline and a deep shadow lift the bar off any gradient behind it.
+  backgroundColor: "#1E1A46", // solid: content scrolling underneath must not show through
   borderWidth: 1,
-  borderColor: "rgba(138,92,255,0.16)",
-  shadowColor: "#6A3FD6",
-  shadowOpacity: 0.26,
-  shadowRadius: 24,
-  shadowOffset: { width: 0, height: 12 },
+  borderColor: "rgba(255,255,255,0.12)",
+  shadowColor: "#000000",
+  shadowOpacity: 0.45,
+  shadowRadius: 22,
+  shadowOffset: { width: 0, height: 10 },
   elevation: 14,
 };
 
@@ -78,8 +78,11 @@ function Tab({ name, focused, onPress }) {
   );
 }
 
-/** The round button beside the bar: jumps into a random game. */
+/** The round Surprise button: an orb in the player's buddy colours, into a random game. */
 function PlayButton() {
+  const avatar = useGameStore((s) => s.avatar);
+  const m = MASCOTS[avatar] ?? MASCOTS.mochi;
+  const glow = auraColour(avatar);
   const scale = useSharedValue(1);
   const spin = useSharedValue(0);
   const style = useAnimatedStyle(() => ({
@@ -100,37 +103,67 @@ function PlayButton() {
       }}
     >
       <View
-        style={[
-          surface,
-          {
-            width: BAR_H,
-            height: BAR_H,
+        style={{
+          width: BAR_H,
+          height: BAR_H,
+          borderRadius: BAR_H / 2,
+          shadowColor: glow,
+          shadowOpacity: 0.7,
+          shadowRadius: 18,
+          shadowOffset: { width: 0, height: 0 },
+          elevation: 14,
+        }}
+      >
+        <View
+          style={{
+            flex: 1,
             borderRadius: BAR_H / 2,
             overflow: "hidden",
-            borderWidth: 3,
-            borderColor: "#FFFFFF",
-          },
-        ]}
-      >
-        <LinearGradient
-          colors={CANDY}
-          start={{ x: 0, y: 0 }}
-          end={{ x: 1, y: 1 }}
-          style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
+            borderWidth: 2,
+            borderColor: "rgba(255,255,255,0.45)",
+          }}
         >
-          <Animated.View style={style}>
-            <Ionicons name="shuffle" size={28} color="#FFFFFF" />
-          </Animated.View>
-        </LinearGradient>
+          <LinearGradient
+            colors={[m.light, m.base, m.dark]}
+            start={{ x: 0.2, y: 0 }}
+            end={{ x: 0.8, y: 1 }}
+            style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
+          >
+            {/* a glassy shine across the top */}
+            <View
+              style={{
+                position: "absolute",
+                top: 5,
+                left: 12,
+                right: 12,
+                height: BAR_H * 0.28,
+                borderRadius: BAR_H,
+                backgroundColor: "rgba(255,255,255,0.28)",
+              }}
+            />
+            <Animated.View style={style}>
+              <Ionicons
+                name="dice"
+                size={28}
+                color="#FFFFFF"
+                style={{
+                  textShadowColor: "rgba(0,0,0,0.25)",
+                  textShadowRadius: 4,
+                  textShadowOffset: { width: 0, height: 1 },
+                }}
+              />
+            </Animated.View>
+          </LinearGradient>
+        </View>
       </View>
     </Pressable>
   );
 }
 
 /**
- * Floating tab bar: a white pill of four icon tabs, with a round cotton-candy
- * Play button beside it. The open tab's icon and dot take its screen's colour;
- * the others stay lilac grey.
+ * Floating tab bar: a dark glass pill of icon tabs, with the round Surprise orb
+ * beside it in the player's buddy colours. The open tab's icon takes its
+ * screen's colour; the others stay soft white.
  */
 export default function TabBar({ state, emitter, navigateToTab }) {
   const insets = useSafeAreaInsets();
