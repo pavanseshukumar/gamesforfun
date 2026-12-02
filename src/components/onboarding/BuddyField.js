@@ -1,15 +1,12 @@
 import { useEffect, useId } from "react";
+import { LinearGradient } from "expo-linear-gradient";
 import { StyleSheet, View } from "react-native";
-import Animated, {
-  interpolateColor,
-  useAnimatedStyle,
-  useSharedValue,
-} from "react-native-reanimated";
+import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 
 import { MASCOTS } from "../../games/buddies";
 import { settle } from "../../lib/motion";
-import { INK } from "../../theme";
+import { NIGHT } from "../../theme";
 
 /** The cast in picker order. */
 export const BUDDY_ORDER = Object.keys(MASCOTS);
@@ -28,25 +25,15 @@ export const TAGLINES = {
   hoot: "The wise one. Knows every answer.",
 };
 
-const luminance = (hex) => {
-  const [r, g, b] = [1, 3, 5].map((i) => {
-    const v = parseInt(hex.slice(i, i + 2), 16) / 255;
-    return v <= 0.03928 ? v / 12.92 : ((v + 0.055) / 1.055) ** 2.4;
-  });
-  return 0.2126 * r + 0.7152 * g + 0.0722 * b;
-};
+/**
+ * Text colour on a buddy's background. The shell is always the night field now,
+ * so this is white for every buddy; kept as a function so screens stay keyed on it.
+ */
+export const toneFor = (key) => "#FFFFFF";
 
-/** Ink on every buddy colour except the dark ones (Pengu), which take white. */
-export const toneFor = (key) =>
-  luminance(MASCOTS[key]?.base ?? "#FFFFFF") < 0.12 ? "#FFFFFF" : INK;
-
-const BASES = BUDDY_ORDER.map((k) => MASCOTS[k].base);
-const TONES = BUDDY_ORDER.map(toneFor);
-const STOPS = BUDDY_ORDER.map((_, i) => i);
-
-/** Text colour that follows a picker `progress` (fractional buddy index). */
+/** Text colour that follows a picker `progress` (always white on the night field). */
 export function useToneStyle(progress) {
-  return useAnimatedStyle(() => ({ color: interpolateColor(progress.value, STOPS, TONES) }));
+  return useAnimatedStyle(() => ({ color: "#FFFFFF" }));
 }
 
 /**
@@ -64,51 +51,79 @@ export function stageLayout(width, height, insetTop, insetBottom = 0) {
   return { top, height: band, size };
 }
 
+/** One buddy's aura: a soft pool of its colour behind where the buddy stands. */
+function Aura({ colour, cy, gid, progress, index }) {
+  const style = useAnimatedStyle(() => {
+    if (!progress) return { opacity: 1 };
+    // In the picker, each buddy's aura fades in as it swipes into the middle.
+    return { opacity: Math.max(0, 1 - Math.abs(progress.value - index)) };
+  });
+  return (
+    <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, style]}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <RadialGradient id={gid} cx="50%" cy={cy} rx="62%" ry="30%" fx="50%" fy={cy}>
+            <Stop offset="0" stopColor={colour} stopOpacity="0.5" />
+            <Stop offset="0.45" stopColor={colour} stopOpacity="0.18" />
+            <Stop offset="1" stopColor={colour} stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gid})`} />
+      </Svg>
+    </Animated.View>
+  );
+}
+
 /**
- * Full-bleed colour field in a buddy's colour, with a soft pool of light behind
- * the stage. Pass `buddy` for a still field, or `progress` (a shared value, the
- * fractional index into BUDDY_ORDER) to flood smoothly between buddies.
+ * The app shell background: a deep night gradient (like the game stages, without
+ * their dot grid), a faint light from the top, and the buddy as a soft aura
+ * centred at `lightTop` (where the avatar stands). Pass `buddy` for one aura, or
+ * `progress` (a shared value, the fractional index into BUDDY_ORDER) to cross-fade
+ * the aura between buddies as the picker swipes.
  */
 export default function BuddyField({
   buddy = "mochi",
   progress = null,
   lightTop,
-  lightIn = false, // fade the light pool in (the splash starts as the flat native field)
+  lightIn = false, // fade the aura in (the splash starts as the flat native colour)
   children,
 }) {
-  const animated = useAnimatedStyle(() => {
-    if (!progress) return {};
-    return { backgroundColor: interpolateColor(progress.value, STOPS, BASES) };
-  });
   const light = useSharedValue(lightIn ? 0 : 1);
   useEffect(() => {
     if (lightIn) light.set(settle(1, 600));
   }, [lightIn, light]);
   const lightStyle = useAnimatedStyle(() => ({ opacity: light.value }));
-  const still = { backgroundColor: MASCOTS[buddy]?.base ?? BASES[0] };
+  const cy = lightTop ?? "34%";
   const gid = `field-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  // A buddy's light shade reads as a glow on the night, even for dark buddies (Pengu).
+  const glow = (key) => MASCOTS[key]?.light ?? MASCOTS.mochi.light;
   return (
-    <View style={{ flex: 1 }}>
-      <Animated.View style={[StyleSheet.absoluteFill, still, animated]} />
+    <View style={{ flex: 1, backgroundColor: NIGHT.base }}>
+      <LinearGradient colors={[NIGHT.top, NIGHT.bottom]} style={StyleSheet.absoluteFill} />
       <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, lightStyle]}>
-        <Svg width="100%" height="100%">
+        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
           <Defs>
-            <RadialGradient
-              id={gid}
-              cx="50%"
-              cy={lightTop ?? "34%"}
-              rx="80%"
-              ry="48%"
-              fx="50%"
-              fy={lightTop ?? "34%"}
-            >
-              <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.62" />
-              <Stop offset="0.55" stopColor="#FFFFFF" stopOpacity="0.16" />
+            <RadialGradient id={`${gid}top`} cx="50%" cy="0%" r="70%">
+              <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.1" />
               <Stop offset="1" stopColor="#FFFFFF" stopOpacity="0" />
             </RadialGradient>
           </Defs>
-          <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gid})`} />
+          <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gid}top)`} />
         </Svg>
+        {progress ? (
+          BUDDY_ORDER.map((key, i) => (
+            <Aura
+              key={key}
+              colour={glow(key)}
+              cy={cy}
+              gid={`${gid}${i}`}
+              progress={progress}
+              index={i}
+            />
+          ))
+        ) : (
+          <Aura colour={glow(buddy)} cy={cy} gid={`${gid}one`} />
+        )}
       </Animated.View>
       {children}
     </View>

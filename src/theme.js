@@ -4,6 +4,13 @@
  */
 export const INK = "#141414";
 
+/**
+ * The app shell background (Home, tabs, Profile, intro…): a deep night gradient
+ * like the game stages, with the buddy as a soft aura. `base` is the flat colour
+ * behind screens and on the native splash, so launch never flashes another colour.
+ */
+export const NIGHT = { top: "#1E1A46", bottom: "#0A0920", base: "#151233" };
+
 export const BACKDROPS = {
   // Cotton candy: a punchy pink under the big greeting, fading to lilac and baby blue.
   home: ["#FFA3D4", "#E5C9FF", "#D6EDFF"],

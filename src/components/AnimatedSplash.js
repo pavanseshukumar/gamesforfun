@@ -11,7 +11,7 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { settle } from "../lib/motion";
-import { display, FONTS, INK } from "../theme";
+import { display, FONTS } from "../theme";
 import Mascot from "./Mascot";
 import BuddyField, { stageLayout } from "./onboarding/BuddyField";
 
@@ -106,7 +106,12 @@ export default function AnimatedSplash({ done, onSkip }) {
           }}
         >
           <Animated.View style={wordStyle}>
-            <Text style={[display(Math.min(60, Math.round(width * 0.15))), { letterSpacing: 2 }]}>
+            <Text
+              style={[
+                display(Math.min(60, Math.round(width * 0.15))),
+                { letterSpacing: 2, color: "#FFFFFF" },
+              ]}
+            >
               PLAYZO
             </Text>
           </Animated.View>
@@ -116,8 +121,8 @@ export default function AnimatedSplash({ done, onSkip }) {
                 fontFamily: FONTS.semi,
                 fontSize: 17,
                 lineHeight: 24,
-                color: INK,
-                opacity: 0.8,
+                color: "#FFFFFF",
+                opacity: 0.75,
                 textAlign: "center",
               }}
             >

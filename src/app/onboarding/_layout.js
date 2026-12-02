@@ -1,8 +1,7 @@
 import { Stack } from "expo-router";
 import { Keyboard } from "react-native";
 
-import { MASCOTS } from "../../games/buddies";
-import { useGameStore } from "../../store/useGameStore";
+import { NIGHT } from "../../theme";
 
 // Each sign-up step is its own screen. Whenever one starts leaving (button,
 // swipe-back or Android back), the keyboard goes away with it, so it can
@@ -10,9 +9,8 @@ import { useGameStore } from "../../store/useGameStore";
 const dismiss = () => Keyboard.dismiss();
 
 export default function OnboardingLayout() {
-  // Behind a sliding step: the colour of the buddy just picked (Mochi's purple to start).
-  const avatar = useGameStore((s) => s.avatar);
-  const backdrop = MASCOTS[avatar]?.base ?? "#B08CFF";
+  // Behind a sliding step: the night shell colour, so steps never flash another colour.
+  const backdrop = NIGHT.base;
   return (
     <Stack
       screenOptions={{

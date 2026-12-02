@@ -63,9 +63,9 @@ function Arrow({ dir, onPress, hidden }) {
       >
         <View
           className="h-12 w-12 items-center justify-center rounded-full"
-          style={[{ backgroundColor: "rgba(255,255,255,0.88)" }, cardShadow]}
+          style={{ backgroundColor: "rgba(255,255,255,0.12)" }}
         >
-          <Ionicons name={dir < 0 ? "chevron-back" : "chevron-forward"} size={22} color={INK} />
+          <Ionicons name={dir < 0 ? "chevron-back" : "chevron-forward"} size={22} color="#FFFFFF" />
         </View>
       </PressableScale>
     </View>
@@ -155,7 +155,9 @@ function BuddyPager({
                     width: size * 1.2,
                     height: size * 0.26,
                     borderRadius: size,
-                    backgroundColor: "rgba(255,255,255,0.9)",
+                    backgroundColor: "rgba(255,255,255,0.12)",
+                    borderWidth: 1.5,
+                    borderColor: "rgba(255,255,255,0.22)",
                   }}
                 />
                 <View
@@ -165,7 +167,7 @@ function BuddyPager({
                     width: size * 0.9,
                     height: size * 0.11,
                     borderRadius: size,
-                    backgroundColor: "rgba(20,20,40,0.08)",
+                    backgroundColor: "rgba(0,0,0,0.3)",
                   }}
                 />
                 <View style={{ marginBottom: size * 0.08 }}>

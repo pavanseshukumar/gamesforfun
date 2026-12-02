@@ -114,14 +114,24 @@ function Stop({ stop, index, x, y, width, left }) {
         accessibilityLabel={`${stop.title}. ${stop.meta}${ready ? ". Claim your stars" : ""}`}
         style={{ position: "absolute", top: 0, maxWidth: maxW, ...side }}
       >
+        {/* Done goals sit back as glass on the night field; open ones stay bright cards. */}
         <View
-          style={[cardShadow, { opacity: done ? 0.75 : 1 }]}
-          className="rounded-[22px] bg-white py-2.5 pl-3.5 pr-2.5"
+          style={[
+            done ? null : cardShadow,
+            {
+              borderRadius: 22,
+              backgroundColor: done ? "rgba(255,255,255,0.1)" : "#FFFFFF",
+              borderWidth: done ? 1 : 0,
+              borderColor: "rgba(255,255,255,0.12)",
+            },
+          ]}
+          className="py-2.5 pl-3.5 pr-2.5"
         >
           <Text
             numberOfLines={1}
             maxFontSizeMultiplier={FONT_CAP}
             className="font-body-black text-[17px] text-ink"
+            style={done ? { color: "#FFFFFF" } : null}
           >
             {stop.title}
           </Text>
@@ -129,6 +139,7 @@ function Stop({ stop, index, x, y, width, left }) {
             numberOfLines={1}
             maxFontSizeMultiplier={FONT_CAP}
             className="font-body-semi text-[13px] text-ink-soft"
+            style={done ? { color: "rgba(255,255,255,0.7)" } : null}
           >
             {stop.goal}
           </Text>
@@ -141,6 +152,7 @@ function Stop({ stop, index, x, y, width, left }) {
             <Text
               maxFontSizeMultiplier={FONT_CAP}
               className="mr-1 font-body-bold text-xs text-ink-mute"
+              style={done ? { color: "rgba(255,255,255,0.55)" } : null}
             >
               {stop.meta}
             </Text>

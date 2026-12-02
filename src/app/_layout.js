@@ -18,10 +18,11 @@ import AnimatedSplash, { SPLASH_MS } from "../components/AnimatedSplash";
 import { markRevealed } from "../lib/launch";
 import { initSound } from "../lib/sound";
 import useHydrated from "../lib/useHydrated";
-import { MASCOTS } from "../games/buddies";
-import { useGameStore } from "../store/useGameStore";
 
-const SPLASH_FIELD = "#B08CFF"; // Mochi: the native splash and intro colour
+import { useGameStore } from "../store/useGameStore";
+import { NIGHT } from "../theme";
+
+const SPLASH_FIELD = NIGHT.base; // the native splash, root view and intro colour
 
 SplashScreen.preventAutoHideAsync().catch(() => {});
 
@@ -43,10 +44,9 @@ export default function RootLayout() {
 
   const hydrated = useHydrated();
   const onboarded = useGameStore((s) => s.onboarded);
-  const avatar = useGameStore((s) => s.avatar);
   // What shows behind screens while they slide (going back, swiping back): the
-  // player's own buddy colour, matching Home. Mochi's purple until the intro is done.
-  const backdrop = onboarded ? (MASCOTS[avatar]?.base ?? SPLASH_FIELD) : SPLASH_FIELD;
+  // night shell colour, the same as the native splash.
+  const backdrop = SPLASH_FIELD;
   // The animated splash plays once per launch, for at least SPLASH_MS.
   const [splashDone, setSplashDone] = useState(false);
   useEffect(() => {
@@ -66,7 +66,7 @@ export default function RootLayout() {
   return (
     <GestureHandlerRootView style={{ flex: 1, backgroundColor: backdrop }}>
       <SafeAreaProvider>
-        <StatusBar style="dark" />
+        <StatusBar style="light" />
         {/* Routes wait for saved progress, so first-run checks see the real state. */}
         {hydrated && (
           <Stack
