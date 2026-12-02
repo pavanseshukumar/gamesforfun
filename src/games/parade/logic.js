@@ -16,9 +16,9 @@ export const PARADE_DEFAULTS = {
 };
 
 /** The buddies who dance, in pad order. */
-export const DANCERS = ["bun", "kit", "hop", "peep", "mochi", "pom"];
-/** Each pad's colour. */
-export const PAD_COLOURS = ["#FF5FA8", "#FF8A3D", "#2BC46E", "#FFC93D", "#9C6BFF", "#3F9BFF"];
+export const DANCERS = ["bun", "kit", "hop", "peep", "mochi", "hoot"];
+/** Each pad's colour: its dancer's own colour (see games/buddies.js). */
+export const PAD_COLOURS = ["#FFB3CF", "#FF8A3D", "#7ED957", "#FFD23F", "#B08CFF", "#3FBFC9"];
 
 export function createParade(cfg = PARADE_DEFAULTS, seed = 1) {
   const c = { ...PARADE_DEFAULTS, ...cfg };
