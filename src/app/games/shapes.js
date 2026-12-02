@@ -8,10 +8,10 @@ import {
 } from "react-native-gesture-handler";
 import Animated, { useAnimatedStyle, useSharedValue, ZoomIn } from "react-native-reanimated";
 
-import { IconButton } from "../../components/Buttons";
 import Confetti from "../../components/Confetti";
-import GameHeader from "../../components/GameHeader";
-import GradientScreen from "../../components/GradientScreen";
+import GameStage from "../../components/stage/GameStage";
+import { StageButton, StageHeader } from "../../components/stage/StageHud";
+import useLevelBack from "../../components/stage/useLevelBack";
 import {
   LevelDoneModal,
   LevelSelectScreen,
@@ -26,7 +26,6 @@ import { canPlace, cellKey, isComplete, placedCells, rotate } from "../../games/
 import { fmtTime, scoreForTime, starsForTime } from "../../games/timeStars";
 import { haptic } from "../../lib/haptics";
 import { sfx } from "../../lib/sound";
-import { cardShadow } from "../../theme";
 
 const GAME = getGame("shapes");
 const TRAY_SCALE = 0.55; // tray pieces are drawn smaller than on the board
@@ -119,7 +118,19 @@ export default function ShapeBuilder() {
   const level = levelIdx == null ? null : getLevel(levelIdx);
   const n = levelIdx == null ? 0 : levelIdx + 1;
   const hasNext = levelIdx != null && levelIdx < LEVEL_COUNT - 1;
-  const running = started && !solved;
+  const [paused, setPaused] = useState(false); // "Leave the game?" is open
+  const pausedAt = useRef(0);
+  const running = started && !solved && !paused;
+  const onPause = useCallback((asking) => {
+    if (asking) {
+      pausedAt.current = now();
+      setPaused(true);
+      return;
+    }
+    if (pausedAt.current) startedAt.current += now() - pausedAt.current;
+    pausedAt.current = 0;
+    setPaused(false);
+  }, []);
 
   useEffect(() => {
     if (!running) return undefined;
@@ -257,6 +268,15 @@ export default function ShapeBuilder() {
     transform: [{ translateX: dragX.value }, { translateY: dragY.value }],
   }));
 
+  // Back inside a level returns to the picker, asking first once you've started.
+  const levelBack = useLevelBack({
+    theme: GAME.id,
+    inLevel: level != null,
+    inProgress: level != null && started && !solved,
+    onLeave: () => setLevelIdx(null),
+    onPause,
+  });
+
   if (level == null) {
     return (
       <LevelSelectScreen
@@ -272,18 +292,19 @@ export default function ShapeBuilder() {
   const draggingPiece = dragging ? level.pieces.find((p) => p.id === dragging.id) : null;
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
+    <GameStage theme={GAME.id} confirmExit={false}>
+      {levelBack.prompt}
+      <StageHeader
+        onBack={levelBack.onBack}
         title={`Level ${n}`}
-        score={fmtTime(seconds)}
-        scoreLabel="Time"
-        popScore={false}
-        best={progress[n]?.stars ? "⭐".repeat(progress[n].stars) : undefined}
+        value={fmtTime(seconds)}
+        popValue={false}
+        best={progress[n]?.stars ? "★".repeat(progress[n].stars) : undefined}
       />
-      <View className="mt-3 px-5">
-        <StarTimer seconds={seconds} goal={level.goal} running={running} />
+      <View className="mt-2 px-4">
+        <StarTimer seconds={seconds} goal={level.goal} running={running} dark />
       </View>
-      <View className="mt-2 flex-row items-center px-5">
+      <View className="mt-2 flex-row items-center px-4">
         <Mascot
           variant={GAME.mascot}
           size={32}
@@ -291,8 +312,8 @@ export default function ShapeBuilder() {
           animated={false}
         />
         <View className="ml-1 flex-1">
-          <Text className="font-body-black text-sm text-ink">{level.name}</Text>
-          <Text className="font-body-bold text-xs text-ink-soft">
+          <Text className="font-body-black text-sm text-white">{level.name}</Text>
+          <Text className="font-body-bold text-xs text-white/60">
             {level.pieces.length} pieces{level.rotate ? " · tap a piece to turn it" : ""}
           </Text>
         </View>
@@ -314,15 +335,14 @@ export default function ShapeBuilder() {
             >
               <View
                 accessibilityLabel="Picture outline"
-                style={[
-                  cardShadow,
-                  {
-                    width: cell * level.cols + 16,
-                    height: cell * level.height + 16,
-                    borderRadius: 20,
-                    backgroundColor: "#FFFFFF",
-                  },
-                ]}
+                style={{
+                  width: cell * level.cols + 16,
+                  height: cell * level.height + 16,
+                  borderRadius: 20,
+                  backgroundColor: "rgba(0,0,0,0.3)",
+                  borderWidth: 1.5,
+                  borderColor: "rgba(127,224,200,0.2)",
+                }}
               >
                 {[...level.target].map((k) => {
                   const [x, y] = k.split(",").map(Number);
@@ -336,10 +356,10 @@ export default function ShapeBuilder() {
                         width: cell - 2,
                         height: cell - 2,
                         borderRadius: Math.max(4, cell * 0.18),
-                        backgroundColor: "#E4EAF2",
+                        backgroundColor: "rgba(255,255,255,0.06)",
                         borderWidth: 1.5,
                         borderStyle: "dashed",
-                        borderColor: "#C3CEDC",
+                        borderColor: "rgba(255,255,255,0.25)",
                       }}
                     />
                   );
@@ -357,7 +377,9 @@ export default function ShapeBuilder() {
                 top: trayTop - 6,
                 bottom: 6,
                 borderRadius: 22,
-                backgroundColor: "rgba(255,255,255,0.5)",
+                backgroundColor: "rgba(255,255,255,0.07)",
+                borderWidth: 1,
+                borderColor: "rgba(255,255,255,0.1)",
               }}
             />
 
@@ -409,9 +431,9 @@ export default function ShapeBuilder() {
         )}
       </View>
 
-      <View className="flex-row justify-center gap-3 pb-4">
-        <IconButton icon="grid-outline" label="All levels" onPress={() => setLevelIdx(null)} />
-        <IconButton icon="refresh" label="Restart level" onPress={() => startLevel(levelIdx)} />
+      <View className="flex-row items-center justify-center gap-4 pb-4">
+        <StageButton icon="grid-outline" label="All levels" onPress={() => setLevelIdx(null)} />
+        <StageButton icon="refresh" label="Restart level" onPress={() => startLevel(levelIdx)} />
       </View>
 
       {result && (
@@ -426,6 +448,6 @@ export default function ShapeBuilder() {
           detail={`${fmtTime(result.time)} (3★ within ${fmtTime(level.goal)})`}
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }
