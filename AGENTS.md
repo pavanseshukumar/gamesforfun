@@ -170,4 +170,7 @@ Docs: https://docs.expo.dev/eas/index.md
   `GradientScreen`, `GameHeader` and `GameOverModal`, and pass the result of `recordGame(id, score, { xp, records })` to the modal. `GameOverModal` is the night
   result screen (the game's buddy on a `Stand` in its accent colour, a glass score panel, XP pills, an accent
   gradient button); pass `stars` (0–3) for level results to show big stars instead of a number, and keep
-  `extra` a plain `Text` (it is recoloured for the night).
+  `extra` a plain `Text` (it is recoloured for the night). The start screen (`StartCard`), the "Leave the game?" prompt
+  and in-game moments use the same open layout from `components/stage/StageCard.js`: `NightScrim` (dimmed
+  board + accent glow) behind `ThemedCard` (buddy on a `Stand`, content below, no card), `StageKicker`,
+  `AccentButton` (accent gradient) and `GlassButton`.

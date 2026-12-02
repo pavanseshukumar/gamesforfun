@@ -7,9 +7,7 @@ import useOutfit from "../games/useOutfit";
 import { haptic } from "../lib/haptics";
 import { useGameStore } from "../store/useGameStore";
 import { display } from "../theme";
-import { GhostButton, PrimaryButton } from "./Buttons";
-import Mascot from "./Mascot";
-import { AccentButton, GlassButton, ThemedCard } from "./stage/StageCard";
+import { AccentButton, GlassButton, NightScrim, StageKicker, ThemedCard } from "./stage/StageCard";
 
 // Result sheets currently on screen. Once a round has ended there is nothing
 // to lose, so going back leaves straight away.
@@ -90,61 +88,35 @@ export function ExitPrompt({ visible, onStay, onLeave, theme }) {
       statusBarTranslucent
       onRequestClose={onStay}
     >
-      <View
-        style={{
-          flex: 1,
-          backgroundColor: "rgba(20,20,30,0.45)",
-          alignItems: "center",
-          justifyContent: "center",
-          padding: 24,
-        }}
-      >
-        {theme ? (
-          // Redesigned games: the game's colours and its own buddy (as on its other cards).
-          <ThemedCard theme={theme} mascot={getGame(theme)?.mascot ?? avatar} mood="wow">
-            <Text style={[display(30), { color: "#FFFFFF", textAlign: "center" }]}>
-              Leave the game?
-            </Text>
-            <Text className="mt-1 text-center font-body-semi text-base text-white/75">
-              This round won’t be saved.
-            </Text>
-            <AccentButton
-              theme={theme}
-              title="Keep playing"
-              icon="play"
-              onPress={onStay}
-              style={{ alignSelf: "stretch", marginTop: 22 }}
-            />
-            <GlassButton
-              title="Leave game"
-              onPress={onLeave}
-              style={{ alignSelf: "stretch", marginTop: 10 }}
-            />
-          </ThemedCard>
-        ) : (
-          <View style={{ width: "100%", maxWidth: 360 }}>
-            <View style={{ alignItems: "center", marginBottom: -44, zIndex: 2 }}>
-              <Mascot variant={avatar} size={110} mood="wow" outfit={outfit} />
-            </View>
-            <View className="items-center rounded-[32px] bg-white px-6 pb-6 pt-14">
-              <Text style={[display(30), { textAlign: "center" }]}>Leave the game?</Text>
-              <Text className="mt-1 text-center font-body-semi text-base text-ink-soft">
-                This round won’t be saved.
-              </Text>
-              <PrimaryButton
-                title="Keep playing"
-                icon="play"
-                onPress={onStay}
-                style={{ alignSelf: "stretch", marginTop: 22 }}
-              />
-              <GhostButton
-                title="Leave game"
-                onPress={onLeave}
-                style={{ alignSelf: "stretch", marginTop: 10 }}
-              />
-            </View>
-          </View>
-        )}
+      <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}>
+        <NightScrim theme={theme} glowAt="38%" />
+        {/* The game's own buddy (or the player's, outside a stage game) waits for the answer. */}
+        <ThemedCard
+          theme={theme}
+          mascot={theme ? (getGame(theme)?.mascot ?? avatar) : avatar}
+          outfit={theme ? undefined : outfit}
+          mood="wow"
+        >
+          <StageKicker theme={theme}>Paused</StageKicker>
+          <Text style={[display(34), { color: "#FFFFFF", textAlign: "center", marginTop: 2 }]}>
+            Leave the game?
+          </Text>
+          <Text className="mt-1 text-center font-body-semi text-base text-white/70">
+            This round won’t be saved.
+          </Text>
+          <AccentButton
+            theme={theme}
+            title="Keep playing"
+            icon="play"
+            onPress={onStay}
+            style={{ alignSelf: "stretch", marginTop: 22 }}
+          />
+          <GlassButton
+            title="Leave game"
+            onPress={onLeave}
+            style={{ alignSelf: "stretch", marginTop: 10 }}
+          />
+        </ThemedCard>
       </View>
     </Modal>
   );

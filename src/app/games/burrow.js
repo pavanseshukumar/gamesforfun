@@ -22,7 +22,13 @@ import Animated, {
 import { ChallengeResult } from "../../components/Challenge";
 import GameOverModal from "../../components/GameOverModal";
 import GameStage from "../../components/stage/GameStage";
-import { AccentButton, CardText, StartCard, ThemedCard } from "../../components/stage/StageCard";
+import {
+  AccentButton,
+  CardText,
+  NightScrim,
+  StartCard,
+  ThemedCard,
+} from "../../components/stage/StageCard";
 import { StageBar, StageHeader } from "../../components/stage/StageHud";
 import Mascot from "../../components/Mascot";
 import PressableScale from "../../components/PressableScale";
@@ -204,10 +210,8 @@ function Floater({ text, x, y, gold }) {
 /** Between Dig Deeper burrows. */
 function ClearedCard({ depth, bonus, onNext }) {
   return (
-    <View
-      className="absolute inset-0 items-center justify-center px-6"
-      style={{ backgroundColor: "rgba(10,6,2,0.55)" }}
-    >
+    <View className="absolute inset-0 items-center justify-center px-6">
+      <NightScrim theme={GAME.id} />
       <Animated.View
         entering={ZoomIn.duration(300)}
         style={{ width: "100%", alignItems: "center" }}
@@ -224,7 +228,7 @@ function ClearedCard({ depth, bonus, onNext }) {
             title="Dig deeper"
             icon="arrow-down"
             onPress={onNext}
-            style={{ marginTop: 18 }}
+            style={{ alignSelf: "stretch", marginTop: 18 }}
           />
         </ThemedCard>
       </Animated.View>
