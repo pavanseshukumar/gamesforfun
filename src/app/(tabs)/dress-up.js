@@ -28,7 +28,7 @@ import { haptic } from "../../lib/haptics";
 import { DURATION, settle } from "../../lib/motion";
 import { sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
-import { display, INK } from "../../theme";
+import { display } from "../../theme";
 
 const GAP = 10;
 const LAST = BUDDY_ORDER.length - 1;
@@ -273,7 +273,7 @@ export default function DressUp() {
   // Phones: three swatches across. Tablets: a wider drawer with five across.
   const columns = width >= 700 ? 5 : 3;
   const inner = Math.min(width, columns === 5 ? 820 : 560) - 40;
-  const swatchW = Math.floor((inner - 28 - GAP * (columns - 1)) / columns);
+  const swatchW = Math.floor((inner - GAP * (columns - 1)) / columns);
   const buddySize = Math.min(230, width * 0.54);
 
   // The stage pages through the cast; the field floods between buddy colours.
@@ -387,24 +387,14 @@ export default function DressUp() {
           entering={FadeInDown.duration(400).delay(160)}
           style={{ alignItems: "center" }}
         >
-          <View
-            style={[
-              {
-                width: inner,
-                marginTop: 14,
-                padding: 14,
-                borderRadius: 34,
-                ...GLASS,
-              },
-            ]}
-          >
+          <View style={{ width: inner, marginTop: 18 }}>
             {/* Inline radii: NativeWind classes that change with state can drop on device. */}
             <View
               style={{
                 flexDirection: "row",
                 padding: 5,
                 borderRadius: 999,
-                backgroundColor: "rgba(0,0,0,0.22)",
+                ...GLASS,
               }}
             >
               {SLOTS.map((s) => {
@@ -432,19 +422,21 @@ export default function DressUp() {
                             left: 0,
                             right: 0,
                             borderRadius: 999,
-                            backgroundColor: "#FFFFFF",
+                            backgroundColor: "rgba(255,255,255,0.16)",
+                            borderWidth: 1,
+                            borderColor: "rgba(255,255,255,0.3)",
                           }}
                         />
                       )}
                       <Text
                         className="font-body-black text-sm"
-                        style={{ color: on ? INK : "#FFFFFF" }}
+                        style={{ color: on ? "#FFFFFF" : "rgba(255,255,255,0.65)" }}
                       >
                         {s.label}
                       </Text>
                       <Text
                         className="font-body-bold text-[11px]"
-                        style={{ color: on ? "rgba(20,20,20,0.6)" : MUTED }}
+                        style={{ color: on ? "#FFD84D" : "rgba(255,255,255,0.45)" }}
                       >
                         {open}/{all.length}
                       </Text>

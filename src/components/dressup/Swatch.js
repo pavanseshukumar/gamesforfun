@@ -53,7 +53,11 @@ export default function Swatch({
           padding: 4,
           borderWidth: worn ? 2.5 : 1,
           borderColor: worn ? accent : "rgba(255,255,255,0.08)",
-          backgroundColor: worn ? "rgba(255,255,255,0.12)" : "rgba(255,255,255,0.06)",
+          backgroundColor: worn
+            ? "rgba(255,255,255,0.13)"
+            : unlocked
+              ? "rgba(255,255,255,0.07)"
+              : "rgba(255,255,255,0.03)",
         }}
       >
         <View
@@ -62,7 +66,6 @@ export default function Swatch({
             height: win - 6,
             borderRadius: 18,
             overflow: "hidden",
-            backgroundColor: unlocked ? "rgba(255,255,255,0.1)" : "rgba(0,0,0,0.22)",
           }}
         >
           <View
