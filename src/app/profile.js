@@ -85,7 +85,7 @@ function ShortcutTile({ icon, color, title, detail, badge, onPress }) {
 /** Profile: the player's buddy, their level and stats, and the way to Trophies and Settings. */
 export default function Profile() {
   const { width } = useWindowDimensions();
-  const { buddy, aura } = useBuddyTone();
+  const { buddy } = useBuddyTone();
   const name = useGameStore((s) => s.name);
   const xp = useGameStore((s) => s.xp);
   const plays = useGameStore((s) => s.plays);
@@ -100,7 +100,6 @@ export default function Profile() {
   const totalPlays = Object.values(plays).reduce((a, b) => a + b, 0);
   const shown = name || "Player";
   const buddySize = Math.min(180, width * 0.44);
-  const ring = buddySize * 1.12;
   // The games they play most, with their best score.
   const favourites = GAMES.filter((g) => (plays[g.id] ?? 0) > 0)
     .sort((a, b) => (plays[b.id] ?? 0) - (plays[a.id] ?? 0))
@@ -111,38 +110,12 @@ export default function Profile() {
       auraTop="17%"
       hero={
         <Animated.View entering={FadeIn.duration(350)} style={{ alignItems: "center" }}>
-          {/* The buddy inside a soft ring of its own colour. */}
           <PressableScale
             onPress={() => router.navigate("/dress-up")}
             accessibilityRole="button"
             accessibilityLabel="Dress up your buddy"
           >
-            <View
-              style={{ width: ring, height: ring, alignItems: "center", justifyContent: "center" }}
-            >
-              <View
-                style={{
-                  position: "absolute",
-                  width: ring,
-                  height: ring,
-                  borderRadius: ring / 2,
-                  backgroundColor: aura,
-                  opacity: 0.14,
-                }}
-              />
-              <View
-                style={{
-                  position: "absolute",
-                  width: ring,
-                  height: ring,
-                  borderRadius: ring / 2,
-                  borderWidth: 1.5,
-                  borderColor: aura,
-                  opacity: 0.45,
-                }}
-              />
-              <Mascot variant={buddy} size={buddySize} mood="cool" outfit={outfit} />
-            </View>
+            <Mascot variant={buddy} size={buddySize} mood="cool" outfit={outfit} />
           </PressableScale>
           <Text
             numberOfLines={1}
