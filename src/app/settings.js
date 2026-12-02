@@ -2,14 +2,20 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Alert, Platform, ScrollView, Switch, Text, TextInput, View } from "react-native";
 
-import BuddyPage, { Row, Section, useBuddyTone } from "../components/BuddyPage";
+import BuddyPage, {
+  GLASS,
+  MUTED,
+  Row,
+  Section,
+  Segmented,
+  useBuddyTone,
+} from "../components/BuddyPage";
 import Mascot, { MASCOTS } from "../components/Mascot";
 import PressableScale from "../components/PressableScale";
 import useOutfit from "../games/useOutfit";
 import { haptic } from "../lib/haptics";
 import { sfx } from "../lib/sound";
 import { useGameStore } from "../store/useGameStore";
-import { INK } from "../theme";
 
 function confirm(title, message, onYes, yesLabel = "Reset") {
   if (Platform.OS === "web") {
@@ -22,15 +28,17 @@ function confirm(title, message, onYes, yesLabel = "Reset") {
   ]);
 }
 
-const toggle = {
-  trackColor: { true: INK, false: "#D9D6E5" },
+/** Switch colours on glass: the buddy's glow when on. */
+const toggleFor = (aura) => ({
+  trackColor: { true: aura, false: "rgba(255,255,255,0.18)" },
   thumbColor: "#fff",
   activeThumbColor: "#fff",
-};
+});
 
 /** Settings: the player's own things first, grown-up things last. */
 export default function Settings() {
-  const { buddy, tone } = useBuddyTone();
+  const { buddy, aura } = useBuddyTone();
+  const toggle = toggleFor(aura);
   const { outfit } = useOutfit();
   const name = useGameStore((s) => s.name);
   const account = useGameStore((s) => s.account);
@@ -50,33 +58,40 @@ export default function Settings() {
     <BuddyPage title="Settings">
       <Section title="Me" delay={40} padded={false}>
         <View className="flex-row items-center px-4 pb-3 pt-4">
-          <View className="h-16 w-16 items-center justify-center overflow-hidden rounded-[22px] bg-[#F4F2FA]">
+          <View
+            className="h-16 w-16 items-center justify-center overflow-hidden rounded-[22px]"
+            style={{ backgroundColor: `${aura}33` }}
+          >
             <View style={{ marginTop: 10 }}>
               <Mascot variant={buddy} size={56} animated={false} outfit={outfit} />
             </View>
           </View>
           <View className="ml-3 flex-1">
-            <Text className="font-body-semi text-xs text-ink-mute">My name</Text>
+            <Text className="font-body-semi text-xs" style={{ color: MUTED }}>
+              My name
+            </Text>
             <View
-              className="mt-1 flex-row items-center rounded-full bg-[#F4F2FA] px-4"
-              style={{ minHeight: 48 }}
+              className="mt-1 flex-row items-center rounded-full px-4"
+              style={{ ...GLASS, minHeight: 48 }}
             >
               <TextInput
                 value={name}
                 onChangeText={(t) => setName(t.slice(0, 14))}
                 placeholder="Player"
-                placeholderTextColor="#6B6878"
+                placeholderTextColor="rgba(255,255,255,0.4)"
                 maxLength={14}
                 autoCorrect={false}
                 accessibilityLabel="Your name"
-                className="flex-1 py-2.5 font-body-bold text-base text-ink"
+                className="flex-1 py-2.5 font-body-bold text-base text-white"
                 style={{ outlineStyle: "none" }}
               />
-              <Ionicons name="pencil" size={15} color="#6B6878" />
+              <Ionicons name="pencil" size={15} color="rgba(255,255,255,0.5)" />
             </View>
           </View>
         </View>
-        <Text className="ml-4 mt-1 font-body-semi text-xs text-ink-mute">My buddy</Text>
+        <Text className="ml-4 mt-1 font-body-semi text-xs" style={{ color: MUTED }}>
+          My buddy
+        </Text>
         {/* One row of every buddy; the screen's colour follows the one picked. */}
         <ScrollView
           horizontal
@@ -108,9 +123,9 @@ export default function Settings() {
                       width: 58,
                       height: 58,
                       borderRadius: 29,
-                      borderWidth: 3,
-                      borderColor: selected ? INK : "transparent",
-                      backgroundColor: selected ? m.light : "#F4F2FA",
+                      borderWidth: selected ? 3 : 1,
+                      borderColor: selected ? "#FFFFFF" : "rgba(255,255,255,0.1)",
+                      backgroundColor: selected ? m.light : "rgba(255,255,255,0.06)",
                       alignItems: "center",
                       justifyContent: "center",
                     }}
@@ -118,7 +133,8 @@ export default function Settings() {
                     <Mascot variant={key} size={42} animated={false} />
                   </View>
                   <Text
-                    className={`mt-1 text-xs ${selected ? "font-body-black text-ink" : "font-body text-ink-mute"}`}
+                    className={`mt-1 text-xs ${selected ? "font-body-black" : "font-body"}`}
+                    style={{ color: selected ? "#FFFFFF" : MUTED }}
                   >
                     {m.name}
                   </Text>
@@ -132,7 +148,7 @@ export default function Settings() {
       <Section title="Sound and feel" delay={100} padded={false}>
         <Row
           icon={sound ? "volume-high" : "volume-mute"}
-          color="#FF7A1A"
+          color="#FF9A4D"
           title="Sound effects"
           detail="Pops, chimes and fanfares"
           right={
@@ -149,7 +165,7 @@ export default function Settings() {
         />
         <Row
           icon="phone-portrait"
-          color="#2F6FF0"
+          color="#7AA6FF"
           title="Haptics"
           detail={Platform.OS === "web" ? "Works on phones" : "Feel taps, hits and wins"}
           last
@@ -168,50 +184,16 @@ export default function Settings() {
       </Section>
 
       <Section title="Color Catch controls" delay={160}>
-        <View
-          style={{
-            flexDirection: "row",
-            padding: 5,
-            borderRadius: 999,
-            backgroundColor: "#F4F2FA",
-          }}
-        >
-          {[
-            ["tilt", "Tilt phone", "phone-landscape-outline"],
-            ["drag", "Drag finger", "hand-left-outline"],
-          ].map(([key, label, icon]) => {
-            const on = catchMode === key;
-            return (
-              <PressableScale
-                key={key}
-                style={{ flex: 1 }}
-                onPress={() => setControl("colorCatch", key)}
-                accessibilityRole="radio"
-                accessibilityState={{ selected: on }}
-              >
-                <View
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    paddingVertical: 12,
-                    borderRadius: 999,
-                    backgroundColor: on ? INK : "transparent",
-                  }}
-                >
-                  <Ionicons name={icon} size={16} color={on ? "#fff" : INK} />
-                  <Text
-                    className="ml-2 font-body-bold text-sm"
-                    style={{ color: on ? "#fff" : INK }}
-                  >
-                    {label}
-                  </Text>
-                </View>
-              </PressableScale>
-            );
-          })}
-        </View>
-        <Text className="ml-2 mt-2 font-body text-xs text-ink-mute">
+        <Segmented
+          role="radio"
+          value={catchMode}
+          onChange={(key) => setControl("colorCatch", key)}
+          options={[
+            { id: "tilt", label: "Tilt phone", icon: "phone-landscape-outline" },
+            { id: "drag", label: "Drag finger", icon: "hand-left-outline" },
+          ]}
+        />
+        <Text className="ml-2 mt-2 font-body text-xs" style={{ color: MUTED }}>
           Tilt falls back to drag on devices without a motion sensor.
         </Text>
       </Section>
@@ -220,7 +202,7 @@ export default function Settings() {
         {account ? (
           <Row
             icon="mail"
-            color="#2F6FF0"
+            color="#7AA6FF"
             title={account.email}
             detail="Signed in · tap to sign out"
             onPress={() =>
@@ -235,7 +217,7 @@ export default function Settings() {
         ) : (
           <Row
             icon="mail"
-            color="#2F6FF0"
+            color="#7AA6FF"
             title="Sign in with email"
             detail="Playing as a guest · progress lives on this device"
             onPress={() => router.push("/account")}
@@ -243,7 +225,7 @@ export default function Settings() {
         )}
         <Row
           icon="play-circle"
-          color="#1FB865"
+          color="#6FE0A8"
           title="Replay intro"
           detail="See the welcome screens again"
           onPress={() => setOnboarded(false)}
@@ -267,7 +249,10 @@ export default function Settings() {
         />
       </Section>
 
-      <Text className="mt-8 text-center font-body text-xs" style={{ color: tone, opacity: 0.7 }}>
+      <Text
+        className="mt-8 text-center font-body text-xs"
+        style={{ color: "rgba(255,255,255,0.4)" }}
+      >
         Playzo · v2.1
       </Text>
     </BuddyPage>

@@ -126,7 +126,7 @@ Docs: https://docs.expo.dev/eas/index.md
   object. See `components/TabBar.js`.
 - **Buddy pages:** Profile, Trophies and Settings use `components/BuddyPage.js` (Games and Dress up use its `BuddyScreen`) (the night
   `BuddyField` with the player's aura, like Home, back button, title in `useBuddyTone().tone`) with its `Section` cards and
-  `Row` list rows. Segmented selectors use inline `borderRadius` styles, not state-switched classes.
+  `Row` list rows, all dark glass (`Glass`, `GLASS`, `Kicker`, `IconChip`, `Segmented`, and `BuddyButton`, the primary pill in the buddy's own colours); text is white, muted text `MUTED`, gold `GOLD`. HexBadge takes `dark` on these screens. Segmented selectors use inline `borderRadius` styles, not state-switched classes.
 - **Home:** `components/home/TodayPath.js` draws the day's goals and puzzle as stops on a dotted path
   (a goal that is the daily puzzle becomes the puzzle stop) ending at the bonus gift; the player's
   buddy walks the same cubic curve to the next unfinished stop.
