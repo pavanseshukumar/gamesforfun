@@ -45,29 +45,38 @@ export function nextLevel(count, progress) {
   return null;
 }
 
-/** A level on a night stage: glass tile, accent ring + PLAY tag when next, gold when perfect. */
+/**
+ * A level on a night stage: a glass tile; the next one glows in the accent with
+ * a PLAY tag, perfect (3-star) ones are tinted gold, locked ones fade back.
+ */
 function DarkTile({ n, name, stars, locked, isNext, perfect, accent }) {
   return (
     <View
       style={{
         alignItems: "center",
-        borderRadius: 22,
+        borderRadius: 24,
         paddingHorizontal: 8,
-        paddingTop: 10,
+        paddingTop: 12,
         paddingBottom: 12,
         backgroundColor: locked
-          ? "rgba(255,255,255,0.05)"
+          ? "rgba(255,255,255,0.04)"
           : isNext
-            ? "rgba(255,255,255,0.16)"
-            : "rgba(255,255,255,0.1)",
-        borderWidth: isNext || perfect ? 2 : 1,
+            ? "rgba(255,255,255,0.13)"
+            : perfect
+              ? "rgba(255,216,77,0.09)"
+              : "rgba(255,255,255,0.07)",
+        borderWidth: isNext ? 2 : 1,
         borderColor: isNext
           ? accent
           : perfect
-            ? "#FFD84D"
+            ? "rgba(255,216,77,0.55)"
             : locked
-              ? "rgba(255,255,255,0.08)"
-              : "rgba(255,255,255,0.16)",
+              ? "rgba(255,255,255,0.06)"
+              : "rgba(255,255,255,0.1)",
+        shadowColor: accent,
+        shadowOpacity: isNext ? 0.5 : 0,
+        shadowRadius: 12,
+        shadowOffset: { width: 0, height: 0 },
       }}
     >
       {locked ? (
@@ -89,11 +98,16 @@ function DarkTile({ n, name, stars, locked, isNext, perfect, accent }) {
       </View>
       {isNext && (
         <View
-          style={{ backgroundColor: accent, position: "absolute", top: -9 }}
+          style={{ backgroundColor: accent, position: "absolute", top: -10 }}
           className="flex-row items-center rounded-full px-2.5 py-0.5"
         >
           <Ionicons name="play" size={9} color={INK} />
           <Text className="ml-0.5 font-body-black text-[10px] text-ink">PLAY</Text>
+        </View>
+      )}
+      {perfect && !isNext && (
+        <View style={{ position: "absolute", top: 8, right: 8 }}>
+          <Ionicons name="trophy" size={12} color="#FFD84D" />
         </View>
       )}
     </View>

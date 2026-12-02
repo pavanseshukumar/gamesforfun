@@ -10,7 +10,8 @@ import LevelGrid, { totalStars } from "../../components/LevelGrid";
 import LevelsHeader from "../../components/LevelsHeader";
 import PressableScale from "../../components/PressableScale";
 import GameStage from "../../components/stage/GameStage";
-import { StageLevelsBar, StageLevelsHeader } from "../../components/stage/StageLevels";
+import { GLASS } from "../../components/BuddyPage";
+import { StageLabel, StageLevelsBar, StageLevelsHeader } from "../../components/stage/StageLevels";
 import { STAGES } from "../../components/stage/stages";
 import { challengesFor } from "../../games/challenges";
 import { getGame } from "../../games/registry";
@@ -30,33 +31,46 @@ function FreePlay({ game, best, stage }) {
     return (
       <PressableScale onPress={play} accessibilityRole="button" accessibilityLabel="Free play">
         <View
-          style={{
-            borderRadius: 24,
-            overflow: "hidden",
-            borderWidth: 1,
-            borderColor: "rgba(255,255,255,0.16)",
-          }}
+          style={[
+            GLASS,
+            { borderRadius: 26, flexDirection: "row", alignItems: "center", padding: 14 },
+          ]}
         >
-          <LinearGradient
-            colors={stage.card}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={{ flexDirection: "row", alignItems: "center", padding: 14 }}
+          <View
+            className="h-12 w-12 items-center justify-center rounded-2xl"
+            style={{ backgroundColor: `${stage.accent}2E` }}
           >
-            <View className="h-12 w-12 items-center justify-center rounded-2xl bg-white/10">
-              <Ionicons name="infinite" size={26} color={stage.accent} />
-            </View>
-            <View className="ml-3 flex-1">
-              <Text style={[display(22), { color: "#FFFFFF" }]}>Free play</Text>
-              <Text className="font-body-semi text-xs text-white/70">{sub}</Text>
-            </View>
-            <View
-              className="h-11 w-11 items-center justify-center rounded-full"
-              style={{ backgroundColor: stage.accent }}
+            <Ionicons name="infinite" size={26} color={stage.light ?? stage.accent} />
+          </View>
+          <View className="ml-3 flex-1">
+            <Text style={[display(22), { color: "#FFFFFF" }]}>Free play</Text>
+            <Text className="font-body-semi text-xs text-white/60">{sub}</Text>
+          </View>
+          <View
+            style={{
+              borderRadius: 24,
+              shadowColor: stage.accent,
+              shadowOpacity: 0.5,
+              shadowRadius: 10,
+              shadowOffset: { width: 0, height: 3 },
+              elevation: 6,
+            }}
+          >
+            <LinearGradient
+              colors={[stage.light ?? stage.accent, stage.accent]}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={{
+                width: 48,
+                height: 48,
+                borderRadius: 24,
+                alignItems: "center",
+                justifyContent: "center",
+              }}
             >
-              <Ionicons name="play" size={18} color={INK} style={{ marginLeft: 2 }} />
-            </View>
-          </LinearGradient>
+              <Ionicons name="play" size={20} color={INK} style={{ marginLeft: 2 }} />
+            </LinearGradient>
+          </View>
         </View>
       </PressableScale>
     );
@@ -116,11 +130,13 @@ export default function ChallengeLevels() {
       <Animated.View entering={FadeInDown.delay(80).duration(MOTION.slow)}>
         <FreePlay game={game} best={best} stage={stage} />
       </Animated.View>
-      <Text
-        className={`mb-3 mt-6 font-body-bold text-[11px] uppercase tracking-[2px] ${stage ? "text-white/55" : "text-ink-mute"}`}
-      >
-        Challenges
-      </Text>
+      {stage ? (
+        <StageLabel>Challenges</StageLabel>
+      ) : (
+        <Text className="mb-3 mt-6 font-body-bold text-[11px] uppercase tracking-[2px] text-ink-mute">
+          Challenges
+        </Text>
+      )}
       <LevelGrid
         levels={levels}
         progress={progress}

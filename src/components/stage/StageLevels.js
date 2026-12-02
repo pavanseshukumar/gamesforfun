@@ -1,19 +1,26 @@
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { Text, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 
 import { DURATION as MOTION } from "../../lib/motion";
-import { display } from "../../theme";
+import { display, FONTS } from "../../theme";
+import { GOLD, MUTED } from "../BuddyPage";
 import Mascot from "../Mascot";
+import { Stand } from "../Podium";
 import { StageButton } from "./StageHud";
 
-/** "‹  Levels" bar for a level list on a night stage. */
-export function StageLevelsBar({ onBack, title = "Levels" }) {
+/** The back button above a level list (an optional small title beside it). */
+export function StageLevelsBar({ onBack, title = null }) {
   return (
-    <View className="flex-row items-center px-4 pb-2 pt-1">
+    <View className="flex-row items-center px-4 pb-1 pt-1">
       <StageButton icon="chevron-back" label="Back" onPress={onBack} />
-      <Text style={[display(26), { color: "#FFFFFF", flex: 1, textAlign: "center" }]}>{title}</Text>
+      {title ? (
+        <Text style={[display(22), { color: "#FFFFFF", flex: 1, textAlign: "center" }]}>
+          {title}
+        </Text>
+      ) : (
+        <View style={{ flex: 1 }} />
+      )}
       <View style={{ width: 44 }} />
     </View>
   );
@@ -22,15 +29,27 @@ export function StageLevelsBar({ onBack, title = "Levels" }) {
 /** Small caps label above a group on a night stage (e.g. "Challenges"). */
 export function StageLabel({ children }) {
   return (
-    <Text className="mb-3 mt-6 font-body-bold text-[11px] uppercase tracking-[2px] text-white/55">
+    <Text
+      style={{
+        fontFamily: FONTS.black,
+        fontSize: 12,
+        letterSpacing: 1.4,
+        color: "rgba(255,255,255,0.5)",
+        textTransform: "uppercase",
+        marginLeft: 4,
+        marginTop: 26,
+        marginBottom: 12,
+      }}
+    >
       {children}
     </Text>
   );
 }
 
 /**
- * Top card on a night stage: buddy, title and blurb side by side, then a
- * full-width star bar with the count at its end.
+ * The top of a level list, open on the stage like the start and result
+ * screens: the game's buddy on a lit podium, a "Levels" kicker over the game's
+ * name and blurb, then a gold bar of the stars earned so far.
  */
 export function StageLevelsHeader({
   game,
@@ -41,51 +60,60 @@ export function StageLevelsHeader({
 }) {
   const ratio = max ? Math.min(1, stars / max) : 0;
   return (
-    <Animated.View entering={FadeInDown.duration(MOTION.slow)}>
-      <View
+    <Animated.View
+      entering={FadeInDown.duration(MOTION.slow)}
+      style={{ alignItems: "center", marginBottom: 22 }}
+    >
+      <Stand size={92} colour={stage.accent} id={`levels-${game.id}`}>
+        <Mascot variant={game.mascot} size={92} mood="cheer" />
+      </Stand>
+      <Text
         style={{
-          borderRadius: 28,
-          overflow: "hidden",
-          borderWidth: 1,
-          borderColor: "rgba(255,255,255,0.16)",
-          marginBottom: 14,
+          marginTop: 6,
+          fontFamily: FONTS.black,
+          fontSize: 12,
+          letterSpacing: 1.4,
+          color: stage.light ?? stage.accent,
+          textTransform: "uppercase",
         }}
       >
-        <LinearGradient
-          colors={stage.card}
-          start={{ x: 0.2, y: 0 }}
-          end={{ x: 0.8, y: 1 }}
-          style={{ padding: 16 }}
-        >
-          <View className="flex-row items-center">
-            <Mascot variant={game.mascot} size={64} mood="cheer" />
-            <View className="ml-3 flex-1">
-              <Text style={[display(26), { color: "#FFFFFF" }]} numberOfLines={1}>
-                {game.title}
-              </Text>
-              <Text className="font-body-semi text-xs leading-4 text-white/70">{blurb}</Text>
-            </View>
-          </View>
-          <View className="mt-3.5 flex-row items-center">
-            <View className="h-2 flex-1 overflow-hidden rounded-full bg-white/15">
-              <View
-                style={{
-                  width: `${Math.round(ratio * 100)}%`,
-                  height: "100%",
-                  borderRadius: 99,
-                  backgroundColor: "#FFD84D",
-                }}
-              />
-            </View>
-            <View className="ml-3 flex-row items-center">
-              <Ionicons name="star" size={14} color="#FFD84D" />
-              <Text className="ml-1 font-body-black text-sm text-white">
-                {stars}
-                <Text className="text-white/50">/{max}</Text>
-              </Text>
-            </View>
-          </View>
-        </LinearGradient>
+        Levels
+      </Text>
+      <Text
+        accessibilityRole="header"
+        numberOfLines={1}
+        style={[display(36), { color: "#FFFFFF", textAlign: "center" }]}
+      >
+        {game.title}
+      </Text>
+      <Text
+        className="text-center font-body-semi text-sm leading-5"
+        style={{ color: MUTED, paddingHorizontal: 12 }}
+      >
+        {blurb}
+      </Text>
+      <View
+        className="mt-4 flex-row items-center self-stretch"
+        accessible
+        accessibilityLabel={`${stars} of ${max} stars`}
+      >
+        <View className="h-2 flex-1 overflow-hidden rounded-full bg-white/10">
+          <View
+            style={{
+              width: `${Math.round(ratio * 100)}%`,
+              height: "100%",
+              borderRadius: 99,
+              backgroundColor: GOLD,
+            }}
+          />
+        </View>
+        <View className="ml-3 flex-row items-center">
+          <Ionicons name="star" size={15} color={GOLD} />
+          <Text className="ml-1 font-body-black text-sm text-white">
+            {stars}
+            <Text style={{ color: "rgba(255,255,255,0.5)" }}>/{max}</Text>
+          </Text>
+        </View>
       </View>
     </Animated.View>
   );

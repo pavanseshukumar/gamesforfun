@@ -149,7 +149,9 @@ Docs: https://docs.expo.dev/eas/index.md
 - **Level-based games** (Picture Slider, Maze Dash, Pipe Flow, Light It Up, Path Painter,
   Buddy Bridges, Shape Builder, Mirror Lights): use `components/LevelGrid.js` for the level
   select and the store's `levels` slice (`recordLevel(gameId, n, stars, score)`), then call
-  `recordGame(gameId, totalStars, …)` so "best" is total stars. Sliding-tile boards come from
+  `recordGame(gameId, totalStars, …)` so "best" is total stars. On a stage, level lists open with `StageLevelsHeader`
+  (`components/stage/StageLevels.js`: the game buddy on a `Stand`, a "Levels" kicker, the title, a gold
+  star bar); tiles are glass, the next one glows in the accent, perfect ones are gold; labels use `StageLabel`. Sliding-tile boards come from
   `src/games/sliding.js` (any N×N) and render with `components/SlidingBoard.js`.
   Buddy Bridges, Shape Builder and Mirror Lights (`src/games/mirrors/logic.js`: `trace` follows the beam) use the shared `components/LevelPuzzle.js`
   (level select, `useLevelComplete`, `LevelDoneModal`) and build each level lazily with `getLevel(i)`.
