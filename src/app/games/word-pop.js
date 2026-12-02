@@ -2,11 +2,11 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, Text, View } from "react-native";
+import { ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
-  FadeIn,
+  FadeInDown,
   FadeOut,
   useAnimatedStyle,
   useSharedValue,
@@ -20,12 +20,12 @@ import { scheduleOnRN } from "react-native-worklets";
 
 import { PrimaryButton } from "../../components/Buttons";
 import { ChallengeGoal, ChallengeResult, LevelsButton } from "../../components/Challenge";
-import GameHeader from "../../components/GameHeader";
 import GameOverModal from "../../components/GameOverModal";
-import GradientScreen from "../../components/GradientScreen";
 import Mascot from "../../components/Mascot";
 import PressableScale from "../../components/PressableScale";
 import ScorePopup from "../../components/ScorePopup";
+import GameStage from "../../components/stage/GameStage";
+import { StageBar, StageHeader } from "../../components/stage/StageHud";
 import { getGame } from "../../games/registry";
 import useChallenge from "../../games/useChallenge";
 import { WORD_POP_DEFAULTS } from "../../games/wordpop/levels";
@@ -38,6 +38,7 @@ import {
   wordScore,
 } from "../../games/wordpop/logic";
 import { haptic } from "../../lib/haptics";
+import { DURATION as MOTION } from "../../lib/motion";
 import { sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
 import { cardShadow, display, INK } from "../../theme";
@@ -46,20 +47,22 @@ const GAME = getGame("word-pop");
 const METRIC_UNITS = { score: "pts", words: "words", longest: "letters" };
 const SIZE = 58;
 const LANES = 5;
+const GOLD = ["#FFF1A6", "#FFC21A"];
 
 let bubbleId = 0;
 let popupId = 0;
 
-function Bubble({ bubble, fieldH, selected, onTap, onEscape }) {
+/** A rising letter: a glass bubble, gold when golden, solid white once picked. */
+function Bubble({ bubble, fieldH, selected, frozen, onTap, onEscape }) {
   const startY = fieldH + 10;
   const endY = -SIZE - 10;
   // Opening bubbles start part-way up so the board begins full.
   const y = useSharedValue(startY - (bubble.head ?? 0) * (startY - endY));
   const sway = useSharedValue(0);
 
-  // Rise, pausing while selected so the player has time to think.
+  // Rise, pausing while selected (time to think) or while the game is paused.
   useEffect(() => {
-    if (selected) {
+    if (frozen) {
       cancelAnimation(y);
       return;
     }
@@ -70,7 +73,7 @@ function Bubble({ bubble, fieldH, selected, onTap, onEscape }) {
         if (finished) scheduleOnRN(onEscape, bubble.id);
       }),
     );
-  }, [selected, bubble.duration, bubble.id, startY, endY, y, onEscape]);
+  }, [frozen, bubble.duration, bubble.id, startY, endY, y, onEscape]);
 
   useEffect(() => {
     sway.set(
@@ -91,9 +94,10 @@ function Bubble({ bubble, fieldH, selected, onTap, onEscape }) {
   }));
 
   const label = bubble.letter === "qu" ? "Qu" : bubble.letter.toUpperCase();
+  const ink = selected || bubble.golden ? INK : "#FFFFFF";
   return (
     <Animated.View style={[{ position: "absolute", left: 0, top: 0 }, style]}>
-      <Animated.View entering={ZoomIn} exiting={ZoomOut.duration(180)}>
+      <Animated.View entering={ZoomIn.duration(220)} exiting={ZoomOut.duration(180)}>
         <View
           onStartShouldSetResponder={() => true}
           onResponderGrant={() => onTap(bubble.id)}
@@ -105,47 +109,89 @@ function Bubble({ bubble, fieldH, selected, onTap, onEscape }) {
             borderRadius: SIZE / 2,
             alignItems: "center",
             justifyContent: "center",
-            backgroundColor: selected ? INK : bubble.golden ? "#FFE14D" : "#FFFFFF",
-            borderWidth: 3,
-            borderColor: selected ? "#FFFFFF" : bubble.golden ? "#FFB800" : "rgba(27,169,217,0.35)",
-            ...cardShadow,
-            shadowOpacity: 0.16,
+            overflow: "hidden",
+            backgroundColor: selected ? "#FFFFFF" : "rgba(160,225,255,0.14)",
+            borderWidth: selected ? 0 : 1.5,
+            borderColor: bubble.golden ? "#FFE58A" : "rgba(255,255,255,0.55)",
           }}
         >
-          {/* glossy highlight */}
+          {bubble.golden && !selected && (
+            <LinearGradient
+              colors={GOLD}
+              start={{ x: 0.2, y: 0 }}
+              end={{ x: 0.8, y: 1 }}
+              style={StyleSheet.absoluteFill}
+            />
+          )}
+          {/* glassy highlight */}
           <View
             style={{
               position: "absolute",
               top: 8,
               left: 12,
-              width: 14,
+              width: 15,
               height: 8,
               borderRadius: 6,
-              backgroundColor: selected ? "rgba(255,255,255,0.25)" : "rgba(255,255,255,0.9)",
+              backgroundColor: selected ? "rgba(26,26,64,0.08)" : "rgba(255,255,255,0.75)",
+              transform: [{ rotate: "-25deg" }],
             }}
           />
+          <Text style={[display(label.length > 1 ? 22 : 26), { color: ink }]}>{label}</Text>
           <Text
-            style={[
-              display(label.length > 1 ? 22 : 26),
-              { color: selected ? "#FFFFFF" : INK, textTransform: "none" },
-            ]}
-          >
-            {label}
-          </Text>
-          <Text
+            className="font-body-bold"
             style={{
               position: "absolute",
               bottom: 6,
-              right: 11,
-              fontFamily: "Baloo2_700Bold",
+              right: 12,
               fontSize: 9,
-              color: selected ? "rgba(255,255,255,0.7)" : "#6B6B6B",
+              color: selected || bubble.golden ? "rgba(26,26,64,0.55)" : "rgba(255,255,255,0.7)",
             }}
           >
             {LETTER_POINTS[bubble.letter]}
           </Text>
         </View>
       </Animated.View>
+    </Animated.View>
+  );
+}
+
+function StartCard({ challenge, onStart }) {
+  return (
+    <Animated.View
+      entering={FadeInDown.duration(MOTION.slow)}
+      style={{ width: "100%", maxWidth: 330 }}
+    >
+      <View style={{ alignItems: "center", zIndex: 1, marginBottom: -34 }}>
+        <Mascot variant={GAME.mascot} size={110} mood="cheer" />
+      </View>
+      <View style={cardShadow} className="items-center rounded-[28px] bg-white px-5 pb-5 pt-9">
+        <Text style={display(32)}>Word Pop</Text>
+        {challenge.level ? (
+          <ChallengeGoal level={challenge.level} n={challenge.n} />
+        ) : (
+          <Text className="mt-1 text-center font-body-semi text-sm leading-5 text-ink-soft">
+            Tap rising letters to spell a word, then send it.{"\n"}Picked bubbles wait for you, and
+            longer words score more.
+          </Text>
+        )}
+        {!challenge.level && (
+          <View className="mt-3 flex-row items-center rounded-full bg-[#FFF6D6] px-3.5 py-1.5">
+            <Ionicons name="star" size={13} color="#E8A400" />
+            <Text className="ml-1.5 font-body-bold text-xs text-ink">
+              Golden bubbles double the word
+            </Text>
+          </View>
+        )}
+        <PrimaryButton title="Start" icon="text" onPress={onStart} style={{ marginTop: 16 }} />
+        {!challenge.level && (
+          <LevelsButton
+            gameId={GAME.id}
+            count={challenge.count}
+            onPress={challenge.openLevels}
+            style={{ marginTop: 10 }}
+          />
+        )}
+      </View>
     </Animated.View>
   );
 }
@@ -175,6 +221,9 @@ function WordPop() {
   const [timeLeft, setTimeLeft] = useState(DURATION);
   const [popups, setPopups] = useState([]);
   const [result, setResult] = useState(null);
+  const [paused, setPaused] = useState(false); // "Leave the game?" is open
+  const pausedAt = useRef(0);
+  const filled = useRef(false); // the opening burst of bubbles has run
 
   const run = useRef({ score: 0, longest: 0, rare: 0, words: new Set() });
   const lastLanes = useRef([]);
@@ -190,7 +239,7 @@ function WordPop() {
 
   // ---- spawning ---------------------------------------------------------------
   useEffect(() => {
-    if (phase !== "playing") return undefined;
+    if (phase !== "playing" || paused) return undefined;
     const spawn = (head = 0) =>
       setBubbles((list) => {
         if (list.length >= cfg.maxBubbles) return list;
@@ -218,10 +267,13 @@ function WordPop() {
         ];
       });
     // Fill the screen quickly at the start, then keep a steady stream.
-    for (let i = 0; i < 9; i++) setTimeout(() => spawn(0.05 + Math.random() * 0.6), i * 90);
+    if (!filled.current) {
+      filled.current = true;
+      for (let i = 0; i < 9; i++) setTimeout(() => spawn(0.05 + Math.random() * 0.6), i * 90);
+    }
     const id = setInterval(() => spawn(), 850);
     return () => clearInterval(id);
-  }, [phase, field.w, cfg]);
+  }, [phase, paused, field.w, cfg]);
 
   // ---- clock --------------------------------------------------------------------
   const finish = useCallback(() => {
@@ -246,7 +298,7 @@ function WordPop() {
   }, [challenge, recordGame]);
 
   useEffect(() => {
-    if (phase !== "playing") return undefined;
+    if (phase !== "playing" || paused) return undefined;
     const id = setInterval(() => {
       const left = Math.max(0, DURATION - (Date.now() - startedAt.current));
       setTimeLeft(left);
@@ -257,10 +309,31 @@ function WordPop() {
       }
     }, 100);
     return () => clearInterval(id);
-  }, [phase, finish, DURATION]);
+  }, [phase, paused, finish, DURATION]);
+
+  // "Leave the game?" freezes the bubbles and the clock; staying picks up where it was.
+  const onExitAsk = useCallback(
+    (asking) => {
+      if (asking) {
+        if (phase !== "playing") return;
+        pausedAt.current = Date.now();
+        cancelAnimation(bar);
+        setPaused(true);
+        return;
+      }
+      if (!pausedAt.current) return;
+      startedAt.current += Date.now() - pausedAt.current;
+      pausedAt.current = 0;
+      const left = Math.max(0, DURATION - (Date.now() - startedAt.current));
+      bar.set(withTiming(0, { duration: left, easing: Easing.linear }));
+      setPaused(false);
+    },
+    [phase, bar, DURATION],
+  );
 
   const start = () => {
     run.current = { score: 0, longest: 0, rare: 0, words: new Set() };
+    filled.current = false;
     setBubbles([]);
     setSelection([]);
     setFound([]);
@@ -279,7 +352,7 @@ function WordPop() {
   // Not memoised on purpose: it reads the current selection directly, and keeps
   // side effects (sounds, haptics) out of state updaters.
   const tapBubble = (id) => {
-    if (phase !== "playing") return;
+    if (phase !== "playing" || paused) return;
     if (selection.includes(id)) {
       // Tapping a chosen letter trims the word back to just before it.
       haptic.select();
@@ -338,7 +411,7 @@ function WordPop() {
     setSelection([]);
     haptic.success();
     sfx(len >= 6 ? "perfect" : golden ? "star" : len >= 5 ? "match" : "catch");
-    addPopup(`+${points}`, golden ? "#FFB800" : "#1BA9D9");
+    addPopup(`+${points}`, golden ? "#FFD84D" : "#7FE0FF");
   };
 
   const addPopup = (text, color) => {
@@ -347,51 +420,33 @@ function WordPop() {
     setTimeout(() => setPopups((p) => p.filter((q) => q.id !== id)), 700);
   };
 
-  const barStyle = useAnimatedStyle(() => ({ width: `${bar.value * 100}%` }));
   const trayStyle = useAnimatedStyle(() => ({ transform: [{ translateX: trayShake.value }] }));
   const secs = Math.ceil(timeLeft / 1000);
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
+    <GameStage theme={GAME.id} onExitAsk={onExitAsk}>
+      <StageHeader
         title={challenge.level ? `Level ${challenge.n}` : GAME.title}
-        score={score}
+        value={score}
         best={challenge.level ? challenge.bestLabel : best}
       />
-
-      <View className="mt-4 px-5">
-        <View className="mb-2 flex-row items-center justify-between">
-          <Text className={`font-body-black text-sm ${secs <= 10 ? "text-[#E5484D]" : "text-ink"}`}>
-            ⏱ {secs}s
-          </Text>
-          <Text className="font-body-bold text-xs text-ink-soft">
-            {found.length} word{found.length === 1 ? "" : "s"}
-          </Text>
-        </View>
-        <View className="h-3 overflow-hidden rounded-full bg-white/70">
-          <Animated.View style={[{ height: "100%" }, barStyle]}>
-            <LinearGradient
-              colors={GAME.colors}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={{ flex: 1, borderRadius: 99 }}
-            />
-          </Animated.View>
-        </View>
-      </View>
+      <StageBar
+        icon="time"
+        text={`${secs}s`}
+        warn={phase === "playing" && secs <= 10}
+        progress={bar}
+        colors={["#B4F0FF", "#3FC1F0"]}
+        right={
+          <View className="flex-row items-center">
+            <Ionicons name="book" size={13} color="rgba(255,255,255,0.7)" />
+            <Text className="ml-1 font-body-black text-sm text-white">{found.length}</Text>
+          </View>
+        }
+      />
 
       {/* Bubble field */}
       <View
-        style={{
-          flex: 1,
-          margin: 20,
-          marginBottom: 10,
-          borderRadius: 32,
-          backgroundColor: "rgba(255,255,255,0.4)",
-          borderWidth: 2,
-          borderColor: "rgba(255,255,255,0.9)",
-          overflow: "hidden",
-        }}
+        style={{ flex: 1, marginTop: 6, overflow: "hidden" }}
         onLayout={(e) =>
           setField({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })
         }
@@ -402,51 +457,24 @@ function WordPop() {
             bubble={b}
             fieldH={field.h}
             selected={selection.includes(b.id)}
+            frozen={paused || selection.includes(b.id)}
             onTap={tapBubble}
             onEscape={onEscape}
           />
         ))}
         {popups.map((p) => (
-          <ScorePopup key={p.id} {...p} />
+          <ScorePopup key={p.id} {...p} textColor="#FFFFFF" />
         ))}
 
         {phase === "ready" && (
           <Animated.View
-            entering={FadeIn}
-            exiting={FadeOut}
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              alignItems: "center",
-              justifyContent: "center",
-              padding: 24,
-              backgroundColor: "rgba(239,252,255,0.85)",
-            }}
+            exiting={FadeOut.duration(MOTION.base)}
+            style={[
+              StyleSheet.absoluteFill,
+              { alignItems: "center", justifyContent: "center", padding: 24 },
+            ]}
           >
-            <Animated.View entering={ZoomIn}>
-              <Mascot variant={GAME.mascot} size={120} mood="cheer" />
-            </Animated.View>
-            <Text style={[display(44), { marginTop: 6 }]}>Word Pop</Text>
-            {challenge.level ? (
-              <ChallengeGoal level={challenge.level} n={challenge.n} />
-            ) : (
-              <Text className="mt-2 text-center font-body-semi text-sm leading-5 text-ink-soft">
-                Tap rising letters to spell a word, then send it!{"\n"}Tapped bubbles freeze ·
-                longer words score more{"\n"}Golden bubbles double the word.
-              </Text>
-            )}
-            <PrimaryButton title="Start" icon="text" onPress={start} style={{ marginTop: 18 }} />
-            {!challenge.level && (
-              <LevelsButton
-                gameId={GAME.id}
-                count={challenge.count}
-                onPress={challenge.openLevels}
-                style={{ marginTop: 10 }}
-              />
-            )}
+            <StartCard challenge={challenge} onStart={start} />
           </Animated.View>
         )}
       </View>
@@ -456,13 +484,13 @@ function WordPop() {
         <ScrollView
           horizontal
           showsHorizontalScrollIndicator={false}
-          contentContainerStyle={{ paddingHorizontal: 20, gap: 6 }}
+          contentContainerStyle={{ paddingHorizontal: 16, gap: 6 }}
         >
           {found.map((f) => (
-            <Animated.View key={f.word} entering={ZoomIn}>
-              <View className="flex-row items-center rounded-full bg-white px-3 py-1.5">
-                <Text className="font-body-bold text-xs uppercase text-ink">{f.word}</Text>
-                <Text className="ml-1.5 font-body-black text-xs text-[#1BA9D9]">+{f.points}</Text>
+            <Animated.View key={f.word} entering={ZoomIn.duration(220)}>
+              <View className="flex-row items-center rounded-full bg-white/10 px-3 py-1.5">
+                <Text className="font-body-bold text-xs uppercase text-white">{f.word}</Text>
+                <Text className="ml-1.5 font-body-black text-xs text-[#7FE0FF]">+{f.points}</Text>
               </View>
             </Animated.View>
           ))}
@@ -471,7 +499,7 @@ function WordPop() {
 
       {/* Word tray */}
       <Animated.View
-        style={[{ paddingHorizontal: 20, paddingTop: 8, paddingBottom: 10 }, trayStyle]}
+        style={[{ paddingHorizontal: 16, paddingTop: 8, paddingBottom: 10 }, trayStyle]}
       >
         <View
           style={[
@@ -501,16 +529,27 @@ function WordPop() {
               <Text className="font-body-semi text-sm text-ink-mute">Tap bubbles to spell</Text>
             )}
             {check.ok && (
-              <Text className="font-body-black text-xs text-[#13A866]">
-                ✓ {preview} pts{golden ? " · golden ×2" : ""}
-              </Text>
+              <View className="flex-row items-center">
+                <Ionicons name="checkmark-circle" size={13} color="#13A866" />
+                <Text className="ml-1 font-body-black text-xs text-[#13A866]">
+                  {preview} pts{golden ? " · golden ×2" : ""}
+                </Text>
+              </View>
             )}
           </View>
           <PressableScale onPress={submit} hapticFeedback={false} accessibilityLabel="Submit word">
             <View
-              className="h-12 w-12 items-center justify-center rounded-full"
-              style={{ backgroundColor: letters.length ? INK : "#C9C9D2" }}
+              className="h-12 w-12 items-center justify-center overflow-hidden rounded-full"
+              style={{ backgroundColor: letters.length ? undefined : "#C9C9D2" }}
             >
+              {letters.length > 0 && (
+                <LinearGradient
+                  colors={["#3FC1F0", "#1B7FD9"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={StyleSheet.absoluteFill}
+                />
+              )}
               <Ionicons name="arrow-up" size={22} color="#fff" />
             </View>
           </PressableScale>
@@ -540,6 +579,6 @@ function WordPop() {
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }
