@@ -1,17 +1,20 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { ScrollView, StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
+import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 
+import { BuddyButton, Glass, GLASS, GOLD, Kicker, MUTED } from "../../components/BuddyPage";
 import Confetti from "../../components/Confetti";
 import { PuzzleStreak, useCountdownToMidnight, WeekStrip } from "../../components/daily/DailyBits";
 import GameOverModal from "../../components/GameOverModal";
 import { MASCOTS } from "../../components/Mascot";
+import { auraColour } from "../../components/onboarding/BuddyField";
 import PuzzleArt from "../../components/PuzzleArt";
 import SlidingBoard from "../../components/SlidingBoard";
 import GameStage from "../../components/stage/GameStage";
-import { AccentButton, GlassButton } from "../../components/stage/StageCard";
+import { GlassButton } from "../../components/stage/StageCard";
 import { StageButton, StageHeader } from "../../components/stage/StageHud";
 import {
   dailyStreak,
@@ -26,10 +29,25 @@ import { haptic } from "../../lib/haptics";
 import { sfx } from "../../lib/sound";
 import { dayKey } from "../../lib/progress";
 import { useGameStore } from "../../store/useGameStore";
-import { display } from "../../theme";
+import { display, FONTS, INK } from "../../theme";
 
 const GAME = getGame("daily");
-const GOLD = "#FFD84D";
+
+/** Today's buddy's colour as a soft light behind the picture. */
+function DailyAura({ colour, cy }) {
+  return (
+    <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+      <Defs>
+        <RadialGradient id="daily-aura" cx="50%" cy={cy} rx="75%" ry="32%" fx="50%" fy={cy}>
+          <Stop offset="0" stopColor={colour} stopOpacity="0.42" />
+          <Stop offset="0.55" stopColor={colour} stopOpacity="0.12" />
+          <Stop offset="1" stopColor={colour} stopOpacity="0" />
+        </RadialGradient>
+      </Defs>
+      <Rect width="100%" height="100%" fill="url(#daily-aura)" />
+    </Svg>
+  );
+}
 
 export default function DailyPuzzle() {
   const { width } = useWindowDimensions();
@@ -39,6 +57,7 @@ export default function DailyPuzzle() {
   const variant = useMemo(() => mascotOfDay(today), [today]);
   const mascotGame = useMemo(() => ({ ...GAME, mascot: variant }), [variant]);
   const countdown = useCountdownToMidnight();
+  const aura = auraColour(variant);
 
   const daily = useGameStore((s) => s.daily);
   const best = useGameStore((s) => s.best[GAME.id]);
@@ -114,103 +133,111 @@ export default function DailyPuzzle() {
     day: "numeric",
   });
 
+  const backdrop = <DailyAura colour={aura} cy={phase === "intro" ? "36%" : "52%"} />;
+
   if (phase === "intro") {
+    const solved = solvedToday != null;
+    const art = Math.min(width - 96, 280);
     return (
-      <GameStage theme={GAME.id} confirmExit={false}>
-        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 4, paddingBottom: 40 }}>
-          <View className="flex-row items-center justify-between">
+      <GameStage theme={GAME.id} confirmExit={false} backdrop={backdrop}>
+        <ScrollView
+          contentContainerStyle={{ padding: 20, paddingTop: 4, paddingBottom: 40 }}
+          showsVerticalScrollIndicator={false}
+        >
+          <View className="flex-row items-center">
             <StageButton icon="chevron-back" label="Back" onPress={() => router.back()} />
-            <View className="flex-row items-center rounded-full bg-white/10 px-4 py-2">
-              <Ionicons name="calendar" size={13} color={GOLD} />
-              <Text className="ml-1.5 font-body-bold text-xs text-white">{dateLabel}</Text>
-            </View>
-            <View style={{ width: 44 }} />
           </View>
 
-          <Animated.View entering={FadeInDown.duration(400)}>
-            <Text style={[display(54), { textAlign: "center", marginTop: 14, color: "#FFFFFF" }]}>
-              Daily puzzle
+          <Animated.View entering={FadeInDown.duration(400)} style={{ alignItems: "center" }}>
+            <Text style={[styles.kicker, { color: GOLD }]}>Daily puzzle · {dateLabel}</Text>
+            <Text
+              accessibilityRole="header"
+              style={[display(40), { textAlign: "center", marginTop: 2, color: "#FFFFFF" }]}
+            >
+              {MASCOTS[variant].name}’s picture
+            </Text>
+            <Text className="text-center font-body-semi text-base" style={{ color: MUTED }}>
+              The same puzzle for everyone today.
             </Text>
           </Animated.View>
-          <Text className="text-center font-body-bold text-base text-white/70">
-            Today starring {MASCOTS[variant].name}! Same puzzle for everyone.
-          </Text>
 
+          {/* Today's picture in a glass frame, lit by its buddy's colour. */}
           <Animated.View
-            entering={FadeInUp.delay(150)}
-            style={{ alignItems: "center", marginTop: 20 }}
+            entering={FadeInUp.duration(420).delay(120)}
+            style={{ alignItems: "center", marginTop: 22, marginBottom: solved ? 14 : 0 }}
           >
             <View
               style={{
-                borderRadius: 32,
-                overflow: "hidden",
-                borderWidth: 4,
-                borderColor: GOLD,
-                shadowColor: GOLD,
-                shadowOpacity: 0.45,
-                shadowRadius: 18,
+                padding: 8,
+                borderRadius: 38,
+                backgroundColor: "rgba(255,255,255,0.08)",
+                borderWidth: 1,
+                borderColor: "rgba(255,255,255,0.16)",
+                shadowColor: aura,
+                shadowOpacity: 0.6,
+                shadowRadius: 26,
                 shadowOffset: { width: 0, height: 0 },
-                elevation: 10,
+                elevation: 12,
               }}
             >
-              <PuzzleArt
-                variant={variant}
-                size={Math.min(width - 100, 280)}
-                animated
-                mood="cheer"
-              />
+              <View style={{ borderRadius: 30, overflow: "hidden" }}>
+                <PuzzleArt variant={variant} size={art} animated mood="cheer" />
+              </View>
             </View>
+            {solved && (
+              <View
+                className="flex-row items-center rounded-full px-4 py-1.5"
+                style={{ position: "absolute", bottom: -14, backgroundColor: GOLD }}
+              >
+                <Ionicons name="checkmark-circle" size={16} color={INK} />
+                <Text className="ml-1.5 font-body-black text-sm text-ink">
+                  Solved in {solvedToday} moves
+                </Text>
+              </View>
+            )}
           </Animated.View>
 
-          <Animated.View entering={FadeInDown.delay(250)}>
-            <View className="mt-6 rounded-[28px] bg-white/10 p-5">
-              {solvedToday != null ? (
-                <>
-                  <View className="flex-row items-center">
-                    <Ionicons name="checkmark-circle" size={20} color={GOLD} />
-                    <Text className="ml-1.5 font-body-black text-lg text-white">
-                      Solved today in {solvedToday} moves
-                    </Text>
-                  </View>
-                  <Text className="mt-1 font-body-semi text-sm text-white/65">
-                    Next puzzle in {countdown}
-                  </Text>
-                </>
-              ) : (
-                <>
-                  <Text className="font-body-black text-lg text-white">Rebuild the picture</Text>
-                  <Text className="mt-1 font-body text-sm leading-5 text-white/70">
-                    Tap or drag a tile next to the gap to slide it in. Your first solve today counts
-                    for XP and your streak. Fewer moves, more XP!
-                  </Text>
-                </>
-              )}
-              <View className="mt-5">
+          <Animated.View entering={FadeInDown.duration(360).delay(220)}>
+            {solved ? (
+              <Glass style={{ marginTop: 22, alignItems: "center" }}>
+                <Kicker style={{ marginLeft: 0, marginBottom: 0 }}>Next puzzle in</Kicker>
+                <Text style={[display(40), { color: "#FFFFFF", fontVariant: ["tabular-nums"] }]}>
+                  {countdown}
+                </Text>
+              </Glass>
+            ) : (
+              <Glass style={{ marginTop: 22 }}>
+                <Kicker>How to play</Kicker>
+                <Text
+                  className="font-body-semi text-sm leading-5"
+                  style={{ color: "rgba(255,255,255,0.8)", marginHorizontal: 4 }}
+                >
+                  Tap or drag a tile next to the gap to slide it in. Your first solve today earns XP
+                  and keeps your streak. Fewer moves, more XP!
+                </Text>
+              </Glass>
+            )}
+            <Glass style={{ marginTop: 12 }}>
+              <View className="mb-3 flex-row items-center justify-between">
+                <Kicker style={{ marginBottom: 0 }}>This week</Kicker>
                 <PuzzleStreak streak={dailyStreak(daily, today)} />
               </View>
-              <View className="mt-3">
-                <WeekStrip daily={daily} today={today} />
-              </View>
-            </View>
+              <WeekStrip daily={daily} today={today} />
+            </Glass>
           </Animated.View>
 
-          <View style={{ marginTop: 22, alignItems: "center" }}>
-            {solvedToday != null ? (
-              <GlassButton
-                title="Practice again"
-                onPress={start}
-                style={{ alignSelf: "stretch" }}
-              />
+          <Animated.View entering={FadeInDown.duration(320).delay(320)} style={{ marginTop: 22 }}>
+            {solved ? (
+              <GlassButton title="Practice again" onPress={start} />
             ) : (
-              <AccentButton
-                theme={GAME.id}
+              <BuddyButton
+                buddy={variant}
                 title="Start puzzle"
                 icon="extension-puzzle"
                 onPress={start}
-                style={{ alignSelf: "stretch" }}
               />
             )}
-          </View>
+          </Animated.View>
         </ScrollView>
       </GameStage>
     );
@@ -221,6 +248,7 @@ export default function DailyPuzzle() {
       theme={GAME.id}
       confirmExit={phase === "playing" && moves > 0}
       onExitAsk={(asking) => setPaused(asking)}
+      backdrop={backdrop}
     >
       <StageHeader
         title={practice ? "Practice · moves" : "Daily · moves"}
@@ -229,16 +257,21 @@ export default function DailyPuzzle() {
       />
 
       <View className="mt-2 flex-row items-center justify-between px-4">
-        <View className="flex-row items-center rounded-full bg-white/10 px-3 py-1.5">
-          <Ionicons name="time" size={14} color="rgba(255,255,255,0.7)" />
+        <View
+          className="flex-row items-center rounded-full px-3.5 py-2"
+          style={[GLASS, { borderRadius: 99 }]}
+        >
+          <Ionicons name="time" size={14} color={MUTED} />
           <Text className="ml-1 font-body-black text-sm text-white">
             {mm}:{ss}
           </Text>
         </View>
         <View className="flex-row items-center">
-          <Text className="mr-2 font-body-bold text-xs text-white/60">Goal</Text>
-          <View style={{ borderRadius: 12, overflow: "hidden", borderWidth: 2, borderColor: GOLD }}>
-            <PuzzleArt variant={variant} size={52} />
+          <Text style={[styles.kicker, { color: MUTED, marginRight: 8 }]}>Goal</Text>
+          <View style={[GLASS, { padding: 3, borderRadius: 15 }]}>
+            <View style={{ borderRadius: 12, overflow: "hidden" }}>
+              <PuzzleArt variant={variant} size={52} />
+            </View>
           </View>
         </View>
       </View>
@@ -283,3 +316,13 @@ export default function DailyPuzzle() {
     </GameStage>
   );
 }
+
+const styles = StyleSheet.create({
+  kicker: {
+    fontFamily: FONTS.black,
+    fontSize: 12,
+    letterSpacing: 1.4,
+    textTransform: "uppercase",
+    textAlign: "center",
+  },
+});
