@@ -6,7 +6,6 @@ import { Platform, StyleSheet, Text, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
   FadeIn,
-  FadeInDown,
   FadeOut,
   useAnimatedStyle,
   useFrameCallback,
@@ -16,12 +15,12 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { PrimaryButton } from "../../components/Buttons";
-import { ChallengeGoal, ChallengeResult, LevelsButton } from "../../components/Challenge";
+import { ChallengeResult } from "../../components/Challenge";
 import GameOverModal from "../../components/GameOverModal";
 import Mascot from "../../components/Mascot";
 import ScorePopup from "../../components/ScorePopup";
 import GameStage from "../../components/stage/GameStage";
+import { CardLegend, CardText, StartCard } from "../../components/stage/StageCard";
 import { StageHeader, WARN } from "../../components/stage/StageHud";
 import { COLOR_CATCH_DEFAULTS } from "../../games/colorCatch/levels";
 import { getGame } from "../../games/registry";
@@ -31,7 +30,6 @@ import { DURATION as MOTION, settle } from "../../lib/motion";
 import { popFor, sfx } from "../../lib/sound";
 import useTilt from "../../lib/useTilt";
 import { useGameStore } from "../../store/useGameStore";
-import { cardShadow, display } from "../../theme";
 
 const GAME = getGame("color-catch");
 const COLORS = ["#FF4D6D", "#3F8CFF", "#2BD67B", "#FFB800"];
@@ -285,63 +283,26 @@ function TargetRow({ target, warning, lives, maxLives, secondsLeft, slow }) {
   );
 }
 
-function StartCard({ challenge, cfg, controlHint, onStart }) {
-  return (
-    <Animated.View
-      entering={FadeInDown.duration(MOTION.slow)}
-      style={{ width: "100%", maxWidth: 330 }}
-    >
-      <View style={{ alignItems: "center", zIndex: 1, marginBottom: -34 }}>
-        <Mascot variant={GAME.mascot} size={110} mood="cheer" />
+const LEGEND = [
+  {
+    key: "shield",
+    icon: (
+      <View className="h-6 w-6 items-center justify-center rounded-full bg-[#FFD84D]">
+        <Ionicons name="star" size={13} color="#FFFFFF" />
       </View>
-      <View style={cardShadow} className="items-center rounded-[28px] bg-white px-5 pb-5 pt-9">
-        <Text style={display(32)}>Color Catch</Text>
-        {challenge.level ? (
-          <ChallengeGoal level={challenge.level} n={challenge.n} />
-        ) : (
-          <>
-            <Text className="mt-1 text-center font-body-semi text-sm leading-5 text-ink-soft">
-              Catch only the colour shown up top.{"\n"}It changes every {cfg.switchEvery}s, and a
-              wrong one costs a heart.
-            </Text>
-            <View className="mt-4 w-full flex-row justify-around">
-              <View className="flex-row items-center">
-                <View className="h-6 w-6 items-center justify-center rounded-full bg-[#FFD84D]">
-                  <Ionicons name="star" size={13} color="#FFFFFF" />
-                </View>
-                <Text className="ml-1.5 font-body-bold text-[13px] text-ink">Shield</Text>
-              </View>
-              <View className="flex-row items-center">
-                <View className="h-6 w-6 items-center justify-center rounded-full bg-[#EAF2FF]">
-                  <Ionicons name="hourglass" size={13} color="#3F8CFF" />
-                </View>
-                <Text className="ml-1.5 font-body-bold text-[13px] text-ink">Slow-mo</Text>
-              </View>
-            </View>
-          </>
-        )}
-        <View className="mt-3 flex-row items-center rounded-full bg-[#F3F1F8] px-3.5 py-1.5">
-          <Ionicons name="phone-portrait-outline" size={14} color="#1A1A40" />
-          <Text className="ml-1.5 font-body-bold text-xs text-ink">{controlHint}</Text>
-        </View>
-        <PrimaryButton
-          title="Start"
-          icon="color-palette"
-          onPress={onStart}
-          style={{ marginTop: 16 }}
-        />
-        {!challenge.level && (
-          <LevelsButton
-            gameId={GAME.id}
-            count={challenge.count}
-            onPress={challenge.openLevels}
-            style={{ marginTop: 10 }}
-          />
-        )}
+    ),
+    text: "Shield",
+  },
+  {
+    key: "slow",
+    icon: (
+      <View className="h-6 w-6 items-center justify-center rounded-full bg-white">
+        <Ionicons name="hourglass" size={13} color="#3F8CFF" />
       </View>
-    </Animated.View>
-  );
-}
+    ),
+    text: "Slow-mo",
+  },
+];
 
 // Remount per level so every level starts from a clean slate.
 export default function ColorCatchScreen() {
@@ -768,27 +729,31 @@ function ColorCatch() {
               pointerEvents="none"
               style={[StyleSheet.absoluteFill, { backgroundColor: "#FF4D6D" }, flashStyle]}
             />
-
-            {phase === "ready" && (
-              <Animated.View
-                exiting={FadeOut.duration(MOTION.base)}
-                style={[
-                  StyleSheet.absoluteFill,
-                  { alignItems: "center", justifyContent: "center", padding: 24 },
-                ]}
-              >
-                <StartCard
-                  challenge={challenge}
-                  cfg={cfg}
-                  controlHint={controlHint}
-                  onStart={start}
-                />
-              </Animated.View>
-            )}
           </View>
         </Animated.View>
       </GestureDetector>
 
+      {phase === "ready" && (
+        <StartCard
+          theme={GAME.id}
+          gameId={GAME.id}
+          mascot={GAME.mascot}
+          title="Color Catch"
+          challenge={challenge}
+          onStart={start}
+          startIcon="color-palette"
+        >
+          <CardText>
+            Catch only the colour shown up top.{"\n"}It changes every {cfg.switchEvery}s, and a
+            wrong one costs a heart.
+          </CardText>
+          <CardLegend items={LEGEND} />
+          <View className="mt-3 flex-row items-center rounded-full bg-white/10 px-3.5 py-1.5">
+            <Ionicons name="phone-portrait-outline" size={14} color="#FFFFFF" />
+            <Text className="ml-1.5 font-body-bold text-xs text-white">{controlHint}</Text>
+          </View>
+        </StartCard>
+      )}
       {phase === "over" && result?.challenge && (
         <ChallengeResult
           game={GAME}

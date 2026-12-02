@@ -6,8 +6,6 @@ import { ScrollView, StyleSheet, Text, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
-  FadeInDown,
-  FadeOut,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -18,13 +16,12 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { PrimaryButton } from "../../components/Buttons";
-import { ChallengeGoal, ChallengeResult, LevelsButton } from "../../components/Challenge";
+import { ChallengeResult } from "../../components/Challenge";
 import GameOverModal from "../../components/GameOverModal";
-import Mascot from "../../components/Mascot";
 import PressableScale from "../../components/PressableScale";
 import ScorePopup from "../../components/ScorePopup";
 import GameStage from "../../components/stage/GameStage";
+import { CardText, StartCard } from "../../components/stage/StageCard";
 import { StageBar, StageHeader } from "../../components/stage/StageHud";
 import { getGame } from "../../games/registry";
 import useChallenge from "../../games/useChallenge";
@@ -38,7 +35,6 @@ import {
   wordScore,
 } from "../../games/wordpop/logic";
 import { haptic } from "../../lib/haptics";
-import { DURATION as MOTION } from "../../lib/motion";
 import { sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
 import { cardShadow, display, INK } from "../../theme";
@@ -151,47 +147,6 @@ function Bubble({ bubble, fieldH, selected, frozen, onTap, onEscape }) {
           </Text>
         </View>
       </Animated.View>
-    </Animated.View>
-  );
-}
-
-function StartCard({ challenge, onStart }) {
-  return (
-    <Animated.View
-      entering={FadeInDown.duration(MOTION.slow)}
-      style={{ width: "100%", maxWidth: 330 }}
-    >
-      <View style={{ alignItems: "center", zIndex: 1, marginBottom: -34 }}>
-        <Mascot variant={GAME.mascot} size={110} mood="cheer" />
-      </View>
-      <View style={cardShadow} className="items-center rounded-[28px] bg-white px-5 pb-5 pt-9">
-        <Text style={display(32)}>Word Pop</Text>
-        {challenge.level ? (
-          <ChallengeGoal level={challenge.level} n={challenge.n} />
-        ) : (
-          <Text className="mt-1 text-center font-body-semi text-sm leading-5 text-ink-soft">
-            Tap rising letters to spell a word, then send it.{"\n"}Picked bubbles wait for you, and
-            longer words score more.
-          </Text>
-        )}
-        {!challenge.level && (
-          <View className="mt-3 flex-row items-center rounded-full bg-[#FFF6D6] px-3.5 py-1.5">
-            <Ionicons name="star" size={13} color="#E8A400" />
-            <Text className="ml-1.5 font-body-bold text-xs text-ink">
-              Golden bubbles double the word
-            </Text>
-          </View>
-        )}
-        <PrimaryButton title="Start" icon="text" onPress={onStart} style={{ marginTop: 16 }} />
-        {!challenge.level && (
-          <LevelsButton
-            gameId={GAME.id}
-            count={challenge.count}
-            onPress={challenge.openLevels}
-            style={{ marginTop: 10 }}
-          />
-        )}
-      </View>
     </Animated.View>
   );
 }
@@ -465,18 +420,6 @@ function WordPop() {
         {popups.map((p) => (
           <ScorePopup key={p.id} {...p} textColor="#FFFFFF" />
         ))}
-
-        {phase === "ready" && (
-          <Animated.View
-            exiting={FadeOut.duration(MOTION.base)}
-            style={[
-              StyleSheet.absoluteFill,
-              { alignItems: "center", justifyContent: "center", padding: 24 },
-            ]}
-          >
-            <StartCard challenge={challenge} onStart={start} />
-          </Animated.View>
-        )}
       </View>
 
       {/* Found words */}
@@ -556,6 +499,28 @@ function WordPop() {
         </View>
       </Animated.View>
 
+      {phase === "ready" && (
+        <StartCard
+          theme={GAME.id}
+          gameId={GAME.id}
+          mascot={GAME.mascot}
+          title="Word Pop"
+          challenge={challenge}
+          onStart={start}
+          startIcon="text"
+        >
+          <CardText>
+            Tap rising letters to spell a word, then send it.{"\n"}Picked bubbles wait for you, and
+            longer words score more.
+          </CardText>
+          <View className="mt-3 flex-row items-center rounded-full bg-white/10 px-3.5 py-1.5">
+            <Ionicons name="star" size={13} color="#FFD84D" />
+            <Text className="ml-1.5 font-body-bold text-xs text-white">
+              Golden bubbles double the word
+            </Text>
+          </View>
+        </StartCard>
+      )}
       {phase === "over" && result?.challenge && (
         <ChallengeResult
           game={GAME}

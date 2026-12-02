@@ -1,0 +1,47 @@
+/**
+ * Night-stage palettes for redesigned games: a deep two-stop gradient and the
+ * colour of the soft light falling from the top. One per game id.
+ */
+// `card` is the gradient for that game's start and "Leave the game?" cards, and
+// `accent` the colour of their main button (ink text sits on it).
+export const STAGES = {
+  "tap-rush": {
+    colors: ["#3B2472", "#1F1245"],
+    light: "#FFB347",
+    card: ["#55339A", "#2E1B66"],
+    accent: "#FFB347",
+  },
+  memory: {
+    colors: ["#213A8F", "#0F1A4A"],
+    light: "#8FB8FF",
+    card: ["#3155C4", "#1A2A75"],
+    accent: "#9FC4FF",
+  },
+  fusion: {
+    colors: ["#0F5A4E", "#062B26"],
+    light: "#6DECB9",
+    card: ["#1A7A68", "#0B4038"],
+    accent: "#6DECB9",
+  },
+  "color-catch": {
+    colors: ["#142A4A", "#08101F"],
+    light: "#5FD4FF",
+    card: ["#22487A", "#0F2340"],
+    accent: "#5FD4FF",
+  },
+  "word-pop": {
+    colors: ["#0B5A86", "#05213D"],
+    light: "#7FE0FF",
+    card: ["#167BAE", "#0A3C63"],
+    accent: "#7FE0FF",
+  },
+  // Bounce Buddy draws its own sky over this (see its Sky backdrop).
+  bounce: {
+    colors: ["#1E1A55", "#070926"],
+    light: "#FFB3CF",
+    card: ["#4C8FE8", "#2A55B8"],
+    accent: "#FFB3CF",
+  },
+};
+const FALLBACK = STAGES["tap-rush"];
+export const stageFor = (theme) => STAGES[theme] ?? FALLBACK;

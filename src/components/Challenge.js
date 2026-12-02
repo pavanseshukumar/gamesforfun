@@ -10,7 +10,19 @@ import { Stars, totalStars } from "./LevelGrid";
 const NO_PROGRESS = {};
 
 /** Goal card shown on a game's start panel while playing a level. */
-export function ChallengeGoal({ level, n }) {
+export function ChallengeGoal({ level, n, variant }) {
+  if (variant === "stage") {
+    // Glass version for the coloured start cards of the night-stage games.
+    return (
+      <View className="mt-3 w-full items-center rounded-3xl bg-white/10 px-4 py-3">
+        <Text className="font-body-bold text-[11px] uppercase tracking-[2px] text-white/60">
+          Level {n} · {level.name}
+        </Text>
+        <Text className="mt-1 text-center font-body-black text-base text-white">{level.goal}</Text>
+        <Text className="mt-1 font-body-semi text-xs text-white/70">{targetsText(level)}</Text>
+      </View>
+    );
+  }
   return (
     <View className="mt-3 w-full items-center rounded-3xl bg-white px-4 py-3">
       <Text className="font-body-bold text-[11px] uppercase tracking-[2px] text-ink-mute">

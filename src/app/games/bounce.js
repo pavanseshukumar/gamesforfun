@@ -5,7 +5,6 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, {
   FadeIn,
-  FadeInDown,
   FadeOut,
   useAnimatedStyle,
   useFrameCallback,
@@ -16,12 +15,12 @@ import Animated, {
 import Svg, { Circle } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { PrimaryButton } from "../../components/Buttons";
-import { ChallengeGoal, ChallengeResult, LevelsButton } from "../../components/Challenge";
+import { ChallengeResult } from "../../components/Challenge";
 import GameOverModal from "../../components/GameOverModal";
 import Mascot from "../../components/Mascot";
 import ScorePopup from "../../components/ScorePopup";
 import GameStage from "../../components/stage/GameStage";
+import { CardLegend, CardText, StartCard } from "../../components/stage/StageCard";
 import { StageBar, StageHeader } from "../../components/stage/StageHud";
 import { BOUNCE_DEFAULTS } from "../../games/bounce/levels";
 import { getGame } from "../../games/registry";
@@ -270,57 +269,10 @@ function Sky({ dusk, night }) {
 }
 
 const LEGEND = [
-  { type: "star", text: "+5" },
-  { type: "spring", text: "+3" },
-  { type: "cloud", text: "Melts fast" },
+  { key: "star", icon: <PlatformBody type="star" width={44} />, text: "+5" },
+  { key: "spring", icon: <PlatformBody type="spring" width={44} />, text: "+3" },
+  { key: "cloud", icon: <PlatformBody type="cloud" width={44} />, text: "Melts fast" },
 ];
-
-function StartCard({ challenge, onStart }) {
-  return (
-    <Animated.View
-      entering={FadeInDown.duration(MOTION.slow)}
-      style={{ width: "100%", maxWidth: 330 }}
-    >
-      <View style={{ alignItems: "center", zIndex: 1, marginBottom: -34 }}>
-        <Mascot variant={GAME.mascot} size={110} mood="cheer" />
-      </View>
-      <View style={cardShadow} className="items-center rounded-[28px] bg-white px-5 pb-5 pt-9">
-        <Text style={display(32)}>Bounce Buddy</Text>
-        {challenge.level ? (
-          <ChallengeGoal level={challenge.level} n={challenge.n} />
-        ) : (
-          <>
-            <Text className="mt-1 text-center font-body-semi text-sm leading-5 text-ink-soft">
-              Tap to hop onto the sliding platform.{"\n"}Land dead centre for a PERFECT.
-            </Text>
-            <View className="mt-4 w-full flex-row justify-between">
-              {LEGEND.map(({ type, text }) => (
-                <View key={type} className="items-center" style={{ width: "32%" }}>
-                  <PlatformBody type={type} width={58} />
-                  <Text className="mt-1 font-body-bold text-[13px] text-ink">{text}</Text>
-                </View>
-              ))}
-            </View>
-          </>
-        )}
-        <PrimaryButton
-          title="Start climbing"
-          icon="arrow-up"
-          onPress={onStart}
-          style={{ marginTop: 18 }}
-        />
-        {!challenge.level && (
-          <LevelsButton
-            gameId={GAME.id}
-            count={challenge.count}
-            onPress={challenge.openLevels}
-            style={{ marginTop: 10 }}
-          />
-        )}
-      </View>
-    </Animated.View>
-  );
-}
 
 // Remount per level so every level starts from a clean slate.
 export default function BounceBuddyScreen() {
@@ -718,20 +670,25 @@ function BounceBuddy() {
             </View>
           </Animated.View>
         )}
-
-        {phase === "ready" && (
-          <Animated.View
-            exiting={FadeOut.duration(MOTION.base)}
-            style={[
-              StyleSheet.absoluteFill,
-              { alignItems: "center", justifyContent: "center", padding: 24 },
-            ]}
-          >
-            <StartCard challenge={challenge} onStart={start} />
-          </Animated.View>
-        )}
       </View>
 
+      {phase === "ready" && (
+        <StartCard
+          theme={GAME.id}
+          gameId={GAME.id}
+          mascot={GAME.mascot}
+          title="Bounce Buddy"
+          challenge={challenge}
+          onStart={start}
+          startLabel="Start climbing"
+          startIcon="arrow-up"
+        >
+          <CardText>
+            Tap to hop onto the sliding platform.{"\n"}Land dead centre for a PERFECT.
+          </CardText>
+          <CardLegend items={LEGEND} />
+        </StartCard>
+      )}
       {phase === "over" && result?.challenge && (
         <ChallengeResult
           game={GAME}

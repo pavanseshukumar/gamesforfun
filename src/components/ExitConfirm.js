@@ -8,6 +8,7 @@ import { useGameStore } from "../store/useGameStore";
 import { display } from "../theme";
 import { GhostButton, PrimaryButton } from "./Buttons";
 import Mascot from "./Mascot";
+import { AccentButton, GlassButton, ThemedCard } from "./stage/StageCard";
 
 // Result sheets currently on screen. Once a round has ended there is nothing
 // to lose, so going back leaves straight away.
@@ -33,7 +34,7 @@ const BACK_ACTIONS = new Set(["GO_BACK", "POP"]);
  * when the prompt opens and when the player chooses to stay, so a real-time
  * game can pause behind it.
  */
-export function useExitConfirm({ onAsk } = {}) {
+export function useExitConfirm({ onAsk, theme } = {}) {
   const navigation = useNavigation();
   const pending = useRef(null);
   const [asking, setAsking] = useState(false);
@@ -72,10 +73,10 @@ export function useExitConfirm({ onAsk } = {}) {
     if (action) setLeaving(action);
   }, []);
 
-  return <ExitPrompt visible={asking} onStay={stay} onLeave={leave} />;
+  return <ExitPrompt visible={asking} onStay={stay} onLeave={leave} theme={theme} />;
 }
 
-function ExitPrompt({ visible, onStay, onLeave }) {
+function ExitPrompt({ visible, onStay, onLeave, theme }) {
   const avatar = useGameStore((s) => s.avatar);
   const { outfit } = useOutfit();
   return (
@@ -95,28 +96,52 @@ function ExitPrompt({ visible, onStay, onLeave }) {
           padding: 24,
         }}
       >
-        <View style={{ width: "100%", maxWidth: 360 }}>
-          <View style={{ alignItems: "center", marginBottom: -44, zIndex: 2 }}>
-            <Mascot variant={avatar} size={110} mood="wow" outfit={outfit} />
-          </View>
-          <View className="items-center rounded-[32px] bg-white px-6 pb-6 pt-14">
-            <Text style={[display(30), { textAlign: "center" }]}>Leave the game?</Text>
-            <Text className="mt-1 text-center font-body-semi text-base text-ink-soft">
+        {theme ? (
+          // Redesigned games: the card wears the game's own colours.
+          <ThemedCard theme={theme} mascot={avatar} mood="wow" outfit={outfit}>
+            <Text style={[display(30), { color: "#FFFFFF", textAlign: "center" }]}>
+              Leave the game?
+            </Text>
+            <Text className="mt-1 text-center font-body-semi text-base text-white/75">
               This round won’t be saved.
             </Text>
-            <PrimaryButton
+            <AccentButton
+              theme={theme}
               title="Keep playing"
               icon="play"
               onPress={onStay}
               style={{ alignSelf: "stretch", marginTop: 22 }}
             />
-            <GhostButton
+            <GlassButton
               title="Leave game"
               onPress={onLeave}
               style={{ alignSelf: "stretch", marginTop: 10 }}
             />
+          </ThemedCard>
+        ) : (
+          <View style={{ width: "100%", maxWidth: 360 }}>
+            <View style={{ alignItems: "center", marginBottom: -44, zIndex: 2 }}>
+              <Mascot variant={avatar} size={110} mood="wow" outfit={outfit} />
+            </View>
+            <View className="items-center rounded-[32px] bg-white px-6 pb-6 pt-14">
+              <Text style={[display(30), { textAlign: "center" }]}>Leave the game?</Text>
+              <Text className="mt-1 text-center font-body-semi text-base text-ink-soft">
+                This round won’t be saved.
+              </Text>
+              <PrimaryButton
+                title="Keep playing"
+                icon="play"
+                onPress={onStay}
+                style={{ alignSelf: "stretch", marginTop: 22 }}
+              />
+              <GhostButton
+                title="Leave game"
+                onPress={onLeave}
+                style={{ alignSelf: "stretch", marginTop: 10 }}
+              />
+            </View>
           </View>
-        </View>
+        )}
       </View>
     </Modal>
   );

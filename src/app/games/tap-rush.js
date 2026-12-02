@@ -11,7 +11,6 @@ import Animated, {
   useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
   withSequence,
   withTiming,
   ZoomIn,
@@ -27,12 +26,11 @@ import Svg, {
   Stop,
 } from "react-native-svg";
 
-import { ChallengeGoal, ChallengeResult, LevelsButton } from "../../components/Challenge";
+import { ChallengeResult } from "../../components/Challenge";
 import GameOverModal from "../../components/GameOverModal";
-import { PrimaryButton } from "../../components/Buttons";
 import Grump from "../../components/Grump";
-import Mascot from "../../components/Mascot";
 import GameStage from "../../components/stage/GameStage";
+import { CardLegend, CardText, StartCard } from "../../components/stage/StageCard";
 import { StageBar, StageHeader } from "../../components/stage/StageHud";
 import { getGame } from "../../games/registry";
 import { TAP_RUSH_DEFAULTS } from "../../games/tapRush/levels";
@@ -51,7 +49,7 @@ import { haptic } from "../../lib/haptics";
 import { DURATION as MOTION, settle } from "../../lib/motion";
 import { popFor, sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
-import { cardShadow, display } from "../../theme";
+import { display } from "../../theme";
 
 const GAME = getGame("tap-rush");
 const METRIC_UNITS = { score: "pts", combo: "combo", hits: "hits" };
@@ -384,64 +382,19 @@ function Countdown({ value }) {
 }
 
 const LEGEND = [
-  { kind: "golden", text: "Gold ×5" },
-  { kind: "clock", text: "+3 seconds" },
-  { kind: "frenzy", text: "Frenzy ×2" },
-  { kind: "grump", text: "Skip Grumps" },
+  { key: "golden", icon: <Sphere size={24} colors={GOLD} uid="legend-golden" />, text: "Gold ×5" },
+  {
+    key: "clock",
+    icon: <Sphere size={24} colors={CLOCK} uid="legend-clock" />,
+    text: "+3 seconds",
+  },
+  {
+    key: "frenzy",
+    icon: <Sphere size={24} colors={RAINBOW} uid="legend-frenzy" />,
+    text: "Frenzy ×2",
+  },
+  { key: "grump", icon: <Grump size={24} />, text: "Skip Grumps" },
 ];
-
-function StartPanel({ onPress, challenge, extras }) {
-  const pulse = useSharedValue(1);
-  useEffect(() => {
-    pulse.set(withRepeat(withTiming(1.05, { duration: 700 }), -1, true));
-  }, [pulse]);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
-  return (
-    <Animated.View
-      entering={FadeInDown.duration(MOTION.slow)}
-      style={{ width: "100%", maxWidth: 330 }}
-    >
-      <View style={{ alignItems: "center", zIndex: 1, marginBottom: -34 }}>
-        <Mascot variant={GAME.mascot} size={110} mood="cheer" />
-      </View>
-      <View style={cardShadow} className="items-center rounded-[28px] bg-white px-5 pb-5 pt-9">
-        <Text style={display(34)}>Ready?</Text>
-        {challenge.level ? (
-          <ChallengeGoal level={challenge.level} n={challenge.n} />
-        ) : (
-          <Text className="mt-1 text-center font-body-semi text-sm leading-5 text-ink-soft">
-            Tap each orb before its ring runs out.{"\n"}5 in a row raises your multiplier.
-          </Text>
-        )}
-        {extras && (
-          <View className="mt-4 w-full flex-row flex-wrap" style={{ rowGap: 10 }}>
-            {LEGEND.map(({ kind, text }) => (
-              <View key={kind} className="w-1/2 flex-row items-center">
-                {kind === "grump" ? (
-                  <Grump size={26} />
-                ) : (
-                  <Sphere size={26} colors={fillFor(kind)} uid={`legend-${kind}`} />
-                )}
-                <Text className="ml-2 font-body-bold text-[13px] text-ink">{text}</Text>
-              </View>
-            ))}
-          </View>
-        )}
-        <Animated.View style={[{ marginTop: 18 }, style]}>
-          <PrimaryButton title="Tap to start" icon="flash" onPress={onPress} />
-        </Animated.View>
-        {!challenge.level && (
-          <LevelsButton
-            gameId={GAME.id}
-            count={challenge.count}
-            onPress={challenge.openLevels}
-            style={{ marginTop: 10 }}
-          />
-        )}
-      </View>
-    </Animated.View>
-  );
-}
 
 // Remount per level so every level starts from a clean slate.
 export default function TapRushScreen() {
@@ -820,21 +773,27 @@ function TapRush() {
             </Animated.View>
           )}
 
-          {phase === "ready" && (
-            <Animated.View
-              exiting={FadeOut.duration(MOTION.base)}
-              style={[
-                StyleSheet.absoluteFill,
-                { alignItems: "center", justifyContent: "center", padding: 24 },
-              ]}
-            >
-              <StartPanel onPress={start} challenge={challenge} extras={cfg.extras} />
-            </Animated.View>
-          )}
           {phase === "countdown" && <Countdown value={count} />}
         </View>
       </Animated.View>
 
+      {phase === "ready" && (
+        <StartCard
+          theme={GAME.id}
+          gameId={GAME.id}
+          mascot={GAME.mascot}
+          title="Ready?"
+          challenge={challenge}
+          onStart={start}
+          startLabel="Tap to start"
+          startIcon="flash"
+        >
+          <CardText>
+            Tap each orb before its ring runs out.{"\n"}5 in a row raises your multiplier.
+          </CardText>
+          {cfg.extras && <CardLegend items={LEGEND} />}
+        </StartCard>
+      )}
       {phase === "over" && result?.challenge && (
         <ChallengeResult
           game={GAME}
