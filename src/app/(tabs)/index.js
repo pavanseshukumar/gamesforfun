@@ -126,6 +126,11 @@ export default function Home() {
   const firstName = (name || "Player").split(" ")[0];
   const hello = `Hey ${firstName}!`;
   const lv = levelInfo(xp);
+  const dateLabel = new Date().toLocaleDateString(undefined, {
+    weekday: "long",
+    month: "short",
+    day: "numeric",
+  });
 
   // Games, most recently played first.
   const state = useMemo(
@@ -152,6 +157,18 @@ export default function Home() {
           >
             <Avatar buddy={buddy} outfit={outfit} aura={aura} unseen={unseen} />
             <View style={{ flex: 1, marginLeft: 12, marginRight: 10 }}>
+              <Text
+                numberOfLines={1}
+                style={{
+                  fontFamily: FONTS.black,
+                  fontSize: 11,
+                  letterSpacing: 1.3,
+                  textTransform: "uppercase",
+                  color: GOLD,
+                }}
+              >
+                {dateLabel}
+              </Text>
               <Text
                 numberOfLines={1}
                 style={[display(fitSize(hello, column - 170, 32)), { color: "#FFFFFF" }]}

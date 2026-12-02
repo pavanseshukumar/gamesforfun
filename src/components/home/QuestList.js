@@ -51,7 +51,7 @@ function QuestIcon({ quest }) {
 }
 
 /** The trailing control: play in the game's accent, a gold claim pill, or a done tick. */
-function Action({ state, accent, label = "Claim" }) {
+function Action({ state, accent, light, label = "Claim" }) {
   if (state === "claimed") {
     return (
       <View
@@ -106,15 +106,28 @@ function Action({ state, accent, label = "Claim" }) {
   return (
     <View
       style={{
-        width: 44,
-        height: 44,
         borderRadius: 22,
-        backgroundColor: accent,
-        alignItems: "center",
-        justifyContent: "center",
+        shadowColor: accent,
+        shadowOpacity: 0.5,
+        shadowRadius: 10,
+        shadowOffset: { width: 0, height: 3 },
+        elevation: 6,
       }}
     >
-      <Ionicons name="play" size={18} color={INK} style={{ marginLeft: 2 }} />
+      <LinearGradient
+        colors={[light ?? accent, accent]}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 1, y: 1 }}
+        style={{
+          width: 44,
+          height: 44,
+          borderRadius: 22,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Ionicons name="play" size={18} color={INK} style={{ marginLeft: 2 }} />
+      </LinearGradient>
     </View>
   );
 }
@@ -128,6 +141,7 @@ function Row({
   ratio,
   state,
   accent,
+  light,
   onPress,
   label,
   a11y,
@@ -219,7 +233,7 @@ function Row({
               </Text>
             )}
           </View>
-          <Action state={state} accent={accent} label={label} />
+          <Action state={state} accent={accent} light={light} label={label} />
         </View>
       </PressableScale>
     </Animated.View>
@@ -407,7 +421,7 @@ export default function QuestList({ quests, gift, buddy, outfit, glow = "#FFFFFF
 
       <View style={{ gap: 14 }}>
         {quests.map((q, i) => {
-          const accent = q.game ? stageFor(q.game.id).accent : stageFor("daily").accent;
+          const { accent, light } = stageFor(q.game ? q.game.id : "daily");
           const showBar = q.state === "open" && q.target > 1;
           return (
             <View
@@ -430,6 +444,7 @@ export default function QuestList({ quests, gift, buddy, outfit, glow = "#FFFFFF
                   ratio={showBar ? q.progress / q.target : null}
                   state={q.state}
                   accent={accent}
+                  light={light}
                   label="Claim"
                   onPress={q.state === "ready" ? q.onClaim : q.state === "open" ? q.onPlay : null}
                   a11y={`${q.title}. ${q.goal}. ${q.meta}`}
