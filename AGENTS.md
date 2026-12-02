@@ -74,7 +74,7 @@ Docs: https://docs.expo.dev/eas/index.md
   Pattern Parade `src/games/parade/logic.js`, Kit's Burrow `src/games/burrow/logic.js`,
   Shadow Match and Where's Pom? under `src/games/{shadow,spot}/logic.js`):
   React-free rules with a test player (`autoHop`, `makeWaiter`) that checks every challenge level earns a
-  star. Hop Across is endless (registry `endless: true`, no level list): its rows mix pads, logs, diving
+  star. Hop Across (hidden for now: `hidden: true` in the registry) is endless (registry `endless: true`, no level list): its rows mix pads, logs, diving
   turtles and islands, and in-run missions replace levels. The screen keeps the live game in a ref and draws from poses / a snapshot, never from the ref in render.
 - **Worklets never call plain JS functions.** Anything run on the UI thread (`sim.modify`, frame
   callbacks, `useAnimatedStyle`, gesture callbacks without `runOnJS`) may only call functions marked

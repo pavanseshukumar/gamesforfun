@@ -203,6 +203,8 @@ export const ALL_GAMES = [
   },
   {
     id: "hop-across",
+    // Hidden for now (too glitchy): the code and route stay, but it isn't listed anywhere.
+    hidden: true,
     category: "action",
     route: "/games/hop-across",
     title: "Hop Across",
