@@ -1,5 +1,7 @@
+import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import Animated, {
   useAnimatedStyle,
@@ -11,13 +13,14 @@ import Animated, {
   ZoomIn,
 } from "react-native-reanimated";
 
-import { IconButton } from "../../components/Buttons";
 import Confetti from "../../components/Confetti";
-import GameHeader from "../../components/GameHeader";
 import GameOverModal from "../../components/GameOverModal";
-import GradientScreen from "../../components/GradientScreen";
 import LevelGrid, { Stars, totalStars } from "../../components/LevelGrid";
-import LevelsHeader from "../../components/LevelsHeader";
+import GameStage from "../../components/stage/GameStage";
+import { StageBar, StageButton, StageHeader } from "../../components/stage/StageHud";
+import { StageLevelsBar, StageLevelsHeader } from "../../components/stage/StageLevels";
+import { stageFor } from "../../components/stage/stages";
+import useLevelBack from "../../components/stage/useLevelBack";
 import { getLevels, LEVEL_NAMES } from "../../games/lights/levels";
 import {
   affected,
@@ -30,18 +33,24 @@ import {
 } from "../../games/lights/logic";
 import { getGame } from "../../games/registry";
 import { haptic } from "../../lib/haptics";
+import { DURATION as MOTION, settle } from "../../lib/motion";
 import { sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
-import { cardShadow, display } from "../../theme";
-import { settle } from "../../lib/motion";
+import { INK } from "../../theme";
 
 const GAME = getGame("lights");
+const STAGE = stageFor(GAME.id);
 // Stable fallback: a fresh {} per render would make the store selector loop forever.
 const NO_PROGRESS = {};
-const GAP = 6;
+const GAP = 8;
+const FILL = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 };
 
-/** One lamp: a dark tile with a glowing layer that fades in when lit. */
-function Lamp({ lit, size, delay, hinted, onPress, index }) {
+/**
+ * One lamp: a dark glass bulb that glows warm amber, with a halo, when lit.
+ * Memoised with a stable `onTap(index)` so a tap only redraws the lamps it
+ * flips; taps register on touch-down.
+ */
+const Lamp = memo(function Lamp({ index, lit, size, delay, hinted, onTap }) {
   const glow = useSharedValue(lit ? 1 : 0);
   const pop = useSharedValue(1);
   const ring = useSharedValue(0);
@@ -51,8 +60,8 @@ function Lamp({ lit, size, delay, hinted, onPress, index }) {
     // Only lamps that actually flipped animate.
     if (wasLit.current === lit) return;
     wasLit.current = lit;
-    glow.set(withDelay(delay, withTiming(lit ? 1 : 0, { duration: 160 })));
-    pop.set(withDelay(delay, withSequence(withTiming(0.88, { duration: 70 }), settle(1))));
+    glow.set(withDelay(delay, withTiming(lit ? 1 : 0, { duration: 180 })));
+    pop.set(withDelay(delay, withSequence(withTiming(0.9, { duration: 70 }), settle(1))));
   }, [lit, delay, glow, pop]);
   useEffect(() => {
     ring.set(hinted ? withRepeat(withTiming(1, { duration: 650 }), -1, true) : withTiming(0));
@@ -60,80 +69,110 @@ function Lamp({ lit, size, delay, hinted, onPress, index }) {
 
   const tileStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
   const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
+  const haloStyle = useAnimatedStyle(() => ({ opacity: glow.value * 0.2 }));
   const ringStyle = useAnimatedStyle(() => ({ opacity: ring.value }));
+  const r = size * 0.28;
 
   return (
-    <Pressable
-      onPress={onPress}
+    <View
+      onStartShouldSetResponder={() => true}
+      onResponderGrant={() => onTap(index)}
       accessibilityRole="button"
       accessibilityLabel={`Lamp ${index + 1}, ${lit ? "on" : "off"}`}
       style={{ width: size, height: size }}
     >
+      {/* halo spilling past the tile when lit */}
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          {
+            position: "absolute",
+            left: -size * 0.08,
+            top: -size * 0.08,
+            width: size * 1.16,
+            height: size * 1.16,
+            borderRadius: size * 0.34,
+            backgroundColor: "#FFC300",
+            opacity: 0,
+          },
+          haloStyle,
+        ]}
+      />
       <Animated.View style={[{ width: size, height: size }, tileStyle]}>
+        {/* off: dark glass with a dim filament */}
         <View
           style={{
-            position: "absolute",
-            inset: 0,
-            borderRadius: size * 0.26,
-            backgroundColor: "#2E2A5E",
+            ...FILL,
+            borderRadius: r,
+            backgroundColor: "rgba(255,255,255,0.06)",
+            borderWidth: 1,
+            borderColor: "rgba(255,255,255,0.1)",
             alignItems: "center",
             justifyContent: "center",
           }}
         >
           <View
             style={{
-              width: size * 0.22,
-              height: size * 0.22,
+              width: size * 0.26,
+              height: size * 0.26,
               borderRadius: size,
-              backgroundColor: "#4A4590",
+              borderWidth: 2,
+              borderColor: "rgba(255,216,77,0.25)",
             }}
           />
         </View>
-        <Animated.View
-          style={[
-            {
-              position: "absolute",
-              inset: 0,
-              borderRadius: size * 0.26,
-              backgroundColor: "#FFD43B",
-              borderWidth: size * 0.08,
-              borderColor: "#FFF3A6",
-              alignItems: "center",
-              justifyContent: "center",
-              shadowColor: "#FFC300",
-              shadowOpacity: 0.7,
-              shadowRadius: 10,
-              shadowOffset: { width: 0, height: 0 },
-            },
-            glowStyle,
-          ]}
-        >
-          <View
-            style={{
-              width: size * 0.3,
-              height: size * 0.3,
-              borderRadius: size,
-              backgroundColor: "#FFFBE0",
-            }}
-          />
+        {/* on: warm amber glass with a bright core */}
+        <Animated.View style={[FILL, { borderRadius: r, overflow: "hidden" }, glowStyle]}>
+          <LinearGradient
+            colors={["#FFF3A6", "#FFC300"]}
+            start={{ x: 0.3, y: 0 }}
+            end={{ x: 0.7, y: 1 }}
+            style={[FILL, { alignItems: "center", justifyContent: "center" }]}
+          >
+            <View
+              style={{
+                position: "absolute",
+                top: 0,
+                left: 0,
+                right: 0,
+                height: "42%",
+                backgroundColor: "rgba(255,255,255,0.28)",
+              }}
+            />
+            <View
+              style={{
+                width: size * 0.32,
+                height: size * 0.32,
+                borderRadius: size,
+                backgroundColor: "#FFFDF0",
+                shadowColor: "#FFFFFF",
+                shadowOpacity: 0.9,
+                shadowRadius: 8,
+                shadowOffset: { width: 0, height: 0 },
+              }}
+            />
+          </LinearGradient>
         </Animated.View>
         <Animated.View
           pointerEvents="none"
           style={[
             {
               position: "absolute",
-              inset: -4,
-              borderRadius: size * 0.3,
-              borderWidth: 4,
-              borderColor: "#FF6FB1",
+              left: -4,
+              top: -4,
+              right: -4,
+              bottom: -4,
+              borderRadius: r + 4,
+              borderWidth: 3,
+              borderColor: "#FF8FC0",
             },
             ringStyle,
           ]}
         />
       </Animated.View>
-    </Pressable>
+    </View>
   );
-}
+});
 
 export default function LightItUp() {
   const levels = useMemo(() => getLevels(), []);
@@ -150,6 +189,9 @@ export default function LightItUp() {
   const [solved, setSolved] = useState(false);
   const [result, setResult] = useState(null);
   const [area, setArea] = useState(null);
+  const [paused, setPaused] = useState(false); // "Leave the game?" is open
+  // The live board and taps: quick taps must each build on the last one.
+  const live = useRef({ board: [], taps: [], solved: false });
 
   const level = levelIdx == null ? null : levels[levelIdx];
   const n = levelIdx == null ? 0 : levelIdx + 1;
@@ -157,6 +199,7 @@ export default function LightItUp() {
 
   const startLevel = useCallback(
     (i) => {
+      live.current = { board: levels[i].start, taps: [], solved: false };
       setLevelIdx(i);
       setBoard(levels[i].start);
       setTapsMade([]);
@@ -171,9 +214,11 @@ export default function LightItUp() {
   );
 
   const press = (i) => {
-    if (solved || board[i] === null) return;
-    const next = tapBoard(level.cols, level.rows, board, i);
-    const nextTaps = [...tapsMade, i];
+    const cur = live.current;
+    if (cur.solved || paused || cur.board[i] === null) return;
+    const next = tapBoard(level.cols, level.rows, cur.board, i);
+    const nextTaps = [...cur.taps, i];
+    live.current = { ...cur, board: next, taps: nextTaps };
     haptic.tap();
     sfx("switch");
     setBoard(next);
@@ -182,6 +227,7 @@ export default function LightItUp() {
     if (hint === i) setHint(-1);
     if (!isSolved(next)) return;
 
+    live.current.solved = true;
     setSolved(true);
     haptic.success();
     sfx("solved");
@@ -203,78 +249,97 @@ export default function LightItUp() {
       1400,
     );
   };
+  // Lamps get one stable callback; it always runs the latest `press`.
+  const pressRef = useRef(press);
+  useEffect(() => {
+    pressRef.current = press;
+  });
+  const onTap = useCallback((i) => pressRef.current(i), []);
 
   const showHint = () => {
     if (solved) return;
-    const left = remainingTaps(level.scramble, tapsMade);
+    const left = remainingTaps(level.scramble, live.current.taps);
     if (!left.length) return;
     setHint(left[0]);
     setHints((h) => h + 1);
     sfx("star");
   };
 
+  // Back inside a level returns to the picker, asking first once you've tapped.
+  const levelBack = useLevelBack({
+    theme: GAME.id,
+    inLevel: level != null,
+    inProgress: level != null && tapsMade.length > 0 && !solved,
+    onLeave: () => setLevelIdx(null),
+    onPause: setPaused,
+  });
+
+  const lit = level ? litCount(board) : 0;
+  const total = level ? cellCount(board) : 1;
+  const litBar = useSharedValue(0);
+  useEffect(() => {
+    litBar.set(settle(lit / total, MOTION.slow));
+  }, [lit, total, litBar]);
+
   if (level == null) {
     return (
-      <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-        <View className="flex-row items-center justify-between px-5 pb-1 pt-2">
-          <IconButton icon="chevron-back" label="Back" onPress={() => router.back()} />
-          <Text style={display(30)}>Levels</Text>
-          <View style={{ width: 48 }} />
-        </View>
-        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-          <LevelsHeader
+      <GameStage theme={GAME.id} confirmExit={false}>
+        <StageLevelsBar onBack={() => router.back()} />
+        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8, paddingBottom: 40 }}>
+          <StageLevelsHeader
             game={GAME}
-            blurb="Tap a lamp to flip it and its neighbours. Light up every lamp!"
+            stage={STAGE}
             stars={totalStars(progress)}
             max={levels.length * 3}
+            blurb="Tap a lamp to flip it and its neighbours. Light up every lamp!"
           />
           <LevelGrid
             levels={LEVEL_NAMES}
             progress={progress}
             onPick={startLevel}
-            accent={GAME.accent}
+            accent={STAGE.accent}
+            dark
           />
         </ScrollView>
-      </GradientScreen>
+      </GameStage>
     );
   }
 
   const tile = area
     ? Math.floor(
         Math.min(
-          (area.w - 24 - GAP * (level.cols - 1)) / level.cols,
-          (area.h - 24 - GAP * (level.rows - 1)) / level.rows,
-          78,
+          (area.w - 32 - GAP * (level.cols - 1)) / level.cols,
+          (area.h - 32 - GAP * (level.rows - 1)) / level.rows,
+          80,
         ),
       )
     : 0;
   const flipped = lastTap >= 0 ? new Set(affected(level.cols, level.rows, board, lastTap)) : null;
-  const lit = litCount(board);
-  const total = cellCount(board);
+  const levelStars = progress[n]?.stars ?? 0;
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
-        title={`Level ${n}`}
-        score={tapsMade.length}
-        scoreLabel="Taps"
-        best={progress[n]?.stars ? "⭐".repeat(progress[n].stars) : undefined}
-        right={<IconButton icon="bulb-outline" label="Hint" onPress={showHint} />}
+    <GameStage theme={GAME.id} confirmExit={false}>
+      {levelBack.prompt}
+      <StageHeader
+        onBack={levelBack.onBack}
+        title={`Level ${n} · taps`}
+        value={tapsMade.length}
+        best={levelStars ? "★".repeat(levelStars) : undefined}
       />
-
-      <View className="mt-4 flex-row items-center justify-between px-5">
-        <View>
-          <Text className="font-body-black text-sm text-ink">
-            💡 {lit} / {total} lit
-          </Text>
-          <Text className="font-body-bold text-xs text-ink-soft">
-            {level.name} · par {level.par} taps
-          </Text>
-        </View>
+      <StageBar
+        icon="bulb"
+        text={`${lit}/${total}`}
+        progress={litBar}
+        colors={["#FFF3A6", "#FFC300"]}
+        right={<Text className="font-body-bold text-xs text-white/60">par {level.par}</Text>}
+      />
+      <View className="mt-2 flex-row items-center justify-between px-4">
+        <Text className="font-body-black text-sm text-white">{level.name}</Text>
         {hints > 0 && (
-          <View className="rounded-full bg-white px-3 py-1.5">
-            <Text className="font-body-bold text-xs text-ink">
-              {hints} hint{hints > 1 ? "s" : ""} · max 2 ⭐
+          <View className="flex-row items-center rounded-full bg-white/10 px-3 py-1">
+            <Ionicons name="bulb" size={12} color="#FFD84D" />
+            <Text className="ml-1 font-body-bold text-xs text-white/80">
+              {hints} hint{hints > 1 ? "s" : ""} · max 2 stars
             </Text>
           </View>
         )}
@@ -291,20 +356,20 @@ export default function LightItUp() {
         onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       >
         {tile > 0 && (
-          <Animated.View entering={ZoomIn} key={levelIdx}>
+          <Animated.View entering={ZoomIn.duration(320)} key={levelIdx}>
             <View
-              style={[
-                {
-                  padding: 12,
-                  borderRadius: 24,
-                  backgroundColor: "#1E1B45",
-                  width: tile * level.cols + GAP * (level.cols - 1) + 24,
-                  flexDirection: "row",
-                  flexWrap: "wrap",
-                  gap: GAP,
-                },
-                cardShadow,
-              ]}
+              style={{
+                padding: 14,
+                borderRadius: 26,
+                backgroundColor: "rgba(4,4,20,0.45)",
+                borderWidth: 1.5,
+                borderColor: "rgba(255,216,77,0.16)",
+                // padding (2×14) plus the frame border (2×1.5), or the last column wraps
+                width: tile * level.cols + GAP * (level.cols - 1) + 31,
+                flexDirection: "row",
+                flexWrap: "wrap",
+                gap: GAP,
+              }}
             >
               {board.map((cell, i) =>
                 cell === null ? (
@@ -318,7 +383,7 @@ export default function LightItUp() {
                     // The tapped lamp flips first, its neighbours a beat later.
                     delay={flipped?.has(i) && i !== lastTap ? 70 : 0}
                     hinted={hint === i}
-                    onPress={() => press(i)}
+                    onTap={onTap}
                   />
                 ),
               )}
@@ -328,9 +393,20 @@ export default function LightItUp() {
         {solved && <Confetti />}
       </View>
 
-      <View className="flex-row justify-center gap-3 pb-4">
-        <IconButton icon="grid-outline" label="All levels" onPress={() => setLevelIdx(null)} />
-        <IconButton icon="refresh" label="Restart level" onPress={() => startLevel(levelIdx)} />
+      <View className="flex-row items-center justify-center gap-4 pb-4">
+        <StageButton icon="grid-outline" label="All levels" onPress={() => setLevelIdx(null)} />
+        <StageButton icon="refresh" label="Restart level" onPress={() => startLevel(levelIdx)} />
+        <Pressable
+          onPress={showHint}
+          accessibilityRole="button"
+          accessibilityLabel="Hint"
+          hitSlop={8}
+        >
+          <View className="h-11 flex-row items-center rounded-full bg-[#FFD84D] px-4">
+            <Ionicons name="bulb" size={18} color={INK} />
+            <Text className="ml-1.5 font-body-black text-sm text-ink">Hint</Text>
+          </View>
+        </Pressable>
       </View>
 
       {result && (
@@ -348,8 +424,8 @@ export default function LightItUp() {
           onSecondary={() => setLevelIdx(null)}
           extra={
             <View className="mt-2 items-center">
-              <Stars count={result.stars} size={26} />
-              <Text className="mt-1 font-body-semi text-sm text-ink-mute">
+              <Stars count={result.stars} size={26} dark />
+              <Text className="mt-1 font-body-semi text-sm text-white/75">
                 {result.taps} taps (par {level.par})
                 {hints ? ` · ${hints} hint${hints > 1 ? "s" : ""}` : ""}
               </Text>
@@ -357,6 +433,6 @@ export default function LightItUp() {
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }
