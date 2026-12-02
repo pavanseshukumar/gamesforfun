@@ -131,6 +131,12 @@ export const STAGES = {
     card: ["#40305E", "#1D162E"],
     accent: "#7FE0C8",
   },
+  mirrors: {
+    colors: ["#22255A", "#0C0D24"],
+    light: "#FFD23F",
+    card: ["#363B85", "#181A40"],
+    accent: "#FFD23F",
+  },
   // Bounce Buddy draws its own sky over this (see its Sky backdrop).
   bounce: {
     colors: ["#1E1A55", "#070926"],

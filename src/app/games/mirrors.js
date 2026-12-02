@@ -13,10 +13,10 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Polyline } from "react-native-svg";
 
-import { IconButton } from "../../components/Buttons";
 import Confetti from "../../components/Confetti";
-import GameHeader from "../../components/GameHeader";
-import GradientScreen from "../../components/GradientScreen";
+import GameStage from "../../components/stage/GameStage";
+import { StageButton, StageHeader } from "../../components/stage/StageHud";
+import useLevelBack from "../../components/stage/useLevelBack";
 import {
   LevelDoneModal,
   LevelSelectScreen,
@@ -29,7 +29,6 @@ import { cellKey, DIRS, starsFor, tapMirror, trace } from "../../games/mirrors/l
 import { getGame } from "../../games/registry";
 import { haptic } from "../../lib/haptics";
 import { sfx } from "../../lib/sound";
-import { cardShadow } from "../../theme";
 import { settle } from "../../lib/motion";
 
 const GAME = getGame("mirrors");
@@ -305,6 +304,14 @@ export default function MirrorLights() {
     },
   });
 
+  // Back inside a level returns to the picker, asking first once you've turned a mirror.
+  const levelBack = useLevelBack({
+    theme: GAME.id,
+    inLevel: level != null,
+    inProgress: level != null && taps > 0 && !solved,
+    onLeave: () => setLevelIdx(null),
+  });
+
   if (level == null) {
     return (
       <LevelSelectScreen
@@ -326,14 +333,15 @@ export default function MirrorLights() {
   const sy = (level.source.y + 0.5) * cell;
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
-        title={`Level ${n}`}
-        score={taps}
-        scoreLabel="Taps"
-        best={progress[n]?.stars ? "⭐".repeat(progress[n].stars) : undefined}
+    <GameStage theme={GAME.id} confirmExit={false}>
+      {levelBack.prompt}
+      <StageHeader
+        onBack={levelBack.onBack}
+        title={`Level ${n} · taps`}
+        value={taps}
+        best={progress[n]?.stars ? "★".repeat(progress[n].stars) : undefined}
       />
-      <View className="mt-3 px-5">
+      <View className="mt-2 px-4">
         <View className="flex-row items-center">
           <Mascot
             variant={GAME.mascot}
@@ -342,8 +350,8 @@ export default function MirrorLights() {
             animated={false}
           />
           <View className="ml-1 flex-1">
-            <Text className="font-body-black text-sm text-ink">{level.name}</Text>
-            <Text className="font-body-bold text-xs text-ink-soft">
+            <Text className="font-body-black text-sm text-white">{level.name}</Text>
+            <Text className="font-body-bold text-xs text-white/60">
               {solved
                 ? "Everyone's awake!"
                 : taps === 0
@@ -351,9 +359,12 @@ export default function MirrorLights() {
                   : `${lit.size} of ${level.lamps.length} buddies awake`}
             </Text>
           </View>
-          <View className="rounded-full bg-white px-3 py-1" style={cardShadow}>
-            <Text className="font-body-black text-xs text-ink">
-              ⭐⭐⭐ in {level.par} {level.par === 1 ? "tap" : "taps"}
+          <View className="flex-row items-center rounded-full bg-white/10 px-3 py-1">
+            {[0, 1, 2].map((i) => (
+              <Ionicons key={i} name="star" size={11} color="#FFD84D" />
+            ))}
+            <Text className="ml-1 font-body-black text-xs text-white">
+              in {level.par} {level.par === 1 ? "tap" : "taps"}
             </Text>
           </View>
         </View>
@@ -372,16 +383,15 @@ export default function MirrorLights() {
         {area && (
           <Animated.View key={levelIdx} entering={ZoomIn.duration(280)}>
             <View
-              style={[
-                cardShadow,
-                {
-                  width: boardW + 2 * PAD,
-                  height: boardH + 2 * PAD,
-                  borderRadius: 22,
-                  overflow: "hidden",
-                  padding: PAD,
-                },
-              ]}
+              style={{
+                width: boardW + 2 * PAD,
+                height: boardH + 2 * PAD,
+                borderRadius: 22,
+                overflow: "hidden",
+                padding: PAD,
+                borderWidth: 1.5,
+                borderColor: "rgba(255,210,63,0.22)",
+              }}
             >
               <LinearGradient
                 colors={["#3A3F86", "#262A5C"]}
@@ -470,9 +480,9 @@ export default function MirrorLights() {
         {solved && <Confetti />}
       </View>
 
-      <View className="flex-row justify-center gap-3 pb-4">
-        <IconButton icon="grid-outline" label="All levels" onPress={() => setLevelIdx(null)} />
-        <IconButton icon="refresh" label="Restart level" onPress={() => startLevel(levelIdx)} />
+      <View className="flex-row items-center justify-center gap-4 pb-4">
+        <StageButton icon="grid-outline" label="All levels" onPress={() => setLevelIdx(null)} />
+        <StageButton icon="refresh" label="Restart level" onPress={() => startLevel(levelIdx)} />
       </View>
 
       {result && (
@@ -487,6 +497,6 @@ export default function MirrorLights() {
           detail={`${result.taps} ${result.taps === 1 ? "tap" : "taps"} (3★ in ${level.par})`}
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }
