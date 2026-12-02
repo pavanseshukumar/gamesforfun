@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { useEffect } from "react";
+import { cloneElement, isValidElement, useEffect } from "react";
 import { Text, View } from "react-native";
 import Animated, { FadeIn, FadeInUp, FadeOut, ZoomIn } from "react-native-reanimated";
 
@@ -14,6 +14,8 @@ import { useRoundOver } from "./ExitConfirm";
 import Mascot from "./Mascot";
 import { AccentButton, GlassButton } from "./stage/StageCard";
 import { STAGES } from "./stage/stages";
+
+const ON_GLASS = { color: "rgba(255,255,255,0.75)" };
 
 /**
  * Overlay shown when a round ends. Mount it conditionally; it animates itself
@@ -116,18 +118,20 @@ export default function GameOverModal({
                   </View>
                 </Animated.View>
               )}
-              {/* The score panel stays white so each game's detail line reads as written. */}
-              <View className="mt-3 w-full items-center rounded-3xl bg-white px-4 pb-4 pt-2">
-                <Text style={display(64)}>{score}</Text>
-                <Text className="-mt-1 font-body-bold text-sm uppercase tracking-[3px] text-ink-mute">
+              {/* Glass score panel; a game's plain detail line is recoloured to read on it. */}
+              <View className="mt-3 w-full items-center rounded-3xl bg-white/10 px-4 pb-4 pt-2">
+                <Text style={[display(64), { color: "#FFFFFF" }]}>{score}</Text>
+                <Text className="-mt-1 font-body-bold text-sm uppercase tracking-[3px] text-white/60">
                   {game.unit}
                 </Text>
                 {best != null && !isNewBest && (
-                  <Text className="mt-1 font-body-semi text-sm text-ink-mute">
+                  <Text className="mt-1 font-body-semi text-sm text-white/70">
                     Best: {best} {game.unit}
                   </Text>
                 )}
-                {extra}
+                {isValidElement(extra) && extra.type === Text
+                  ? cloneElement(extra, { style: [extra.props.style, ON_GLASS] })
+                  : extra}
               </View>
               {(xpGained > 0 || levelUp) && (
                 <Animated.View entering={FadeInUp.delay(350)}>

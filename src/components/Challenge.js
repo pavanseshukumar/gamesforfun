@@ -6,6 +6,7 @@ import { useGameStore } from "../store/useGameStore";
 import { GhostButton } from "./Buttons";
 import GameOverModal from "./GameOverModal";
 import { Stars, totalStars } from "./LevelGrid";
+import { STAGES } from "./stage/stages";
 
 const NO_PROGRESS = {};
 
@@ -70,6 +71,9 @@ export function LevelsButton({ gameId, count, onPress, style, variant }) {
 export function ChallengeResult({ game, challenge, result, unit }) {
   const { level, hasNext } = challenge;
   const cleared = result.cleared;
+  // Stage games show this on a glass panel, so the text and stars go light.
+  const dark = STAGES[game.id] != null;
+  const soft = dark ? { color: "rgba(255,255,255,0.75)" } : null;
   return (
     <GameOverModal
       title={cleared ? "Level cleared!" : "Not quite!"}
@@ -85,16 +89,16 @@ export function ChallengeResult({ game, challenge, result, unit }) {
       onSecondary={challenge.toList}
       extra={
         <View className="mt-2 items-center">
-          <Stars count={result.stars} size={26} />
-          <Text className="mt-1 text-center font-body-semi text-sm text-ink-mute">
+          <Stars count={result.stars} size={26} dark={dark} />
+          <Text className="mt-1 text-center font-body-semi text-sm text-ink-mute" style={soft}>
             {level.name}
             {Number.isFinite(result.value) ? `: ${result.value} ${unit}` : ""}
           </Text>
-          <Text className="mt-0.5 text-center font-body text-xs text-ink-mute">
+          <Text className="mt-0.5 text-center font-body text-xs text-ink-mute" style={soft}>
             {targetsText(level)}
           </Text>
           {!cleared && (
-            <Text className="mt-1 text-center font-body text-xs text-ink-mute">
+            <Text className="mt-1 text-center font-body text-xs text-ink-mute" style={soft}>
               Goal: {level.goal}
             </Text>
           )}
