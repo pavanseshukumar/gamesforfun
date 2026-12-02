@@ -3,7 +3,7 @@ import { useCallback, useMemo } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 
-import { BuddyScreen, useBuddyTone } from "../../components/BuddyPage";
+import { BuddyScreen } from "../../components/BuddyPage";
 import Shelf from "../../components/games/Shelf";
 import Spotlight from "../../components/games/Spotlight";
 import { progressFor, recentlyPlayed, spotlightFor } from "../../games/library";
@@ -22,7 +22,9 @@ const SHELVES = [
 /** The game library: today's spotlight, then games on themed shelves. */
 export default function Games() {
   const { width } = useWindowDimensions();
-  const { tone } = useBuddyTone();
+  // Text is always white on the night shell; not reading the buddy here means a
+  // buddy change (Dress up) does not re-render the whole library behind it.
+  const tone = "#FFFFFF";
   const best = useGameStore((s) => s.best);
   const plays = useGameStore((s) => s.plays);
   const levels = useGameStore((s) => s.levels);

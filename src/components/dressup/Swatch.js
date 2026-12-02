@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { memo } from "react";
 import { Text, View } from "react-native";
 
 import { EMPTY_OUTFIT, needText } from "../../games/wardrobe";
@@ -16,7 +17,7 @@ const BORDER = 2; // the same on every tile, so nothing shifts when one is worn
  * and either "Wearing" or what unlocks it. `accent` (the buddy's glow) rings
  * the worn one.
  */
-export default function Swatch({
+function Swatch({
   item,
   slot,
   avatar,
@@ -24,7 +25,7 @@ export default function Swatch({
   worn,
   unlocked,
   progress,
-  onPress,
+  onPick,
   accent = "#FFFFFF",
 }) {
   const outfit = item ? { ...EMPTY_OUTFIT, [slot]: item.id } : EMPTY_OUTFIT;
@@ -33,7 +34,7 @@ export default function Swatch({
   const size = Math.floor((win * 0.94) / 1.1);
   return (
     <PressableScale
-      onPress={onPress}
+      onPress={() => onPick(item)}
       hapticFeedback={false}
       scaleTo={0.94}
       accessibilityRole="button"
@@ -126,3 +127,6 @@ export default function Swatch({
     </PressableScale>
   );
 }
+
+// Memoised: changing buddy or slot shouldn't redraw tiles whose props didn't change.
+export default memo(Swatch);

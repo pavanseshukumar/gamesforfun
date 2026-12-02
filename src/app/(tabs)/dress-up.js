@@ -1,5 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
   FadeIn,
@@ -115,6 +115,37 @@ function Podium({ size, colour, id }) {
   );
 }
 
+/** One buddy on its podium. Memoised so a buddy change redraws only the pages it touches. */
+const StagePage = memo(function StagePage({
+  k,
+  here,
+  near,
+  cheering,
+  outfit,
+  size,
+  width,
+  stageH,
+}) {
+  return (
+    <View
+      style={{ width, height: stageH, alignItems: "center", justifyContent: "flex-end" }}
+      accessibilityElementsHidden={!here}
+      importantForAccessibility={here ? "auto" : "no-hide-descendants"}
+    >
+      <Podium size={size} colour={auraColour(k)} id={k} />
+      <View style={{ marginBottom: size * 0.12 }}>
+        <Mascot
+          variant={k}
+          size={size}
+          mood={here && cheering ? "cheer" : "happy"}
+          outfit={outfit}
+          animated={near}
+        />
+      </View>
+    </View>
+  );
+});
+
 /**
  * The fitting room's stage, like the intro: swipe (or tap the arrows or dots)
  * to meet each buddy on the podium, already wearing your outfit. The screen
@@ -141,12 +172,27 @@ function BuddyPager({
   const onScroll = useAnimatedScrollHandler((e) => {
     progress.set(Math.min(LAST, Math.max(0, e.contentOffset.x / width)));
   });
-  const goTo = (i) => {
-    const next = Math.min(LAST, Math.max(0, i));
+  const pending = useRef(null); // where an arrow is taking the stage
+  const [target, setTarget] = useState(null); // shown at once, before the buddy is saved
+  const landTimer = useRef(null);
+  useEffect(() => () => clearTimeout(landTimer.current), []);
+  const goTo = (step) => {
+    const from = pending.current ?? index;
+    const next = Math.min(LAST, Math.max(0, from + step));
+    if (next === from) return;
     haptic.select();
-    onIndex(next); // the stage glides there once the buddy changes
+    pending.current = next;
+    setTarget(next);
+    scroller.current?.scrollTo({ x: next * width, animated: true });
+    clearTimeout(landTimer.current);
+    landTimer.current = setTimeout(() => {
+      pending.current = null;
+      onIndex(next); // save first, so the old name never flashes back
+      setTarget(null);
+    }, 360);
   };
-  const key = BUDDY_ORDER[index];
+  // The name and tagline follow an arrow straight away; the save follows the glide.
+  const key = BUDDY_ORDER[target ?? index];
   const stageH = size * 1.32;
 
   return (
@@ -180,31 +226,22 @@ function BuddyPager({
           // After any layout pass, show the player's own buddy.
           onLayout={() => scroller.current?.scrollTo({ x: committed * width, animated: false })}
         >
-          {BUDDY_ORDER.map((k, i) => {
-            const here = i === index;
-            return (
-              <View
-                key={k}
-                style={{ width, height: stageH, alignItems: "center", justifyContent: "flex-end" }}
-                accessibilityElementsHidden={!here}
-                importantForAccessibility={here ? "auto" : "no-hide-descendants"}
-              >
-                <Podium size={size} colour={auraColour(k)} id={k} />
-                <View style={{ marginBottom: size * 0.12 }}>
-                  <Mascot
-                    variant={k}
-                    size={size}
-                    mood={here && (cheer || trial) ? "cheer" : "happy"}
-                    outfit={outfit}
-                    animated={Math.abs(i - index) <= 1}
-                  />
-                </View>
-              </View>
-            );
-          })}
+          {BUDDY_ORDER.map((k, i) => (
+            <StagePage
+              key={k}
+              k={k}
+              here={i === index}
+              near={Math.abs(i - index) <= 1}
+              cheering={i === index && !!(cheer || trial)}
+              outfit={outfit}
+              size={size}
+              width={width}
+              stageH={stageH}
+            />
+          ))}
         </Animated.ScrollView>
-        <Arrow dir={-1} onPress={() => goTo(index - 1)} hidden={index === 0} />
-        <Arrow dir={1} onPress={() => goTo(index + 1)} hidden={index === LAST} />
+        <Arrow dir={-1} onPress={() => goTo(-1)} hidden={index === 0} />
+        <Arrow dir={1} onPress={() => goTo(1)} hidden={index === LAST} />
       </View>
 
       <View style={{ alignItems: "center", paddingHorizontal: 24, marginTop: 8 }}>
@@ -266,7 +303,10 @@ export default function DressUp() {
   useEffect(() => () => clearTimeout(trialTimer.current), []);
 
   const unlockedCount = useMemo(() => ITEMS.filter((i) => isUnlocked(i, stats)).length, [stats]);
-  const shown = trial ? { ...outfit, [trial.slot]: trial.id } : outfit;
+  const shown = useMemo(
+    () => (trial ? { ...outfit, [trial.slot]: trial.id } : outfit),
+    [trial, outfit],
+  );
   const worn = SLOTS.map((s) => itemById(outfit[s.id])).filter(Boolean);
   const items = [null, ...ITEMS.filter((i) => i.slot === slot)];
 
@@ -318,8 +358,14 @@ export default function DressUp() {
     wear(slot, outfit[slot] === id ? null : id);
   };
 
+  const chooseRef = useRef(choose);
+  useLayoutEffect(() => {
+    chooseRef.current = choose;
+  });
+  const onPick = useCallback((item) => chooseRef.current(item), []);
+
   return (
-    <BuddyField progress={progress} lightTop="24%">
+    <BuddyField progress={progress} around={index} lightTop="24%">
       <ScrollView
         style={{ paddingTop: insets.top }}
         // Room for the floating tab bar, so the drawer's last row ends clear of it.
@@ -463,7 +509,7 @@ export default function DressUp() {
                     worn={(outfit[slot] ?? null) === (item?.id ?? null)}
                     unlocked={!item || isUnlocked(item, stats)}
                     progress={item ? progressTo(item, stats) : 1}
-                    onPress={() => choose(item)}
+                    onPick={onPick}
                     accent={accent}
                   />
                 </Animated.View>

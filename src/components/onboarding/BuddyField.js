@@ -94,6 +94,7 @@ function Aura({ colour, cx = "50%", cy, rx = "62%", ry = "30%", gid, progress, i
 export default function BuddyField({
   buddy = "mochi",
   progress = null,
+  around = null, // picker mode: the current index (draw only its neighbours' auras)
   lightTop,
   lightIn = false, // fade the aura in (the splash starts as the flat native colour)
   lightLeft, // where the aura sits across the screen (default the middle)
@@ -124,16 +125,20 @@ export default function BuddyField({
           <Rect x="0" y="0" width="100%" height="100%" fill={`url(#${gid}top)`} />
         </Svg>
         {progress ? (
-          BUDDY_ORDER.map((key, i) => (
-            <Aura
-              key={key}
-              colour={glow(key)}
-              cy={cy}
-              gid={`${gid}${i}`}
-              progress={progress}
-              index={i}
-            />
-          ))
+          BUDDY_ORDER.map((key, i) =>
+            // Only the buddies a swipe can reach from `around` need a layer: every
+            // extra full-screen gradient is drawn on every frame of the swipe.
+            around != null && Math.abs(i - around) > 1 ? null : (
+              <Aura
+                key={key}
+                colour={glow(key)}
+                cy={cy}
+                gid={`${gid}${i}`}
+                progress={progress}
+                index={i}
+              />
+            ),
+          )
         ) : (
           <Aura colour={glow(buddy)} cx={lightLeft} cy={cy} {...size} gid={`${gid}one`} />
         )}
