@@ -160,7 +160,7 @@ export default function PictureSlider() {
 
   const levelStars = progress[n]?.stars ?? 0;
   return (
-    <GameStage theme={GAME.id} confirmExit={moves > 0 && !solved} onExitAsk={onExitAsk}>
+    <GameStage theme={GAME.id} confirmExit={false} onExitAsk={onExitAsk}>
       {levelBack.prompt}
       <StageHeader
         onBack={levelBack.onBack}

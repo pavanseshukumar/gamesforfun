@@ -1,3 +1,4 @@
+import { usePreventRemove } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { BackHandler } from "react-native";
 
@@ -10,7 +11,8 @@ import { ExitPrompt } from "../ExitConfirm";
  * picker; once the level is under way it asks "Leave the game?" first, calling
  * `onPause(true)` while the question is open and `onPause(false)` if you stay.
  *
- * Returns `onBack` for StageHeader and `prompt` to render.
+ * Returns `onBack` for StageHeader and `prompt` to render. Give GameStage
+ * `confirmExit={false}` while a level is open: this hook does the asking.
  *
  * @param {{ theme: string, inLevel: boolean, inProgress: boolean,
  *           onLeave: () => void, onPause?: (asking: boolean) => void }} opts
@@ -44,7 +46,15 @@ export default function useLevelBack({ theme, inLevel, inProgress, onLeave, onPa
     latest.current.onLeave();
   }, []);
 
-  // Android's back button takes the same path while a level is open.
+  // While a level is open, the screen itself can't be backed out of: the
+  // navigator's back (Android button, header, iOS swipe) comes here instead and
+  // returns to the picker. This is the reliable path; the button listener below
+  // is a fallback for when there is no screen to go back to.
+  usePreventRemove(inLevel, () => {
+    if (latest.current.asking) stay();
+    else onBack();
+  });
+
   useEffect(() => {
     if (!inLevel) return undefined;
     const sub = BackHandler.addEventListener("hardwareBackPress", () => {

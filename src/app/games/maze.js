@@ -492,7 +492,7 @@ export default function MazeDash() {
   const stroke = Math.max(3, cell * 0.16);
 
   return (
-    <GameStage theme={GAME.id} confirmExit={swipes > 0 && !done} onExitAsk={onPause}>
+    <GameStage theme={GAME.id} confirmExit={false} onExitAsk={onPause}>
       {levelBack.prompt}
       <StageHeader
         onBack={levelBack.onBack}
