@@ -8,10 +8,9 @@ import { IconButton } from "../../components/Buttons";
 import GradientScreen from "../../components/GradientScreen";
 import LevelGrid, { totalStars } from "../../components/LevelGrid";
 import LevelsHeader from "../../components/LevelsHeader";
-import Mascot from "../../components/Mascot";
 import PressableScale from "../../components/PressableScale";
 import GameStage from "../../components/stage/GameStage";
-import { StageButton } from "../../components/stage/StageHud";
+import { StageLevelsBar, StageLevelsHeader } from "../../components/stage/StageLevels";
 import { STAGES } from "../../components/stage/stages";
 import { challengesFor } from "../../games/challenges";
 import { getGame } from "../../games/registry";
@@ -21,65 +20,6 @@ import { cardShadow, display, INK } from "../../theme";
 
 const NO_PROGRESS = {};
 const goBack = () => (router.canGoBack() ? router.back() : router.replace("/games"));
-
-/**
- * Top card on a night stage: buddy, title and blurb side by side, then a
- * full-width star bar with the count at its end.
- */
-function StageLevelsHeader({ game, stage, stars, max }) {
-  const ratio = max ? Math.min(1, stars / max) : 0;
-  return (
-    <Animated.View entering={FadeInDown.duration(MOTION.slow)}>
-      <View
-        style={{
-          borderRadius: 28,
-          overflow: "hidden",
-          borderWidth: 1,
-          borderColor: "rgba(255,255,255,0.16)",
-          marginBottom: 14,
-        }}
-      >
-        <LinearGradient
-          colors={stage.card}
-          start={{ x: 0.2, y: 0 }}
-          end={{ x: 0.8, y: 1 }}
-          style={{ padding: 16 }}
-        >
-          <View className="flex-row items-center">
-            <Mascot variant={game.mascot} size={64} mood="cheer" />
-            <View className="ml-3 flex-1">
-              <Text style={[display(26), { color: "#FFFFFF" }]} numberOfLines={1}>
-                {game.title}
-              </Text>
-              <Text className="font-body-semi text-xs leading-4 text-white/70">
-                Clear a level to unlock the next one.
-              </Text>
-            </View>
-          </View>
-          <View className="mt-3.5 flex-row items-center">
-            <View className="h-2 flex-1 overflow-hidden rounded-full bg-white/15">
-              <View
-                style={{
-                  width: `${Math.round(ratio * 100)}%`,
-                  height: "100%",
-                  borderRadius: 99,
-                  backgroundColor: "#FFD84D",
-                }}
-              />
-            </View>
-            <View className="ml-3 flex-row items-center">
-              <Ionicons name="star" size={14} color="#FFD84D" />
-              <Text className="ml-1 font-body-black text-sm text-white">
-                {stars}
-                <Text className="text-white/50">/{max}</Text>
-              </Text>
-            </View>
-          </View>
-        </LinearGradient>
-      </View>
-    </Animated.View>
-  );
-}
 
 /** The endless mode, offered above the challenge levels. */
 function FreePlay({ game, best, stage }) {
@@ -194,13 +134,7 @@ export default function ChallengeLevels() {
   if (stage) {
     return (
       <GameStage theme={game.id} confirmExit={false}>
-        <View className="flex-row items-center px-4 pb-2 pt-1">
-          <StageButton icon="chevron-back" label="Back" onPress={goBack} />
-          <Text style={[display(26), { color: "#FFFFFF", flex: 1, textAlign: "center" }]}>
-            Levels
-          </Text>
-          <View style={{ width: 44 }} />
-        </View>
+        <StageLevelsBar onBack={goBack} />
         {body}
       </GameStage>
     );

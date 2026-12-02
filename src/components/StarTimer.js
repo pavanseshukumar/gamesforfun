@@ -16,7 +16,7 @@ import { cardShadow } from "../theme";
 
 const GOLD = "#FFB800";
 
-function Star({ lit, index }) {
+function Star({ index, lit, dark }) {
   const scale = useSharedValue(1);
   const first = useRef(true);
   useEffect(() => {
@@ -34,7 +34,11 @@ function Star({ lit, index }) {
   const style = useAnimatedStyle(() => ({ transform: [{ scale: scale.value }] }));
   return (
     <Animated.View style={[{ marginRight: index < 2 ? 2 : 0 }, style]}>
-      <Ionicons name={lit ? "star" : "star-outline"} size={20} color={lit ? GOLD : "#C9C2D6"} />
+      <Ionicons
+        name={lit ? "star" : "star-outline"}
+        size={20}
+        color={lit ? GOLD : dark ? "rgba(255,255,255,0.3)" : "#C9C2D6"}
+      />
     </Animated.View>
   );
 }
@@ -44,7 +48,8 @@ function Star({ lit, index }) {
  * star times pass, and a bar draining toward the next drop.
  * @param {{ seconds: number, goal: number, running: boolean }} props
  */
-export default function StarTimer({ seconds, goal, running }) {
+// `dark`: a glass card with light text, for night-stage screens.
+export default function StarTimer({ seconds, goal, running, dark = false }) {
   const [three, two] = starTimes(goal);
   const stars = seconds <= three ? 3 : seconds <= two ? 2 : 1;
   const limit = stars === 3 ? three : stars === 2 ? two : null;
@@ -71,21 +76,33 @@ export default function StarTimer({ seconds, goal, running }) {
 
   const warn = limit != null && left <= 5;
   return (
-    <View style={cardShadow} className="rounded-3xl bg-white px-4 py-3">
+    <View
+      style={dark ? null : cardShadow}
+      className={dark ? "rounded-3xl bg-white/10 px-4 py-3" : "rounded-3xl bg-white px-4 py-3"}
+    >
       <View className="flex-row items-center justify-between">
         <View className="flex-row items-center">
           {[0, 1, 2].map((i) => (
-            <Star key={i} index={i} lit={i < stars} />
+            <Star key={i} index={i} lit={i < stars} dark={dark} />
           ))}
-          <Text className="ml-2 font-body-bold text-xs text-ink-soft">
+          <Text
+            className="ml-2 font-body-bold text-xs text-ink-soft"
+            style={dark ? { color: "rgba(255,255,255,0.75)" } : null}
+          >
             {limit == null ? "Finish to earn ★" : `${stars}★ within ${fmtTime(limit)}`}
           </Text>
         </View>
-        <Text className={`font-body-black text-xs ${warn ? "text-[#E5484D]" : "text-ink"}`}>
+        <Text
+          className={`font-body-black text-xs ${warn ? "text-[#E5484D]" : "text-ink"}`}
+          style={dark ? { color: warn ? "#FF7A8A" : "#FFFFFF" } : null}
+        >
           {limit == null ? "" : `${fmtTime(left)} left`}
         </Text>
       </View>
-      <View className="mt-2 h-2 overflow-hidden rounded-full bg-[#F1ECF6]">
+      <View
+        className="mt-2 h-2 overflow-hidden rounded-full bg-[#F1ECF6]"
+        style={dark ? { backgroundColor: "rgba(255,255,255,0.12)" } : null}
+      >
         <Animated.View
           style={[
             {

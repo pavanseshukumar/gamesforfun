@@ -131,7 +131,16 @@ function Tile({ id, index, size, tile, variant, inner, showNumber, onMove, dx, d
  * it into the gap; tiles spring to their cells; when `solved`, the whole picture
  * fades in with the mascot alive.
  */
-export default function SlidingBoard({ board, variant, boardSize, showNumbers, solved, onTap }) {
+// `dark`: a glass frame for night-stage screens.
+export default function SlidingBoard({
+  board,
+  variant,
+  boardSize,
+  showNumbers,
+  solved,
+  onTap,
+  dark = false,
+}) {
   const size = sizeOf(board);
   const inner = boardSize - 2 * PAD;
   const tile = (inner - GAP * (size - 1)) / size;
@@ -148,9 +157,9 @@ export default function SlidingBoard({ board, variant, boardSize, showNumbers, s
           height: boardSize,
           padding: PAD,
           borderRadius: 26,
-          backgroundColor: "rgba(255,255,255,0.6)",
-          borderWidth: 2,
-          borderColor: "#FFFFFF",
+          backgroundColor: dark ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.6)",
+          borderWidth: dark ? 1.5 : 2,
+          borderColor: dark ? "rgba(255,255,255,0.18)" : "#FFFFFF",
         }}
       >
         <View style={{ flex: 1 }}>

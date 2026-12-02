@@ -2,15 +2,15 @@ import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 
-import { IconButton } from "../../components/Buttons";
 import Confetti from "../../components/Confetti";
-import GameHeader from "../../components/GameHeader";
 import GameOverModal from "../../components/GameOverModal";
-import GradientScreen from "../../components/GradientScreen";
-import LevelsHeader from "../../components/LevelsHeader";
 import LevelGrid, { Stars, totalStars } from "../../components/LevelGrid";
 import PuzzleArt from "../../components/PuzzleArt";
 import SlidingBoard from "../../components/SlidingBoard";
+import GameStage from "../../components/stage/GameStage";
+import { StageButton, StageHeader } from "../../components/stage/StageHud";
+import { StageLevelsBar, StageLevelsHeader } from "../../components/stage/StageLevels";
+import { stageFor } from "../../components/stage/stages";
 import StarTimer from "../../components/StarTimer";
 import { getGame } from "../../games/registry";
 import { isSolved, slide } from "../../games/sliding";
@@ -19,9 +19,9 @@ import { fmtTime, scoreForTime, starsForTime } from "../../games/timeStars";
 import { haptic } from "../../lib/haptics";
 import { sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
-import { display } from "../../theme";
 
 const GAME = getGame("slider");
+const STAGE = stageFor(GAME.id);
 // Stable fallback: a fresh {} per render would make the store selector loop forever.
 const NO_PROGRESS = {};
 
@@ -43,8 +43,21 @@ export default function PictureSlider() {
   const level = levelIdx == null ? null : LEVELS[levelIdx];
   const n = levelIdx == null ? 0 : levelIdx + 1;
   const hasNext = levelIdx != null && levelIdx < LEVELS.length - 1;
-  const running = level != null && !solved && moves > 0;
+  const [paused, setPaused] = useState(false); // "Leave the game?" is open
+  const running = level != null && !solved && moves > 0 && !paused;
   const startedAt = useRef(0); // the clock starts on the first move
+  const pausedAt = useRef(0);
+
+  const onExitAsk = useCallback((asking) => {
+    if (asking) {
+      pausedAt.current = Date.now();
+      setPaused(true);
+      return;
+    }
+    if (pausedAt.current) startedAt.current += Date.now() - pausedAt.current;
+    pausedAt.current = 0;
+    setPaused(false);
+  }, []);
 
   useEffect(() => {
     if (!running) return undefined;
@@ -106,60 +119,59 @@ export default function PictureSlider() {
 
   if (level == null) {
     return (
-      <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-        <View className="flex-row items-center justify-between px-5 pb-1 pt-2">
-          <IconButton icon="chevron-back" label="Back" onPress={() => router.back()} />
-          <Text style={display(30)}>Levels</Text>
-          <View style={{ width: 48 }} />
-        </View>
-        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-          <LevelsHeader
+      <GameStage theme={GAME.id} confirmExit={false}>
+        <StageLevelsBar onBack={() => router.back()} />
+        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8, paddingBottom: 40 }}>
+          <StageLevelsHeader
             game={GAME}
-            blurb="Slide the tiles to rebuild each picture. Beat the clock for 3 stars!"
+            stage={STAGE}
             stars={totalStars(progress)}
             max={LEVELS.length * 3}
+            blurb="Slide the tiles to rebuild each picture. Beat the clock for 3 stars!"
           />
-          <LevelGrid levels={LEVELS} progress={progress} onPick={startLevel} accent={GAME.accent} />
+          <LevelGrid
+            levels={LEVELS}
+            progress={progress}
+            onPick={startLevel}
+            accent={STAGE.accent}
+            dark
+          />
         </ScrollView>
-      </GradientScreen>
+      </GameStage>
     );
   }
 
+  const levelStars = progress[n]?.stars ?? 0;
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
+    <GameStage theme={GAME.id} confirmExit={moves > 0 && !solved} onExitAsk={onExitAsk}>
+      <StageHeader
         title={`Level ${n}`}
-        score={fmtTime(seconds)}
-        scoreLabel="Time"
-        popScore={false}
-        best={progress[n]?.stars ? "⭐".repeat(progress[n].stars) : undefined}
-        right={
-          level.pictureOnly ? undefined : (
-            <IconButton
-              icon={showNumbers ? "eye" : "eye-off"}
-              label={showNumbers ? "Hide numbers" : "Show numbers"}
-              onPress={() => setShowNumbers((v) => !v)}
-            />
-          )
-        }
+        value={fmtTime(seconds)}
+        popValue={false}
+        best={levelStars ? "★".repeat(levelStars) : undefined}
       />
 
-      <View className="mt-3 px-5">
-        <StarTimer seconds={seconds} goal={level.goal} running={running} />
+      <View className="mt-2 px-4">
+        <StarTimer seconds={seconds} goal={level.goal} running={running} dark />
       </View>
 
-      <View className="mt-3 flex-row items-center justify-between px-5">
-        <View>
-          <Text className="font-body-black text-sm text-ink">{level.name}</Text>
-          <Text className="font-body-bold text-xs text-ink-soft">
+      <View className="mt-3 flex-row items-center justify-between px-4">
+        <View className="flex-1">
+          <Text className="font-body-black text-sm text-white">{level.name}</Text>
+          <Text className="font-body-bold text-xs text-white/60">
             {moves === 0 ? "Clock starts on your first move" : `${moves} moves`}
-            {level.pictureOnly ? " · 🖼 no numbers" : ""}
+            {level.pictureOnly ? " · no numbers" : ""}
           </Text>
         </View>
         <View className="flex-row items-center">
-          <Text className="mr-2 font-body-bold text-xs text-ink-soft">Goal</Text>
+          <Text className="mr-2 font-body-bold text-xs text-white/60">Goal</Text>
           <View
-            style={{ borderRadius: 10, overflow: "hidden", borderWidth: 2, borderColor: "#fff" }}
+            style={{
+              borderRadius: 12,
+              overflow: "hidden",
+              borderWidth: 2,
+              borderColor: "rgba(255,255,255,0.7)",
+            }}
           >
             <PuzzleArt variant={level.variant} size={52} />
           </View>
@@ -175,13 +187,21 @@ export default function PictureSlider() {
           showNumbers={showNumbers && !level.pictureOnly}
           solved={solved}
           onTap={tap}
+          dark
         />
         {solved && <Confetti />}
       </View>
 
-      <View className="flex-row justify-center gap-3 pb-4">
-        <IconButton icon="grid-outline" label="All levels" onPress={() => setLevelIdx(null)} />
-        <IconButton icon="refresh" label="Restart level" onPress={() => startLevel(levelIdx)} />
+      <View className="flex-row items-center justify-center gap-4 pb-4">
+        <StageButton icon="grid-outline" label="All levels" onPress={() => setLevelIdx(null)} />
+        <StageButton icon="refresh" label="Restart level" onPress={() => startLevel(levelIdx)} />
+        {!level.pictureOnly && (
+          <StageButton
+            icon={showNumbers ? "eye" : "eye-off"}
+            label={showNumbers ? "Hide numbers" : "Show numbers"}
+            onPress={() => setShowNumbers((v) => !v)}
+          />
+        )}
       </View>
 
       {result && (
@@ -199,14 +219,14 @@ export default function PictureSlider() {
           onSecondary={() => setLevelIdx(null)}
           extra={
             <View className="mt-2 items-center">
-              <Stars count={result.stars} size={26} />
-              <Text className="mt-1 font-body-semi text-sm text-ink-mute">
+              <Stars count={result.stars} size={26} dark />
+              <Text className="mt-1 font-body-semi text-sm text-white/75">
                 {fmtTime(seconds)} (3★ within {fmtTime(level.goal)}) · {moves} moves
               </Text>
             </View>
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }
