@@ -3,20 +3,20 @@ import { useCallback, useMemo } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 
-import { BuddyScreen } from "../../components/BuddyPage";
+import { BuddyScreen, GLASS } from "../../components/BuddyPage";
 import Shelf from "../../components/games/Shelf";
 import Spotlight from "../../components/games/Spotlight";
 import { progressFor, recentlyPlayed, spotlightFor } from "../../games/library";
 import { ARCADE } from "../../games/registry";
 import { dayKey } from "../../lib/progress";
 import { useGameStore } from "../../store/useGameStore";
-import { cardShadow, display } from "../../theme";
+import { display } from "../../theme";
 
 // Each category shelf gets its own medallion and card shape, so the page has rhythm.
 const SHELVES = [
-  { id: "action", title: "Action", icon: "flash", color: "#FF7A1A", shape: "tall" },
-  { id: "puzzle", title: "Puzzles", icon: "extension-puzzle", color: "#2E9BDB", shape: "wide" },
-  { id: "brain", title: "Brain games", icon: "bulb", color: "#8A5CFF", shape: "tall" },
+  { id: "action", title: "Action", icon: "flash", color: "#FF9A4D", shape: "tall" },
+  { id: "puzzle", title: "Puzzles", icon: "extension-puzzle", color: "#5CC8FF", shape: "wide" },
+  { id: "brain", title: "Brain games", icon: "bulb", color: "#B89BFF", shape: "tall" },
 ];
 
 /** The game library: today's spotlight, then games on themed shelves. */
@@ -63,14 +63,17 @@ export default function Games() {
               Games
             </Text>
             <View
-              style={cardShadow}
-              className="flex-row items-center rounded-full bg-white px-3.5 py-2"
+              style={{ ...GLASS, borderRadius: 999, borderColor: "rgba(255,216,77,0.3)" }}
+              className="flex-row items-center px-3.5 py-2"
               accessibilityLabel={`${totals.stars} of ${totals.max} stars collected`}
             >
-              <Ionicons name="star" size={16} color="#FFB800" />
-              <Text className="ml-1.5 font-body-black text-sm text-ink">
+              <Ionicons name="star" size={16} color="#FFD84D" />
+              <Text className="ml-1.5 font-body-black text-sm text-white">
                 {totals.stars}
-                <Text className="font-body-bold text-ink-mute"> / {totals.max}</Text>
+                <Text className="font-body-bold" style={{ color: "rgba(255,255,255,0.55)" }}>
+                  {" "}
+                  / {totals.max}
+                </Text>
               </Text>
             </View>
           </View>
@@ -85,7 +88,7 @@ export default function Games() {
             <Shelf
               title="Jump back in"
               icon="time"
-              color="#141414"
+              color="#FFFFFF"
               tone={tone}
               games={recent}
               progressOf={progressOf}

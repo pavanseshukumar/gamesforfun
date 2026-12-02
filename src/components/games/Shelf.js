@@ -2,15 +2,20 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { ScrollView, Text, View } from "react-native";
 
-import { cardShadow, display } from "../../theme";
 import { playRoute } from "../../games/playRoute";
+import { display } from "../../theme";
+import { GLASS } from "../BuddyPage";
 import PressableScale from "../PressableScale";
+import { stageFor } from "../stage/stages";
 import GameArt from "./GameArt";
 import { ProgressLabel } from "./Spotlight";
 
 function NewTag() {
   return (
-    <View className="absolute left-2 top-2 rounded-full bg-white px-2 py-0.5">
+    <View
+      className="absolute left-2 top-2 rounded-full px-2 py-0.5"
+      style={{ backgroundColor: "#FFD84D" }}
+    >
       <Text className="font-body-black text-[10px] text-ink">NEW</Text>
     </View>
   );
@@ -20,18 +25,20 @@ function NewTag() {
 function TallCard({ game, progress, showNew }) {
   const w = 158;
   return (
-    <View
-      style={[{ width: w, borderRadius: 26, backgroundColor: "#FFFFFF", padding: 8 }, cardShadow]}
-    >
+    <View style={{ width: w, borderRadius: 26, padding: 8, ...GLASS }}>
       <View>
         <GameArt game={game} width={142} height={132} />
         {showNew && progress.isNew && <NewTag />}
       </View>
       <View className="px-1.5 pb-1 pt-2">
-        <Text numberOfLines={1} className="font-body-black text-base text-ink">
+        <Text numberOfLines={1} className="font-body-black text-base text-white">
           {game.title}
         </Text>
-        <Text numberOfLines={2} className="h-8 font-body text-xs leading-4 text-ink-mute">
+        <Text
+          numberOfLines={2}
+          className="h-8 font-body text-xs leading-4"
+          style={{ color: "rgba(255,255,255,0.6)" }}
+        >
           {game.tagline}
         </Text>
         <View className="mt-1.5">
@@ -45,19 +52,9 @@ function TallCard({ game, progress, showNew }) {
 /** Landscape card: art square on the left, details and a progress bar on the right. */
 function WideCard({ game, progress, showNew }) {
   const ratio = progress.maxStars ? progress.stars / progress.maxStars : 0;
+  const { accent } = stageFor(game.id);
   return (
-    <View
-      style={[
-        {
-          width: 272,
-          borderRadius: 26,
-          backgroundColor: "#FFFFFF",
-          padding: 8,
-          flexDirection: "row",
-        },
-        cardShadow,
-      ]}
-    >
+    <View style={{ width: 272, borderRadius: 26, padding: 8, flexDirection: "row", ...GLASS }}>
       <View>
         <GameArt game={game} width={104} height={104} />
         {showNew && progress.isNew && <NewTag />}
@@ -71,23 +68,30 @@ function WideCard({ game, progress, showNew }) {
         }}
       >
         <View>
-          <Text numberOfLines={1} className="font-body-black text-base text-ink">
+          <Text numberOfLines={1} className="font-body-black text-base text-white">
             {game.title}
           </Text>
-          <Text numberOfLines={2} className="font-body text-xs leading-4 text-ink-mute">
+          <Text
+            numberOfLines={2}
+            className="font-body text-xs leading-4"
+            style={{ color: "rgba(255,255,255,0.6)" }}
+          >
             {game.tagline}
           </Text>
         </View>
         <View>
           <ProgressLabel game={game} progress={progress} size={12} />
           {!game.endless && progress.maxStars > 0 && (
-            <View className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#F1EEF6]">
+            <View
+              className="mt-1 h-1.5 overflow-hidden rounded-full"
+              style={{ backgroundColor: "rgba(255,255,255,0.12)" }}
+            >
               <View
                 style={{
                   width: `${Math.round(ratio * 100)}%`,
                   height: "100%",
                   borderRadius: 99,
-                  backgroundColor: game.accent,
+                  backgroundColor: accent,
                 }}
               />
             </View>
@@ -102,7 +106,9 @@ function WideCard({ game, progress, showNew }) {
 function MiniCard({ game }) {
   return (
     <View style={{ width: 92, alignItems: "center" }}>
-      <View style={[{ borderRadius: 46, backgroundColor: "#FFFFFF", padding: 4 }, cardShadow]}>
+      <View
+        style={{ borderRadius: 46, padding: 3, ...GLASS, borderColor: "rgba(255,255,255,0.22)" }}
+      >
         <GameArt game={game} width={84} height={84} radius={42} />
       </View>
     </View>
@@ -130,18 +136,15 @@ export default function Shelf({
     <View style={{ marginTop: 26 }}>
       <View className="flex-row items-center px-5">
         <View
-          style={[
-            {
-              width: 34,
-              height: 34,
-              borderRadius: 17,
-              backgroundColor: "#FFFFFF",
-              alignItems: "center",
-              justifyContent: "center",
-              marginRight: 10,
-            },
-            cardShadow,
-          ]}
+          style={{
+            width: 36,
+            height: 36,
+            borderRadius: 13,
+            backgroundColor: `${color}2E`,
+            alignItems: "center",
+            justifyContent: "center",
+            marginRight: 10,
+          }}
         >
           <Ionicons name={icon} size={18} color={color} />
         </View>
@@ -149,7 +152,7 @@ export default function Shelf({
           {title}
         </Text>
         {shape !== "mini" && (
-          <Text className="font-body-bold text-sm" style={{ color: tone, opacity: 0.75 }}>
+          <Text className="font-body-bold text-sm" style={{ color: "rgba(255,255,255,0.5)" }}>
             {games.length} {games.length === 1 ? "game" : "games"}
           </Text>
         )}

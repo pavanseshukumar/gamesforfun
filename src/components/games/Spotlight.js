@@ -9,21 +9,23 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { playRoute } from "../../games/playRoute";
-import { INK, cardShadow, display } from "../../theme";
+import { INK, display } from "../../theme";
+import { GLASS } from "../BuddyPage";
 import PressableScale from "../PressableScale";
+import { stageFor } from "../stage/stages";
 import GameArt from "./GameArt";
 
 const GAP = 12;
 
 /** Stars earned, or "Endless" for games without levels. */
-export function ProgressLabel({ game, progress, color = INK, size = 13 }) {
+export function ProgressLabel({ game, progress, color = "#FFFFFF", size = 13 }) {
   const endless = game.endless || !progress.maxStars;
   return (
     <View className="flex-row items-center">
       <Ionicons
         name={endless ? "infinite" : "star"}
         size={size + 1}
-        color={endless ? color : "#FFB800"}
+        color={endless ? color : "#FFD84D"}
       />
       <Text
         className="ml-1 font-body-bold"
@@ -35,8 +37,10 @@ export function ProgressLabel({ game, progress, color = INK, size = 13 }) {
   );
 }
 
+/** The spotlight card: dark glass around the game's bright scene, Play in the game's own accent. */
 function ShowcaseCard({ game, progress, width }) {
   const ratio = progress.maxStars ? progress.stars / progress.maxStars : 0;
+  const { accent } = stageFor(game.id);
   // The game's scene is the card's own window, as wide as the card.
   const artW = width - 12;
   const artH = Math.round(artW * 0.6);
@@ -47,20 +51,22 @@ function ShowcaseCard({ game, progress, width }) {
       accessibilityRole="button"
       accessibilityLabel={`Play ${game.title}`}
     >
-      <View
-        style={[{ width, borderRadius: 38, backgroundColor: "#FFFFFF", padding: 6 }, cardShadow]}
-      >
+      <View style={{ width, borderRadius: 38, padding: 6, ...GLASS }}>
         <GameArt game={game} width={artW} height={artH} radius={32} fit="meet" animated />
         <View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10 }}>
           <Text
-            style={[display(34), { color: INK }]}
+            style={[display(34), { color: "#FFFFFF" }]}
             numberOfLines={1}
             adjustsFontSizeToFit
             minimumFontScale={0.7}
           >
             {game.title}
           </Text>
-          <Text className="font-body-semi text-[15px] leading-5 text-ink-soft" numberOfLines={2}>
+          <Text
+            className="font-body-semi text-[15px] leading-5"
+            style={{ color: "rgba(255,255,255,0.65)" }}
+            numberOfLines={2}
+          >
             {game.tagline}
           </Text>
           <View className="mt-3 flex-row items-center justify-between">
@@ -68,23 +74,26 @@ function ShowcaseCard({ game, progress, width }) {
               <ProgressLabel game={game} progress={progress} />
               {!game.endless && progress.maxStars > 0 && (
                 <View
-                  className="mt-1.5 h-1.5 overflow-hidden rounded-full bg-[#F1EEF6]"
-                  style={{ maxWidth: 140 }}
+                  className="mt-1.5 h-1.5 overflow-hidden rounded-full"
+                  style={{ maxWidth: 140, backgroundColor: "rgba(255,255,255,0.12)" }}
                 >
                   <View
                     style={{
                       width: `${Math.round(ratio * 100)}%`,
                       height: "100%",
                       borderRadius: 99,
-                      backgroundColor: game.accent,
+                      backgroundColor: accent,
                     }}
                   />
                 </View>
               )}
             </View>
-            <View className="flex-row items-center rounded-full bg-ink px-5 py-3">
-              <Ionicons name="play" size={16} color="#FFFFFF" />
-              <Text className="ml-1.5 font-body-black text-base text-white">Play</Text>
+            <View
+              className="flex-row items-center px-5 py-3"
+              style={{ borderRadius: 999, backgroundColor: accent }}
+            >
+              <Ionicons name="play" size={16} color={INK} />
+              <Text className="ml-1.5 font-body-black text-base text-ink">Play</Text>
             </View>
           </View>
         </View>
