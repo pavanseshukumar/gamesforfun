@@ -17,6 +17,8 @@ import BuddyPage, {
   useBuddyTone,
 } from "../components/BuddyPage";
 import Mascot from "../components/Mascot";
+import { auraColour } from "../components/onboarding/BuddyField";
+import { Stand } from "../components/Podium";
 import PressableScale from "../components/PressableScale";
 import { STAGES } from "../components/stage/stages";
 import XpBar from "../components/XpBar";
@@ -27,7 +29,7 @@ import useOutfit from "../games/useOutfit";
 import { fitSize } from "../lib/fitText";
 import { levelInfo, rankFor } from "../lib/progress";
 import { useGameStore } from "../store/useGameStore";
-import { display } from "../theme";
+import { display, FONTS } from "../theme";
 
 /** Glass tile: an icon chip, a big number and what it counts. */
 function StatTile({ icon, color, value, label }) {
@@ -99,7 +101,7 @@ export default function Profile() {
   const rank = rankFor(lv.level);
   const totalPlays = Object.values(plays).reduce((a, b) => a + b, 0);
   const shown = name || "Player";
-  const buddySize = Math.min(180, width * 0.44);
+  const buddySize = Math.min(160, width * 0.4);
   // The games they play most, with their best score.
   const favourites = GAMES.filter((g) => (plays[g.id] ?? 0) > 0)
     .sort((a, b) => (plays[b.id] ?? 0) - (plays[a.id] ?? 0))
@@ -115,11 +117,26 @@ export default function Profile() {
             accessibilityRole="button"
             accessibilityLabel="Dress up your buddy"
           >
-            <Mascot variant={buddy} size={buddySize} mood="cool" outfit={outfit} />
+            {/* On a lit podium in its own colour, like the result and level screens. */}
+            <Stand size={buddySize} colour={auraColour(buddy)} id="profile">
+              <Mascot variant={buddy} size={buddySize} mood="cool" outfit={outfit} />
+            </Stand>
           </PressableScale>
           <Text
+            style={{
+              marginTop: 6,
+              fontFamily: FONTS.black,
+              fontSize: 12,
+              letterSpacing: 1.4,
+              textTransform: "uppercase",
+              color: GOLD,
+            }}
+          >
+            {rank.name}
+          </Text>
+          <Text
             numberOfLines={1}
-            style={[display(fitSize(shown, width - 60, 50)), { color: "#FFFFFF", marginTop: 8 }]}
+            style={[display(fitSize(shown, width - 60, 50)), { color: "#FFFFFF" }]}
             accessibilityRole="header"
           >
             {shown}
@@ -129,9 +146,7 @@ export default function Profile() {
             style={{ ...GLASS, borderColor: "rgba(255,216,77,0.3)" }}
           >
             <Ionicons name="ribbon" size={14} color={GOLD} />
-            <Text className="ml-1.5 font-body-black text-sm text-white">
-              Level {lv.level} · {rank.name}
-            </Text>
+            <Text className="ml-1.5 font-body-black text-sm text-white">Level {lv.level}</Text>
           </View>
           <BuddyButton
             title="Dress up"
@@ -146,9 +161,7 @@ export default function Profile() {
         <Glass>
           <View className="flex-row items-end justify-between">
             <View>
-              <Text className="font-body-bold text-xs" style={{ color: MUTED }}>
-                Next level
-              </Text>
+              <Kicker style={{ marginLeft: 0, marginBottom: 2 }}>Next level</Kicker>
               <Text style={[display(28), { color: "#FFFFFF" }]}>Level {lv.level + 1}</Text>
             </View>
             <View className="mb-1 flex-row items-center">
