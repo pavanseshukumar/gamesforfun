@@ -1,7 +1,8 @@
 import { router, useLocalSearchParams } from "expo-router";
 import { Text, View } from "react-native";
 
-import { PrimaryButton, TextButton } from "../../components/Buttons";
+import { BuddyButton, MUTED } from "../../components/BuddyPage";
+import { TextButton } from "../../components/Buttons";
 import { MASCOTS } from "../../components/Mascot";
 import { toneFor } from "../../components/onboarding/BuddyField";
 import { EmailBody, useEmailStep } from "../../components/onboarding/authSteps";
@@ -9,7 +10,6 @@ import OnboardingScreen, { GrownUpCard } from "../../components/onboarding/Onboa
 import { haptic } from "../../lib/haptics";
 import { sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
-import { INK } from "../../theme";
 
 /**
  * Step 3: a grown-up saves the stars with an email code, or the child carries
@@ -52,12 +52,12 @@ export default function SignIn() {
       onBack={() => router.back()}
       footer={
         <View>
-          <PrimaryButton
+          <BuddyButton
+            buddy={avatar}
             title={form.sending ? "Sending…" : "Send the code"}
             icon="paper-plane"
             onPress={form.submit}
             loading={form.sending}
-            inverse={tone !== INK}
           />
           {returning ? null : (
             <>
@@ -68,10 +68,7 @@ export default function SignIn() {
                 disabled={form.sending}
                 style={{ marginTop: 4 }}
               />
-              <Text
-                className="text-center font-body text-xs"
-                style={{ color: tone, opacity: 0.75 }}
-              >
+              <Text className="text-center font-body text-xs" style={{ color: MUTED }}>
                 Guests keep their stars on this phone only.
               </Text>
             </>

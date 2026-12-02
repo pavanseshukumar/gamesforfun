@@ -3,20 +3,21 @@ import { useState } from "react";
 import { Keyboard, TextInput, View } from "react-native";
 import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 
-import { PrimaryButton } from "../../components/Buttons";
+import { BuddyButton } from "../../components/BuddyPage";
 import Mascot, { MASCOTS } from "../../components/Mascot";
-import { toneFor } from "../../components/onboarding/BuddyField";
+import { auraColour, toneFor } from "../../components/onboarding/BuddyField";
 import OnboardingScreen, {
   Field,
   Heading,
+  INPUT,
   Lede,
 } from "../../components/onboarding/OnboardingScreen";
+import { Stand } from "../../components/Podium";
 import { nameFromEmail } from "../../lib/auth";
 import { haptic } from "../../lib/haptics";
 import { sfx } from "../../lib/sound";
 import useKeyboardVisible from "../../lib/useKeyboardVisible";
 import { useGameStore } from "../../store/useGameStore";
-import { INK } from "../../theme";
 
 /** Step 2: the buddy asks the child's name. */
 export default function YourName() {
@@ -53,17 +54,19 @@ export default function YourName() {
       buddy={buddy}
       onBack={() => router.back()}
       footer={
-        <PrimaryButton
+        <BuddyButton
+          buddy={buddy}
           title={trimmed ? `I'm ${trimmed}!` : "Next"}
           icon="arrow-forward"
           onPress={next}
-          inverse={tone !== INK}
         />
       }
     >
       <View style={{ alignItems: "center" }}>
         <Animated.View layout={LinearTransition.duration(220)}>
-          <Mascot variant={buddy} size={keyboard ? 96 : 168} mood="cheer" />
+          <Stand size={keyboard ? 96 : 168} colour={auraColour(buddy)} id="name">
+            <Mascot variant={buddy} size={keyboard ? 96 : 168} mood="cheer" />
+          </Stand>
         </Animated.View>
         <Animated.View entering={FadeIn.duration(260)} style={{ marginTop: 14 }}>
           <Heading tone={tone}>What&apos;s your name?</Heading>
@@ -77,7 +80,7 @@ export default function YourName() {
               value={name}
               onChangeText={(t) => setName(t.slice(0, 14))}
               placeholder="Type your name"
-              placeholderTextColor="#6B6878"
+              placeholderTextColor={INPUT.placeholder}
               maxLength={14}
               autoCapitalize="words"
               autoCorrect={false}
@@ -86,8 +89,8 @@ export default function YourName() {
               returnKeyType="next"
               onSubmitEditing={next}
               accessibilityLabel="Your name"
-              className="ml-3 flex-1 py-4 font-body-bold text-lg text-ink"
-              style={{ outlineStyle: "none" }}
+              className="ml-3 flex-1 py-4 font-body-bold text-lg"
+              style={{ outlineStyle: "none", color: INPUT.color }}
             />
           </Field>
         </View>

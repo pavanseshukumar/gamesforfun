@@ -90,10 +90,13 @@ Docs: https://docs.expo.dev/eas/index.md
   shell: `NIGHT` gradient from `src/theme.js` with the buddy's colour as a soft aura behind the avatar;
   text on it is white, `toneFor` returns white) via
   `components/onboarding/OnboardingScreen.js` (a `KeyboardAvoidingView behavior="padding"` with the
-  action pinned at the bottom); grown-up content goes in `GrownUpCard`. The stack dismisses the
+  action pinned at the bottom); grown-up content goes in `GrownUpCard`
+  (a glass card with a gold "For a grown-up" tag). Steps use the shell glass kit: glass `Field`s (`INPUT`
+  colours), glass code boxes, `StageButton` back, gold current step bar, and `BuddyButton buddy={key}` for the
+  main action; buddies stand on `Stand` (`components/Podium.js`). The stack dismisses the
   keyboard on every transition.
-- **Splash:** `AnimatedSplash` is a still frame of the picker: Mochi with its aura on the night field at
-  `stageLayout(...)` (shared with `onboarding/index.js`), PLAYZO where the buddy's name appears, then a
+- **Splash:** `AnimatedSplash` is a still frame of the picker: Mochi on its podium (`Stand`) with its aura on the night field at
+  `stageLayout(...)` (shared with `onboarding/index.js`), "Welcome to" and PLAYZO where the kicker and the buddy's name appears, then a
   plain fade. The native splash, root view and onboarding stack background are all `NIGHT.base` (`#151233`) so launch
   never flashes another colour. When the splash starts leaving, `lib/launch.js` flips `revealed`;
   first screens key their entrance on it (tapping the splash skips it).

@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Platform, Pressable, Text, TextInput, View } from "react-native";
 
-import { INK } from "../../theme";
+const ERROR = "#FF8A8D";
 
 /**
  * One-time-code boxes that share the width they are given. A single real
@@ -39,14 +39,20 @@ export default function CodeInput({
                 maxWidth: 54,
                 height: 58,
                 borderRadius: 16,
-                backgroundColor: digit ? "#FFFFFF" : "#F4F2FA",
-                borderWidth: 2,
-                borderColor: error ? "#D93B3F" : isActive ? INK : digit ? "#DCD8EA" : "transparent",
+                backgroundColor: digit ? "rgba(255,255,255,0.16)" : "rgba(255,255,255,0.07)",
+                borderWidth: 1.5,
+                borderColor: error
+                  ? ERROR
+                  : isActive
+                    ? "#FFD84D"
+                    : digit
+                      ? "rgba(255,255,255,0.3)"
+                      : "rgba(255,255,255,0.12)",
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
-              <Text className="font-body-black text-[26px] text-ink">{digit}</Text>
+              <Text className="font-body-black text-[26px] text-white">{digit}</Text>
             </View>
           );
         })}

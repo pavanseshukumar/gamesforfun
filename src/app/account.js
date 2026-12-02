@@ -2,12 +2,10 @@ import { router } from "expo-router";
 import { useState } from "react";
 import { Keyboard } from "react-native";
 
-import { PrimaryButton } from "../components/Buttons";
-import { toneFor } from "../components/onboarding/BuddyField";
+import { BuddyButton } from "../components/BuddyPage";
 import { CodeBody, EmailBody, useCodeStep, useEmailStep } from "../components/onboarding/authSteps";
 import OnboardingScreen, { GrownUpCard } from "../components/onboarding/OnboardingScreen";
 import { useGameStore } from "../store/useGameStore";
-import { INK } from "../theme";
 
 function EmailStep({ buddy, onSent }) {
   const form = useEmailStep({ onSent });
@@ -17,12 +15,12 @@ function EmailStep({ buddy, onSent }) {
       align="end"
       onBack={() => router.back()}
       footer={
-        <PrimaryButton
+        <BuddyButton
+          buddy={buddy}
           title={form.sending ? "Sending…" : "Send the code"}
           icon="paper-plane"
           onPress={form.submit}
           loading={form.sending}
-          inverse={toneFor(buddy) !== INK}
         />
       }
     >

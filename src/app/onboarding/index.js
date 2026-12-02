@@ -12,25 +12,27 @@ import Animated, {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { PrimaryButton, TextButton } from "../../components/Buttons";
+import { BuddyButton, GOLD, MUTED } from "../../components/BuddyPage";
+import { TextButton } from "../../components/Buttons";
 import Mascot, { MASCOTS } from "../../components/Mascot";
 import BuddyField, {
+  auraColour,
   BUDDY_ORDER,
   stageLayout,
   TAGLINES,
-  toneFor,
   useToneStyle,
 } from "../../components/onboarding/BuddyField";
 import { Steps, Wordmark } from "../../components/onboarding/OnboardingScreen";
+import { Stand } from "../../components/Podium";
 import PressableScale from "../../components/PressableScale";
 import { haptic } from "../../lib/haptics";
 import { useLaunch } from "../../lib/launch";
 import { useGameStore } from "../../store/useGameStore";
-import { display, FONTS, INK } from "../../theme";
+import { display, FONTS } from "../../theme";
 
 const LAST = BUDDY_ORDER.length - 1;
 
-/** Round white button at the stage's edge: steps to the previous / next buddy. */
+/** Round glass button at the stage's edge: steps to the previous / next buddy. */
 function Arrow({ dir, onPress, hidden }) {
   return (
     <View
@@ -45,15 +47,12 @@ function Arrow({ dir, onPress, hidden }) {
         <View
           className="h-12 w-12 items-center justify-center rounded-full"
           style={{
-            backgroundColor: "rgba(255,255,255,0.88)",
-            shadowColor: "#1A1A40",
-            shadowOpacity: 0.12,
-            shadowRadius: 10,
-            shadowOffset: { width: 0, height: 4 },
-            elevation: 3,
+            backgroundColor: "rgba(255,255,255,0.1)",
+            borderWidth: 1,
+            borderColor: "rgba(255,255,255,0.16)",
           }}
         >
-          <Ionicons name={dir < 0 ? "chevron-back" : "chevron-forward"} size={22} color={INK} />
+          <Ionicons name={dir < 0 ? "chevron-back" : "chevron-forward"} size={22} color="#FFFFFF" />
         </View>
       </PressableScale>
     </View>
@@ -97,8 +96,7 @@ export default function MeetYourBuddy() {
   };
 
   const key = BUDDY_ORDER[index];
-  const tone = toneFor(key);
-  const dark = tone !== INK;
+  const tone = "#FFFFFF";
   const lightTop = `${Math.round(((stage.top + stage.height / 2) / height) * 100)}%`;
 
   const choose = () => {
@@ -140,12 +138,14 @@ export default function MeetYourBuddy() {
                 accessibilityElementsHidden={i !== index}
                 importantForAccessibility={i === index ? "auto" : "no-hide-descendants"}
               >
-                <Mascot
-                  variant={k}
-                  size={stage.size}
-                  mood={i === index ? "cheer" : "happy"}
-                  animated={Math.abs(i - index) <= 1}
-                />
+                <Stand size={stage.size} colour={auraColour(k)} id={`pick-${k}`}>
+                  <Mascot
+                    variant={k}
+                    size={stage.size}
+                    mood={i === index ? "cheer" : "happy"}
+                    animated={Math.abs(i - index) <= 1}
+                  />
+                </Stand>
               </View>
             ))}
           </Animated.ScrollView>
@@ -160,6 +160,17 @@ export default function MeetYourBuddy() {
         >
           <Animated.View key={key} entering={FadeIn.duration(220)} style={{ alignItems: "center" }}>
             <Animated.Text
+              style={{
+                fontFamily: FONTS.black,
+                fontSize: 12,
+                letterSpacing: 1.4,
+                color: GOLD,
+                textTransform: "uppercase",
+              }}
+            >
+              Meet buddy {index + 1} of {LAST + 1}
+            </Animated.Text>
+            <Animated.Text
               style={[display(Math.min(60, Math.round(width * 0.15))), toneStyle]}
               accessibilityRole="header"
               accessibilityLiveRegion="polite"
@@ -173,9 +184,8 @@ export default function MeetYourBuddy() {
                   fontSize: 17,
                   lineHeight: 24,
                   textAlign: "center",
-                  opacity: 0.8,
+                  color: MUTED,
                 },
-                toneStyle,
               ]}
             >
               {TAGLINES[key]}
@@ -184,7 +194,7 @@ export default function MeetYourBuddy() {
         </View>
 
         <View className="px-6 pt-2" style={{ paddingBottom: Math.max(insets.bottom, 12) + 8 }}>
-          <PrimaryButton title="This is my buddy!" icon="heart" onPress={choose} inverse={dark} />
+          <BuddyButton buddy={key} title="This is my buddy!" icon="heart" onPress={choose} />
           <TextButton
             title="I already have an account"
             color={tone}

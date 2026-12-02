@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { ScrollView, Text, View } from "react-native";
+import { ActivityIndicator, ScrollView, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
@@ -34,7 +34,12 @@ function luminance(hex) {
  */
 export function useBuddyTone() {
   const avatar = useGameStore((s) => s.avatar);
-  const buddy = MASCOTS[avatar] ? avatar : "mochi";
+  return buddyTone(avatar);
+}
+
+/** The same colours for any buddy (the intro shows buddies before one is chosen). */
+export function buddyTone(key) {
+  const buddy = MASCOTS[key] ? key : "mochi";
   const m = MASCOTS[buddy];
   const aura = auraColour(buddy);
   const accent = luminance(m.base) < 90 ? [m.light, m.light] : [m.light, m.base];
@@ -203,12 +208,30 @@ export function Row({ icon, color = "#FFFFFF", title, detail, right, onPress, da
 }
 
 /** The player's main button on a shell page: a pill in the buddy's own colours. */
-export function BuddyButton({ title, icon, onPress, style }) {
-  const { accent, onAccent, aura } = useBuddyTone();
+export function BuddyButton({
+  title,
+  icon,
+  onPress,
+  style,
+  buddy,
+  loading = false,
+  disabled = false,
+}) {
+  const mine = useBuddyTone();
+  const { accent, onAccent, aura } = buddy ? buddyTone(buddy) : mine;
+  const off = disabled || loading;
   return (
-    <PressableScale onPress={onPress} accessibilityRole="button" style={style}>
+    <PressableScale
+      onPress={onPress}
+      disabled={off}
+      hapticFeedback={!off}
+      accessibilityRole="button"
+      accessibilityState={{ disabled: off, busy: loading }}
+      style={style}
+    >
       <View
         style={{
+          opacity: disabled && !loading ? 0.4 : 1,
           borderRadius: 28,
           shadowColor: aura,
           shadowOpacity: 0.5,
@@ -230,7 +253,9 @@ export function BuddyButton({ title, icon, onPress, style }) {
             paddingHorizontal: 24,
           }}
         >
-          {icon ? (
+          {loading ? (
+            <ActivityIndicator color={onAccent} style={{ marginRight: 10 }} />
+          ) : icon ? (
             <Ionicons name={icon} size={20} color={onAccent} style={{ marginRight: 8 }} />
           ) : null}
           <Text className="font-body-black text-lg" style={{ color: onAccent }}>

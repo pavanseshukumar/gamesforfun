@@ -1,3 +1,4 @@
+import { View } from "react-native";
 import Svg, { Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
 
 /**
@@ -30,5 +31,15 @@ export default function Podium({ size, colour, id }) {
       />
       <Ellipse cx={w / 2} cy={h * 0.47} rx={size * 0.3} ry={h * 0.1} fill="rgba(0,0,0,0.28)" />
     </Svg>
+  );
+}
+
+/** A buddy standing on its podium; feet sit where Dress up's do. */
+export function Stand({ size, colour, id, children }) {
+  return (
+    <View style={{ width: size * 1.5, alignItems: "center", justifyContent: "flex-end" }}>
+      <Podium size={size} colour={colour} id={id} />
+      <View style={{ marginBottom: size * 0.12 }}>{children}</View>
+    </View>
   );
 }

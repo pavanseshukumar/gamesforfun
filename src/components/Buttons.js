@@ -126,7 +126,7 @@ export function TextButton({ title, onPress, disabled = false, style, color }) {
     >
       <Text
         className={`min-h-[44px] px-3 py-2.5 text-center font-body-bold text-base ${disabled ? "text-ink-mute" : "text-ink"}`}
-        style={color && !disabled ? { color } : null}
+        style={color ? { color, opacity: disabled ? 0.45 : 1 } : null}
       >
         {title}
       </Text>

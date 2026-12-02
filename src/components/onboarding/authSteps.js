@@ -15,10 +15,11 @@ import {
 import { haptic } from "../../lib/haptics";
 import { sfx } from "../../lib/sound";
 import { display } from "../../theme";
+import { GOLD, MUTED } from "../BuddyPage";
 import { TextButton } from "../Buttons";
 import PressableScale from "../PressableScale";
 import CodeInput from "./CodeInput";
-import { Field } from "./OnboardingScreen";
+import { ERROR, Field, INPUT } from "./OnboardingScreen";
 
 /** State for the "enter your email" step. `onSent(email, demoCode)` fires once a code is out. */
 export function useEmailStep({ initialEmail = "", onSent }) {
@@ -63,10 +64,10 @@ export function useEmailStep({ initialEmail = "", onSent }) {
 export function EmailBody({ form, title }) {
   return (
     <View>
-      <Text style={display(30)}>{title}</Text>
-      <Text className="mt-1 font-body text-[15px] leading-[22px] text-ink-soft">
-        <Ionicons name="people" size={15} color="#3D3D3D" /> For a grown-up: we&apos;ll email a{" "}
-        {CODE_LENGTH}-digit code. No password needed, and stars, levels and outfits stay safe.
+      <Text style={[display(30), { color: "#FFFFFF" }]}>{title}</Text>
+      <Text className="mt-1 font-body text-[15px] leading-[22px]" style={{ color: MUTED }}>
+        We&apos;ll email a {CODE_LENGTH}-digit code. No password needed, and stars, levels and
+        outfits stay safe.
       </Text>
       <View style={{ marginTop: 18 }}>
         <Field icon="mail-outline" error={form.error} inset>
@@ -74,7 +75,7 @@ export function EmailBody({ form, title }) {
             value={form.email}
             onChangeText={form.setEmail}
             placeholder="you@gmail.com"
-            placeholderTextColor="#6B6878"
+            placeholderTextColor={INPUT.placeholder}
             keyboardType="email-address"
             inputMode="email"
             autoCapitalize="none"
@@ -85,8 +86,8 @@ export function EmailBody({ form, title }) {
             onSubmitEditing={form.submit}
             editable={!form.sending}
             accessibilityLabel="Email address"
-            className="ml-3 flex-1 py-4 font-body-bold text-base text-ink"
-            style={{ outlineStyle: "none" }}
+            className="ml-3 flex-1 py-4 font-body-bold text-base"
+            style={{ outlineStyle: "none", color: INPUT.color }}
           />
         </Field>
       </View>
@@ -156,10 +157,10 @@ export function CodeBody({ email, form, onChangeEmail }) {
   const waiting = form.resendIn > 0;
   return (
     <View>
-      <Text style={display(30)}>Check the inbox</Text>
-      <Text className="mt-1 font-body text-[15px] leading-[22px] text-ink-soft">
+      <Text style={[display(30), { color: "#FFFFFF" }]}>Check the inbox</Text>
+      <Text className="mt-1 font-body text-[15px] leading-[22px]" style={{ color: MUTED }}>
         Type the {CODE_LENGTH} digits we sent to{" "}
-        <Text className="font-body-bold text-ink">{email}</Text>
+        <Text className="font-body-bold text-white">{email}</Text>
       </Text>
 
       <View style={{ marginTop: 18 }}>
@@ -176,13 +177,16 @@ export function CodeBody({ email, form, onChangeEmail }) {
       <View className="mt-2 min-h-[22px] items-center justify-center">
         {form.error ? (
           <Text
-            className="text-center font-body-semi text-sm text-[#B42328]"
+            className="text-center font-body-semi text-sm"
+            style={{ color: ERROR }}
             accessibilityLiveRegion="polite"
           >
             {form.error}
           </Text>
         ) : form.verifying ? (
-          <Text className="font-body-semi text-sm text-ink-mute">Checking…</Text>
+          <Text className="font-body-semi text-sm" style={{ color: MUTED }}>
+            Checking…
+          </Text>
         ) : null}
       </View>
 
@@ -194,21 +198,32 @@ export function CodeBody({ email, form, onChangeEmail }) {
             accessibilityRole="button"
             accessibilityLabel={`Test code ${form.demoCode}. Tap to fill it in.`}
           >
-            <View className="flex-row items-center rounded-2xl bg-[#FFF7D6] px-4 py-3">
-              <Ionicons name="flask-outline" size={18} color="#7A5A00" />
-              <Text className="ml-3 flex-1 font-body text-sm text-[#5C4500]">
+            <View
+              className="flex-row items-center px-4 py-3"
+              style={{
+                borderRadius: 18,
+                backgroundColor: "rgba(255,216,77,0.12)",
+                borderWidth: 1,
+                borderColor: "rgba(255,216,77,0.3)",
+              }}
+            >
+              <Ionicons name="flask-outline" size={18} color={GOLD} />
+              <Text className="ml-3 flex-1 font-body text-sm" style={{ color: MUTED }}>
                 Test mode, no email is sent. Code:{" "}
-                <Text className="font-body-black tracking-[2px] text-ink">{form.demoCode}</Text>
+                <Text className="font-body-black tracking-[2px]" style={{ color: GOLD }}>
+                  {form.demoCode}
+                </Text>
               </Text>
-              <Text className="ml-3 font-body-bold text-sm text-ink">Fill in</Text>
+              <Text className="ml-3 font-body-bold text-sm text-white">Fill in</Text>
             </View>
           </PressableScale>
         </Animated.View>
       ) : null}
 
       <View className="mt-3 flex-row items-center justify-between">
-        <TextButton title="Change email" onPress={onChangeEmail} />
+        <TextButton title="Change email" color="#FFFFFF" onPress={onChangeEmail} />
         <TextButton
+          color="#FFFFFF"
           title={waiting ? `Resend in ${form.resendIn}s` : "Resend code"}
           onPress={form.resend}
           disabled={waiting || form.verifying}

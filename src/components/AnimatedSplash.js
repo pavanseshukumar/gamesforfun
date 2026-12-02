@@ -12,8 +12,10 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { settle } from "../lib/motion";
 import { display, FONTS } from "../theme";
+import { GOLD, MUTED } from "./BuddyPage";
 import Mascot from "./Mascot";
-import BuddyField, { stageLayout } from "./onboarding/BuddyField";
+import BuddyField, { auraColour, stageLayout } from "./onboarding/BuddyField";
+import { Stand } from "./Podium";
 
 /** How long the opening plays before the app may take over. */
 export const SPLASH_MS = 1800;
@@ -92,7 +94,9 @@ export default function AnimatedSplash({ done, onSkip }) {
           }}
         >
           <Animated.View style={buddyStyle}>
-            <Mascot variant={SPLASH_BUDDY} size={stage.size} mood="happy" />
+            <Stand size={stage.size} colour={auraColour(SPLASH_BUDDY)} id="splash">
+              <Mascot variant={SPLASH_BUDDY} size={stage.size} mood="happy" />
+            </Stand>
           </Animated.View>
         </View>
 
@@ -106,13 +110,26 @@ export default function AnimatedSplash({ done, onSkip }) {
           }}
         >
           <Animated.View style={wordStyle}>
+            {/* Sits where the picker shows "Meet buddy n of m", so the words line up. */}
+            <Text
+              style={{
+                fontFamily: FONTS.black,
+                fontSize: 12,
+                letterSpacing: 1.4,
+                color: GOLD,
+                textTransform: "uppercase",
+                textAlign: "center",
+              }}
+            >
+              Welcome to
+            </Text>
             <Text
               style={[
                 display(Math.min(60, Math.round(width * 0.15))),
                 { letterSpacing: 2, color: "#FFFFFF" },
               ]}
             >
-              PLAYZO
+              PLAYZO<Text style={{ color: GOLD }}>.</Text>
             </Text>
           </Animated.View>
           <Animated.View style={tagStyle}>
@@ -121,8 +138,7 @@ export default function AnimatedSplash({ done, onSkip }) {
                 fontFamily: FONTS.semi,
                 fontSize: 17,
                 lineHeight: 24,
-                color: "#FFFFFF",
-                opacity: 0.75,
+                color: MUTED,
                 textAlign: "center",
               }}
             >

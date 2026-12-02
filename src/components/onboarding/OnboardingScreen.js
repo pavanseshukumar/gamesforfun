@@ -11,11 +11,14 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import useKeyboardVisible from "../../lib/useKeyboardVisible";
-import { cardShadow, display, INK } from "../../theme";
-import { IconButton } from "../Buttons";
+import { display, FONTS, INK } from "../../theme";
+import { GLASS, GOLD, MUTED } from "../BuddyPage";
 import GradientScreen from "../GradientScreen";
 import Mascot from "../Mascot";
+import { StageButton } from "../stage/StageHud";
 import BuddyField, { toneFor } from "./BuddyField";
+
+export const ERROR = "#FF8A8D";
 
 // The child's own steps. Saving with an email is a separate grown-up task, so it has no bar.
 export const STEP_COUNT = 2; // buddy, name
@@ -37,7 +40,7 @@ export function Steps({ step, tone = INK }) {
             width: i === step ? 30 : 18,
             height: 6,
             borderRadius: 3,
-            backgroundColor: tone,
+            backgroundColor: i === step ? GOLD : tone,
             opacity: i <= step ? 1 : 0.22,
           }}
         />
@@ -50,7 +53,7 @@ export function Steps({ step, tone = INK }) {
 export function Wordmark({ tone = INK, size = 20 }) {
   return (
     <Text accessibilityRole="header" style={[display(size), { color: tone, letterSpacing: 1.5 }]}>
-      PLAYZO
+      PLAYZO<Text style={{ color: GOLD }}>.</Text>
     </Text>
   );
 }
@@ -63,34 +66,33 @@ export function Lede({ children, tone = INK, align = "center" }) {
   return (
     <Text
       className="mt-1 font-body-semi text-base leading-6"
-      style={{ textAlign: align, color: tone, opacity: 0.78 }}
+      style={{ textAlign: align, color: tone === INK ? INK : MUTED }}
     >
       {children}
     </Text>
   );
 }
 
-/**
- * Rounded text field with a leading icon. `inset` is the tinted version used
- * inside a white card; the default is a white pill that sits on a colour field.
- */
+/** Glass text field with a leading icon (`inset`: for inside a glass card). */
 export function Field({ icon, error, inset = false, children }) {
   return (
     <View className="w-full">
       <View
-        className="w-full flex-row items-center rounded-full px-5"
-        style={[
-          { backgroundColor: inset ? "#F4F2FA" : "#FFFFFF" },
-          { borderWidth: 2, borderColor: error ? "#D93B3F" : "transparent" },
-          inset ? null : cardShadow,
-        ]}
+        className="w-full flex-row items-center px-5"
+        style={{
+          borderRadius: 999,
+          backgroundColor: inset ? "rgba(255,255,255,0.1)" : "rgba(255,255,255,0.12)",
+          borderWidth: 1.5,
+          borderColor: error ? ERROR : "rgba(255,255,255,0.18)",
+        }}
       >
-        <Ionicons name={icon} size={18} color={error ? "#D93B3F" : INK} />
+        <Ionicons name={icon} size={18} color={error ? ERROR : "rgba(255,255,255,0.7)"} />
         {children}
       </View>
       {error ? (
         <Text
-          className="ml-5 mt-2 font-body-semi text-sm text-[#B42328]"
+          className="ml-5 mt-2 font-body-semi text-sm"
+          style={{ color: ERROR }}
           accessibilityLiveRegion="polite"
         >
           {error}
@@ -100,8 +102,39 @@ export function Field({ icon, error, inset = false, children }) {
   );
 }
 
+/** Text colours for a TextInput on the night field. */
+export const INPUT = { color: "#FFFFFF", placeholder: "rgba(255,255,255,0.42)" };
+
+/** The small gold "For a grown-up" tag at the top of a GrownUpCard. */
+export function GrownUpTag() {
+  return (
+    <View
+      className="flex-row items-center self-start rounded-full px-3 py-1"
+      style={{
+        backgroundColor: "rgba(255,216,77,0.14)",
+        borderWidth: 1,
+        borderColor: "rgba(255,216,77,0.3)",
+      }}
+    >
+      <Ionicons name="people" size={13} color={GOLD} />
+      <Text
+        style={{
+          marginLeft: 6,
+          fontFamily: FONTS.black,
+          fontSize: 11,
+          letterSpacing: 1.2,
+          color: GOLD,
+          textTransform: "uppercase",
+        }}
+      >
+        For a grown-up
+      </Text>
+    </View>
+  );
+}
+
 /**
- * White card for grown-up tasks (email, code). The player's buddy peeks over its
+ * Glass card for grown-up tasks (email, code). The player's buddy peeks over its
  * top edge, so the card still feels like part of their world.
  */
 export function GrownUpCard({ buddy, children }) {
@@ -115,8 +148,14 @@ export function GrownUpCard({ buddy, children }) {
       <View style={{ alignItems: "center", marginBottom: -Math.round(size * 0.25), zIndex: 2 }}>
         <Mascot variant={buddy} size={size} mood="happy" />
       </View>
-      <View style={cardShadow} className="rounded-[32px] bg-white px-6 pb-6 pt-9">
-        {children}
+      <View
+        style={[
+          GLASS,
+          { borderRadius: 32, paddingHorizontal: 22, paddingBottom: 22, paddingTop: 34 },
+        ]}
+      >
+        <GrownUpTag />
+        <View style={{ marginTop: 10 }}>{children}</View>
       </View>
     </View>
   );
@@ -151,7 +190,7 @@ export default function OnboardingScreen({
       <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
         <View className="h-16 flex-row items-center justify-between px-5">
           {onBack ? (
-            <IconButton icon="chevron-back" label="Back" onPress={back} size={44} />
+            <StageButton icon="chevron-back" label="Back" onPress={back} />
           ) : (
             <Wordmark tone={tone} />
           )}
