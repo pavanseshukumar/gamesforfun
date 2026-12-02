@@ -122,8 +122,9 @@ Docs: https://docs.expo.dev/eas/index.md
   Android only allows an app a few dozen AudioTracks, so never preload every clip.
   End-of-round jingles come from `GameOverModal` (pass `mood="success"` for rounds you complete).
 - **Tab bar:** three tabs, Home (`(tabs)/index`, today's path), Games (`(tabs)/games`, the full
-  library) and Dress up (`(tabs)/dress-up`), in a solid night pill, icon only (the open tab's icon fades
-  from grey to its colour in 200ms; no background highlight, no squeeze), plus the round Surprise (random game)
+  library) and Dress up (`(tabs)/dress-up`), in a solid night glass pill, icon only (the open tab's icon fades
+  from soft white to the player's buddy colour in 200ms, with a glowing dot beneath; no background
+  highlight, no squeeze), plus the round Surprise (random game)
   button. Profile (`/profile`) is a stack screen opened from the player's buddy at the top of Home
   (with the new-trophy badge); Trophies (`/awards`) and Settings (`/settings`) open from Profile. Tab
   screens stay mounted between visits: never key them on focus. Expo Router 58 passes custom `tabBar`

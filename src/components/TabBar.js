@@ -20,10 +20,9 @@ import { useGameStore } from "../store/useGameStore";
 import { auraColour } from "./onboarding/BuddyField";
 
 const TABS = {
-  // Each tab wears its own colour when open (bright enough to glow on the night bar).
-  index: { icon: "home", label: "Home", color: "#FF7AB8" },
-  games: { icon: "game-controller", label: "Games", color: "#7AA6FF" },
-  "dress-up": { icon: "shirt", label: "Dress up", color: "#B89BFF" },
+  index: { icon: "home", label: "Home" },
+  games: { icon: "game-controller", label: "Games" },
+  "dress-up": { icon: "shirt", label: "Dress up" },
 };
 
 const BAR_H = 64;
@@ -33,9 +32,10 @@ const MUTED = "rgba(255,255,255,0.42)"; // closed tabs: soft white on the glass
 const EASE = Easing.inOut(Easing.cubic);
 const FADE = { duration: 200, easing: EASE };
 
-/** Dark glass, like the game stages' HUD: a faint rim and a deep shadow lift it. */
+/** Night glass, like the shell's panels: a faint rim and a deep shadow lift it. */
 const surface = {
-  backgroundColor: "#1E1A46", // solid: content scrolling underneath must not show through
+  backgroundColor: "#1B1740", // solid: content scrolling underneath must not show through
+  overflow: "hidden",
   borderWidth: 1,
   borderColor: "rgba(255,255,255,0.12)",
   shadowColor: "#000000",
@@ -45,8 +45,11 @@ const surface = {
   elevation: 14,
 };
 
-/** One icon tab: the grey icon fades into a dark one when its screen is open. */
-function Tab({ name, focused, onPress }) {
+/**
+ * One icon tab: the soft white icon fades into the player's buddy colour when
+ * its screen is open, with a glowing dot beneath it.
+ */
+function Tab({ name, focused, onPress, glow }) {
   // One calm colour fade, timed with the screens' crossfade; no squeeze or pulse.
   const on = useSharedValue(focused ? 1 : 0);
   useEffect(() => {
@@ -71,8 +74,25 @@ function Tab({ name, focused, onPress }) {
           <Ionicons name={t.icon} size={27} color={MUTED} />
         </Animated.View>
         <Animated.View style={[{ position: "absolute" }, darkStyle]}>
-          <Ionicons name={t.icon} size={27} color={t.color} />
+          <Ionicons name={t.icon} size={27} color={glow} />
         </Animated.View>
+        <Animated.View
+          style={[
+            {
+              position: "absolute",
+              bottom: -4,
+              width: 5,
+              height: 5,
+              borderRadius: 3,
+              backgroundColor: glow,
+              shadowColor: glow,
+              shadowOpacity: 0.9,
+              shadowRadius: 6,
+              shadowOffset: { width: 0, height: 0 },
+            },
+            darkStyle,
+          ]}
+        />
       </View>
     </Pressable>
   );
@@ -161,12 +181,14 @@ function PlayButton() {
 }
 
 /**
- * Floating tab bar: a dark glass pill of icon tabs, with the round Surprise orb
- * beside it in the player's buddy colours. The open tab's icon takes its
- * screen's colour; the others stay soft white.
+ * Floating tab bar: a night glass pill of icon tabs, with the round Surprise orb
+ * beside it in the player's buddy colours. The open tab's icon glows in the
+ * buddy's colour with a dot beneath; the others stay soft white.
  */
 export default function TabBar({ state, emitter, navigateToTab }) {
   const insets = useSafeAreaInsets();
+  const avatar = useGameStore((s) => s.avatar);
+  const glow = auraColour(avatar); // the open tab lights up in the player's buddy colour
 
   const go = (route, index) => {
     // Expo Router 58 hands custom tab bars an `emitter` and `navigateToTab`
@@ -204,12 +226,32 @@ export default function TabBar({ state, emitter, navigateToTab }) {
           },
         ]}
       >
+        {/* A soft night gradient and a faint shine along the top edge, like the glass panels. */}
+        <LinearGradient
+          pointerEvents="none"
+          colors={["#272157", "#17133A"]}
+          start={{ x: 0, y: 0 }}
+          end={{ x: 0, y: 1 }}
+          style={{ position: "absolute", top: 0, bottom: 0, left: 0, right: 0 }}
+        />
+        <View
+          pointerEvents="none"
+          style={{
+            position: "absolute",
+            top: 0,
+            left: 24,
+            right: 24,
+            height: 1,
+            backgroundColor: "rgba(255,255,255,0.16)",
+          }}
+        />
         {state.routes.map((route, i) => (
           <Tab
             key={route.key}
             name={route.name}
             focused={state.index === i}
             onPress={() => go(route, i)}
+            glow={glow}
           />
         ))}
       </View>
