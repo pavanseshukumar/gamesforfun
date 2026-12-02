@@ -14,6 +14,7 @@ export const STAGES = {
   "tap-rush": { colors: ["#3B2472", "#1F1245"], light: "#FFB347" },
   memory: { colors: ["#213A8F", "#0F1A4A"], light: "#8FB8FF" },
   fusion: { colors: ["#0F5A4E", "#062B26"], light: "#6DECB9" },
+  "color-catch": { colors: ["#142A4A", "#08101F"], light: "#5FD4FF" },
   // Bounce Buddy draws its own sky over this (see its Sky backdrop).
   bounce: { colors: ["#1E1A55", "#070926"], light: "#FFB3CF" },
 };

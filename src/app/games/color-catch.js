@@ -1,35 +1,37 @@
+import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Platform, Text, View } from "react-native";
+import { Platform, StyleSheet, Text, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
   FadeIn,
+  FadeInDown,
   FadeOut,
   useAnimatedStyle,
   useFrameCallback,
   useSharedValue,
   withSequence,
   withTiming,
-  ZoomIn,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { PrimaryButton } from "../../components/Buttons";
 import { ChallengeGoal, ChallengeResult, LevelsButton } from "../../components/Challenge";
-import GameHeader from "../../components/GameHeader";
 import GameOverModal from "../../components/GameOverModal";
-import GradientScreen from "../../components/GradientScreen";
 import Mascot from "../../components/Mascot";
 import ScorePopup from "../../components/ScorePopup";
+import GameStage from "../../components/stage/GameStage";
+import { StageHeader, WARN } from "../../components/stage/StageHud";
 import { COLOR_CATCH_DEFAULTS } from "../../games/colorCatch/levels";
 import { getGame } from "../../games/registry";
 import useChallenge from "../../games/useChallenge";
 import { haptic } from "../../lib/haptics";
+import { DURATION as MOTION, settle } from "../../lib/motion";
 import { popFor, sfx } from "../../lib/sound";
-import { settle } from "../../lib/motion";
 import useTilt from "../../lib/useTilt";
 import { useGameStore } from "../../store/useGameStore";
-import { display } from "../../theme";
+import { cardShadow, display } from "../../theme";
 
 const GAME = getGame("color-catch");
 const COLORS = ["#FF4D6D", "#3F8CFF", "#2BD67B", "#FFB800"];
@@ -38,6 +40,7 @@ const POOL = 12; // max drops on screen at once
 const R = 17; // drop radius
 const BASKET_W = 104;
 const PLAYER_H = 118; // mascot + basket height
+const FLOOR = 14; // the lit floor strip Pom stands on
 const METRIC_UNITS = { score: "pts", catches: "catches", switches: "switches" };
 
 // Drop kinds
@@ -70,13 +73,16 @@ const freshSim = (w, h, cfg = COLOR_CATCH_DEFAULTS) => ({
   drops: freshDrops(),
 });
 
+/** A glowing drop (pointed corner up-left); power-ups are white/gold orbs with an icon. */
 function Drop({ i, sim }) {
   const style = useAnimatedStyle(() => {
     const d = sim.value.drops[i];
     const wobble = 1 + 0.08 * Math.sin(sim.value.t * 9 + i);
+    const fill = d.k === DROP ? COLORS[d.c] : d.k === STAR ? "#FFD84D" : "#FFFFFF";
     return {
       opacity: d.a ? 1 : 0,
-      backgroundColor: d.k === DROP ? COLORS[d.c] : d.k === STAR ? "#FFE14D" : "#FFFFFF",
+      backgroundColor: fill,
+      shadowColor: fill,
       transform: [
         { translateX: d.x - R },
         { translateY: d.y - R },
@@ -99,11 +105,10 @@ function Drop({ i, sim }) {
           borderTopLeftRadius: 3,
           alignItems: "center",
           justifyContent: "center",
-          shadowColor: "#1A1A40",
-          shadowOpacity: 0.18,
-          shadowRadius: 6,
-          shadowOffset: { width: 0, height: 4 },
-          elevation: 3,
+          shadowOpacity: 0.8,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 0 },
+          elevation: 6,
         },
         style,
       ]}
@@ -116,11 +121,15 @@ function Drop({ i, sim }) {
           width: 9,
           height: 6,
           borderRadius: 4,
-          backgroundColor: "rgba(255,255,255,0.65)",
+          backgroundColor: "rgba(255,255,255,0.7)",
         }}
       />
-      <Animated.Text style={[{ position: "absolute", fontSize: 18 }, starStyle]}>⭐</Animated.Text>
-      <Animated.Text style={[{ position: "absolute", fontSize: 18 }, clockStyle]}>⏳</Animated.Text>
+      <Animated.View style={[{ position: "absolute" }, starStyle]}>
+        <Ionicons name="star" size={17} color="#FFFFFF" />
+      </Animated.View>
+      <Animated.View style={[{ position: "absolute" }, clockStyle]}>
+        <Ionicons name="hourglass" size={16} color="#3F8CFF" />
+      </Animated.View>
     </Animated.View>
   );
 }
@@ -132,12 +141,15 @@ function Player({ sim, pulse, shield }) {
   const squash = useAnimatedStyle(() => ({
     transform: [{ scaleY: 1 - 0.12 * pulse.value }, { scaleX: 1 + 0.1 * pulse.value }],
   }));
-  const basket = useAnimatedStyle(() => ({ backgroundColor: COLORS[sim.value.target] }));
+  const basket = useAnimatedStyle(() => ({
+    backgroundColor: COLORS[sim.value.target],
+    shadowColor: COLORS[sim.value.target],
+  }));
   return (
     <Animated.View
       pointerEvents="none"
       style={[
-        { position: "absolute", bottom: 14, left: 0, width: BASKET_W, height: PLAYER_H },
+        { position: "absolute", bottom: FLOOR, left: 0, width: BASKET_W, height: PLAYER_H },
         style,
       ]}
     >
@@ -155,13 +167,32 @@ function Player({ sim, pulse, shield }) {
               borderTopRightRadius: 8,
               borderWidth: 3,
               borderColor: "#FFFFFF",
+              overflow: "hidden",
+              shadowOpacity: 0.7,
+              shadowRadius: 12,
+              shadowOffset: { width: 0, height: 0 },
+              elevation: 6,
             },
             basket,
           ]}
-        />
+        >
+          <View
+            style={{
+              position: "absolute",
+              top: 3,
+              left: 10,
+              right: 10,
+              height: 6,
+              borderRadius: 3,
+              backgroundColor: "rgba(255,255,255,0.45)",
+            }}
+          />
+        </Animated.View>
       </Animated.View>
       {shield && (
-        <View
+        <Animated.View
+          entering={FadeIn.duration(MOTION.base)}
+          exiting={FadeOut.duration(MOTION.base)}
           style={{
             position: "absolute",
             left: -10,
@@ -169,12 +200,145 @@ function Player({ sim, pulse, shield }) {
             width: BASKET_W + 20,
             height: PLAYER_H + 10,
             borderRadius: 60,
-            borderWidth: 3,
-            borderColor: "#FFE14D",
-            backgroundColor: "rgba(255,225,77,0.15)",
+            borderWidth: 2.5,
+            borderColor: "#FFD84D",
+            backgroundColor: "rgba(255,216,77,0.14)",
           }}
         />
       )}
+    </Animated.View>
+  );
+}
+
+/** The colour to catch, the one coming next, and the hearts/clock. */
+function TargetRow({ target, warning, lives, maxLives, secondsLeft, slow }) {
+  return (
+    <View className="mt-1.5 flex-row items-center justify-between px-4">
+      <View className="flex-row items-center">
+        <View className="flex-row items-center rounded-full bg-white/10 py-1 pl-1 pr-3">
+          <View
+            style={{
+              width: 24,
+              height: 24,
+              borderRadius: 12,
+              backgroundColor: COLORS[target],
+              borderWidth: 2,
+              borderColor: "rgba(255,255,255,0.85)",
+              shadowColor: COLORS[target],
+              shadowOpacity: 0.8,
+              shadowRadius: 8,
+              shadowOffset: { width: 0, height: 0 },
+              elevation: 4,
+            }}
+          />
+          <Text className="ml-2 font-body-black text-sm text-white">Catch {NAMES[target]}</Text>
+        </View>
+        {warning != null && (
+          <Animated.View
+            key={warning}
+            entering={FadeIn.duration(MOTION.base)}
+            exiting={FadeOut.duration(MOTION.fast)}
+          >
+            <View className="ml-1.5 flex-row items-center rounded-full bg-[#FFD84D] px-2.5 py-1">
+              <Text className="font-body-black text-xs text-ink">Next</Text>
+              <View
+                style={{
+                  marginLeft: 6,
+                  width: 14,
+                  height: 14,
+                  borderRadius: 7,
+                  backgroundColor: COLORS[warning],
+                }}
+              />
+            </View>
+          </Animated.View>
+        )}
+        {slow && (
+          <Animated.View entering={FadeIn.duration(MOTION.base)} exiting={FadeOut}>
+            <View className="ml-1.5 flex-row items-center rounded-full bg-white/10 px-2 py-1">
+              <Ionicons name="hourglass" size={12} color="#8FB8FF" />
+              <Text className="ml-1 font-body-black text-xs text-white">Slow</Text>
+            </View>
+          </Animated.View>
+        )}
+      </View>
+      <View className="flex-row items-center">
+        {secondsLeft != null && (
+          <Text
+            className="mr-2 font-body-black text-sm"
+            style={{ color: secondsLeft <= 5 ? WARN : "#FFFFFF" }}
+          >
+            {secondsLeft}s
+          </Text>
+        )}
+        {Array.from({ length: maxLives }, (_, i) => (
+          <Ionicons
+            key={i}
+            name="heart"
+            size={18}
+            color={i < lives ? "#FF4D6D" : "rgba(255,255,255,0.18)"}
+            style={{ marginLeft: 2 }}
+          />
+        ))}
+      </View>
+    </View>
+  );
+}
+
+function StartCard({ challenge, cfg, controlHint, onStart }) {
+  return (
+    <Animated.View
+      entering={FadeInDown.duration(MOTION.slow)}
+      style={{ width: "100%", maxWidth: 330 }}
+    >
+      <View style={{ alignItems: "center", zIndex: 1, marginBottom: -34 }}>
+        <Mascot variant={GAME.mascot} size={110} mood="cheer" />
+      </View>
+      <View style={cardShadow} className="items-center rounded-[28px] bg-white px-5 pb-5 pt-9">
+        <Text style={display(32)}>Color Catch</Text>
+        {challenge.level ? (
+          <ChallengeGoal level={challenge.level} n={challenge.n} />
+        ) : (
+          <>
+            <Text className="mt-1 text-center font-body-semi text-sm leading-5 text-ink-soft">
+              Catch only the colour shown up top.{"\n"}It changes every {cfg.switchEvery}s, and a
+              wrong one costs a heart.
+            </Text>
+            <View className="mt-4 w-full flex-row justify-around">
+              <View className="flex-row items-center">
+                <View className="h-6 w-6 items-center justify-center rounded-full bg-[#FFD84D]">
+                  <Ionicons name="star" size={13} color="#FFFFFF" />
+                </View>
+                <Text className="ml-1.5 font-body-bold text-[13px] text-ink">Shield</Text>
+              </View>
+              <View className="flex-row items-center">
+                <View className="h-6 w-6 items-center justify-center rounded-full bg-[#EAF2FF]">
+                  <Ionicons name="hourglass" size={13} color="#3F8CFF" />
+                </View>
+                <Text className="ml-1.5 font-body-bold text-[13px] text-ink">Slow-mo</Text>
+              </View>
+            </View>
+          </>
+        )}
+        <View className="mt-3 flex-row items-center rounded-full bg-[#F3F1F8] px-3.5 py-1.5">
+          <Ionicons name="phone-portrait-outline" size={14} color="#1A1A40" />
+          <Text className="ml-1.5 font-body-bold text-xs text-ink">{controlHint}</Text>
+        </View>
+        <PrimaryButton
+          title="Start"
+          icon="color-palette"
+          onPress={onStart}
+          style={{ marginTop: 16 }}
+        />
+        {!challenge.level && (
+          <LevelsButton
+            gameId={GAME.id}
+            count={challenge.count}
+            onPress={challenge.openLevels}
+            style={{ marginTop: 10 }}
+          />
+        )}
+      </View>
     </Animated.View>
   );
 }
@@ -229,6 +393,10 @@ function ColorCatch() {
   });
   const roundTimer = useRef(null);
   const [secondsLeft, setSecondsLeft] = useState(null);
+  const deadline = useRef(0);
+  const clockLeft = useRef(null); // ms left on a paused round clock
+  const pausedRef = useRef(false);
+  const [paused, setPaused] = useState(false);
 
   useEffect(() => {
     tiltOn.set(useTiltNow);
@@ -357,7 +525,7 @@ function ColorCatch() {
   useEffect(() => () => clearTimeout(roundTimer.current), []);
 
   // Visible countdown for timed levels.
-  const timed = cfg.duration > 0 && phase === "playing";
+  const timed = cfg.duration > 0 && phase === "playing" && !paused;
   useEffect(() => {
     if (!timed) return undefined;
     const id = setInterval(() => setSecondsLeft((t) => Math.max(0, (t ?? 0) - 1)), 1000);
@@ -388,7 +556,7 @@ function ColorCatch() {
           r.score += 3;
           haptic.success();
           sfx("powerup");
-          addPopup(b, "+3 🛡", "#FFB800");
+          addPopup(b, "+3", "#FFD84D");
         } else if (kind === CLOCK) {
           sim.modify((s) => {
             "worklet";
@@ -476,8 +644,39 @@ function ColorCatch() {
     // Timed levels end when the clock runs out (hearts still apply).
     clearTimeout(roundTimer.current);
     setSecondsLeft(cfg.duration > 0 ? cfg.duration : null);
-    if (cfg.duration > 0) roundTimer.current = setTimeout(() => endGame(), cfg.duration * 1000);
+    if (cfg.duration > 0) {
+      deadline.current = Date.now() + cfg.duration * 1000;
+      roundTimer.current = setTimeout(endGame, cfg.duration * 1000);
+    }
   };
+
+  // "Leave the game?" freezes the rain, and a timed round's clock, until you stay.
+  const onExitAsk = useCallback(
+    (asking) => {
+      if (asking) {
+        if (phase !== "playing") return;
+        pausedRef.current = true;
+        setPaused(true);
+        loop.setActive(false);
+        if (cfg.duration > 0) {
+          clearTimeout(roundTimer.current);
+          clockLeft.current = Math.max(0, deadline.current - Date.now());
+        }
+        return;
+      }
+      if (!pausedRef.current) return;
+      pausedRef.current = false;
+      setPaused(false);
+      loop.setActive(true);
+      if (clockLeft.current != null) {
+        const left = clockLeft.current;
+        clockLeft.current = null;
+        deadline.current = Date.now() + left;
+        roundTimer.current = setTimeout(endGame, left);
+      }
+    },
+    [cfg.duration, endGame, loop, phase],
+  );
 
   // Arrow keys on web.
   useEffect(() => {
@@ -511,54 +710,23 @@ function ColorCatch() {
     mode === "drag" || tiltAvailable === false ? "Drag to move Pom" : "Tilt your phone to move Pom";
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
+    <GameStage theme={GAME.id} onExitAsk={onExitAsk}>
+      <StageHeader
         title={challenge.level ? `Level ${challenge.n}` : GAME.title}
-        score={score}
+        value={score}
         best={challenge.level ? challenge.bestLabel : best}
       />
-
-      {/* Target banner */}
-      <View className="mt-4 flex-row items-center justify-between px-5">
-        <View className="flex-row items-center rounded-full bg-white px-2 py-1.5">
-          <View
-            style={{ width: 26, height: 26, borderRadius: 13, backgroundColor: COLORS[target] }}
-          />
-          <Text className="ml-2 mr-2 font-body-black text-sm text-ink">Catch {NAMES[target]}</Text>
-          {warning != null && (
-            <Animated.View key={warning} entering={ZoomIn} exiting={FadeOut}>
-              <View className="flex-row items-center rounded-full bg-ink px-2.5 py-1">
-                <Text className="font-body-black text-xs text-white">Next</Text>
-                <View
-                  style={{
-                    marginLeft: 6,
-                    width: 14,
-                    height: 14,
-                    borderRadius: 7,
-                    backgroundColor: COLORS[warning],
-                  }}
-                />
-              </View>
-            </Animated.View>
-          )}
-        </View>
-        <View className="flex-row gap-1">
-          {secondsLeft != null && phase === "playing" && (
-            <Text className="mr-2 font-body-black text-sm text-ink">⏱ {secondsLeft}s</Text>
-          )}
-          {Array.from({ length: LIVES }, (_, i) => (
-            <Text key={i} style={{ fontSize: 20, opacity: i < lives ? 1 : 0.25 }}>
-              ❤️
-            </Text>
-          ))}
-        </View>
-      </View>
-      {slow && (
-        <Text className="mt-1 text-center font-body-black text-xs text-[#3F8CFF]">⏳ Slow-mo!</Text>
-      )}
+      <TargetRow
+        target={target}
+        warning={warning}
+        lives={lives}
+        maxLives={LIVES}
+        secondsLeft={phase === "playing" ? secondsLeft : null}
+        slow={slow}
+      />
 
       <GestureDetector gesture={drag}>
-        <Animated.View style={[{ flex: 1, margin: 20, marginTop: 12 }, fieldStyle]}>
+        <Animated.View style={[{ flex: 1, marginTop: 8 }, fieldStyle]}>
           <View
             onLayout={(e) => {
               const { width, height } = e.nativeEvent.layout;
@@ -570,82 +738,51 @@ function ColorCatch() {
                 return s;
               });
             }}
-            style={{
-              flex: 1,
-              borderRadius: 32,
-              backgroundColor: "rgba(255,255,255,0.45)",
-              borderWidth: 2,
-              borderColor: "rgba(255,255,255,0.9)",
-              overflow: "hidden",
-            }}
+            style={{ flex: 1, overflow: "hidden" }}
           >
+            {/* The lit floor Pom stands on. */}
+            <LinearGradient
+              colors={["rgba(255,143,176,0)", "rgba(255,143,176,0.22)"]}
+              style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 120 }}
+            />
+            <View
+              style={{
+                position: "absolute",
+                left: 16,
+                right: 16,
+                bottom: FLOOR - 2,
+                height: 2,
+                borderRadius: 1,
+                backgroundColor: "rgba(255,255,255,0.35)",
+              }}
+            />
+
             {Array.from({ length: POOL }, (_, i) => (
               <Drop key={i} i={i} sim={sim} />
             ))}
             <Player sim={sim} pulse={pulse} shield={shield} />
             {popups.map((p) => (
-              <ScorePopup key={p.id} {...p} />
+              <ScorePopup key={p.id} {...p} textColor="#FFFFFF" />
             ))}
             <Animated.View
               pointerEvents="none"
-              style={[
-                {
-                  position: "absolute",
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  backgroundColor: "#FF4D6D",
-                },
-                flashStyle,
-              ]}
+              style={[StyleSheet.absoluteFill, { backgroundColor: "#FF4D6D" }, flashStyle]}
             />
 
             {phase === "ready" && (
               <Animated.View
-                entering={FadeIn}
-                exiting={FadeOut}
-                style={{
-                  position: "absolute",
-                  top: 0,
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  padding: 24,
-                  backgroundColor: "rgba(255,245,239,0.85)",
-                }}
+                exiting={FadeOut.duration(MOTION.base)}
+                style={[
+                  StyleSheet.absoluteFill,
+                  { alignItems: "center", justifyContent: "center", padding: 24 },
+                ]}
               >
-                <Animated.View entering={ZoomIn}>
-                  <Mascot variant={GAME.mascot} size={130} mood="cheer" />
-                </Animated.View>
-                <Text style={[display(44), { marginTop: 6 }]}>Color Catch</Text>
-                {challenge.level ? (
-                  <ChallengeGoal level={challenge.level} n={challenge.n} />
-                ) : (
-                  <Text className="mt-2 text-center font-body-semi text-sm leading-5 text-ink-soft">
-                    Catch only the colour shown up top.{"\n"}Wrong colour costs a ❤️ · it changes
-                    every {cfg.switchEvery}s.{"\n"}⭐ = shield · ⏳ = slow-mo
-                  </Text>
-                )}
-                <View className="mt-3 rounded-full bg-white px-4 py-2">
-                  <Text className="font-body-bold text-xs text-ink">📱 {controlHint}</Text>
-                </View>
-                <PrimaryButton
-                  title="Start"
-                  icon="color-palette"
-                  onPress={start}
-                  style={{ marginTop: 18 }}
+                <StartCard
+                  challenge={challenge}
+                  cfg={cfg}
+                  controlHint={controlHint}
+                  onStart={start}
                 />
-                {!challenge.level && (
-                  <LevelsButton
-                    gameId={GAME.id}
-                    count={challenge.count}
-                    onPress={challenge.openLevels}
-                    style={{ marginTop: 10 }}
-                  />
-                )}
               </Animated.View>
             )}
           </View>
@@ -675,6 +812,6 @@ function ColorCatch() {
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }
