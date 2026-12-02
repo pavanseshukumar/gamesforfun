@@ -34,7 +34,7 @@ const BACK_ACTIONS = new Set(["GO_BACK", "POP"]);
  * when the prompt opens and when the player chooses to stay, so a real-time
  * game can pause behind it.
  */
-export function useExitConfirm({ onAsk, theme } = {}) {
+export function useExitConfirm({ onAsk, theme, active = true } = {}) {
   const navigation = useNavigation();
   const pending = useRef(null);
   const [asking, setAsking] = useState(false);
@@ -45,7 +45,8 @@ export function useExitConfirm({ onAsk, theme } = {}) {
   // Set once leaving is allowed: the guard switches off, then the held action runs.
   const [leaving, setLeaving] = useState(null);
 
-  usePreventRemove(leaving == null, ({ data }) => {
+  // `active: false` (e.g. before a round has started) lets back leave without asking.
+  usePreventRemove(leaving == null && active, ({ data }) => {
     if (openResults > 0 || !BACK_ACTIONS.has(data.action.type)) {
       setLeaving(data.action);
       return;

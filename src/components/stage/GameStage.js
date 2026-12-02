@@ -38,11 +38,12 @@ export function StageBackdrop({ theme, children }) {
  * look, replacing GradientScreen + GameHeader). Handles safe areas, the light
  * status bar and the "Leave the game?" prompt; `onExitAsk(asking)` lets a
  * real-time game pause behind that prompt. `backdrop` adds layers (e.g. a
- * frenzy glow) above the floor and below the game.
+ * frenzy glow) above the floor and below the game. `confirmExit` is false
+ * until a round is under way, so backing out of a start card never asks.
  */
-export default function GameStage({ theme, onExitAsk, backdrop, children }) {
+export default function GameStage({ theme, onExitAsk, confirmExit = true, backdrop, children }) {
   const insets = useSafeAreaInsets();
-  const exitPrompt = useExitConfirm({ onAsk: onExitAsk, theme });
+  const exitPrompt = useExitConfirm({ onAsk: onExitAsk, theme, active: confirmExit });
   return (
     <View
       style={{

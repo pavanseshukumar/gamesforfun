@@ -591,7 +591,7 @@ function Memory() {
   }, [matchedCount, PAIRS, pairsBar]);
 
   return (
-    <GameStage theme={GAME.id} onExitAsk={setPaused}>
+    <GameStage theme={GAME.id} confirmExit={started} onExitAsk={setPaused}>
       <StageHeader
         title={challenge.level ? `Level ${challenge.n} · moves` : "Moves"}
         value={moves}

@@ -581,7 +581,12 @@ function BounceBuddy() {
   }, [secondsLeft, cfg.timeLimit, clock]);
 
   return (
-    <GameStage theme={GAME.id} onExitAsk={onExitAsk} backdrop={<Sky dusk={dusk} night={night} />}>
+    <GameStage
+      theme={GAME.id}
+      confirmExit={phase !== "ready"}
+      onExitAsk={onExitAsk}
+      backdrop={<Sky dusk={dusk} night={night} />}
+    >
       <StageHeader
         title={challenge.level ? `Level ${challenge.n}` : GAME.title}
         value={score}

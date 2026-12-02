@@ -379,7 +379,7 @@ function WordPop() {
   const secs = Math.ceil(timeLeft / 1000);
 
   return (
-    <GameStage theme={GAME.id} onExitAsk={onExitAsk}>
+    <GameStage theme={GAME.id} confirmExit={phase !== "ready"} onExitAsk={onExitAsk}>
       <StageHeader
         title={challenge.level ? `Level ${challenge.n}` : GAME.title}
         value={score}

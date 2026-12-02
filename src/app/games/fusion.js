@@ -314,7 +314,7 @@ function Fusion() {
   }, [top, target, climb]);
 
   return (
-    <GameStage theme={GAME.id}>
+    <GameStage theme={GAME.id} confirmExit={moves > 0}>
       <StageHeader
         title={challenge.level ? `Level ${challenge.n}` : GAME.title}
         value={score}

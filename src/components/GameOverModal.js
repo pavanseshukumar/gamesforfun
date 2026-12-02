@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { useEffect } from "react";
@@ -10,6 +11,8 @@ import { GhostButton, PrimaryButton } from "./Buttons";
 import Confetti from "./Confetti";
 import { useRoundOver } from "./ExitConfirm";
 import Mascot from "./Mascot";
+import { AccentButton, GlassButton } from "./stage/StageCard";
+import { STAGES } from "./stage/stages";
 
 /**
  * Overlay shown when a round ends. Mount it conditionally; it animates itself
@@ -30,6 +33,10 @@ export default function GameOverModal({
   mood = "fail", // "success" for rounds you complete (puzzles), "fail" for game overs
 }) {
   const { isNewBest, xpGained, levelUp } = result;
+  // Redesigned (stage) games get the card in their own colours.
+  const stage = STAGES[game.id];
+  const goBack =
+    onSecondary ?? (() => (router.canGoBack() ? router.back() : router.replace("/games")));
   useRoundOver(); // the round is over: going back no longer asks first
 
   // One jingle per round: fanfare for a record, sparkle for a finish, a gentle
@@ -61,68 +68,154 @@ export default function GameOverModal({
         <View style={{ alignItems: "center", marginBottom: -54, zIndex: 2 }}>
           <Mascot variant={game.mascot} size={130} mood={isNewBest ? "cheer" : "wow"} />
         </View>
-        <View className="overflow-hidden rounded-[36px] bg-white">
-          <LinearGradient
-            colors={game.colors}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={{ height: 64 }}
-          />
-          <View className="items-center px-6 pb-6 pt-4">
-            <Text style={[display(40), { textAlign: "center" }]}>{title}</Text>
-
-            {isNewBest && (
-              <Animated.View entering={ZoomIn.delay(250)}>
-                <View className="mt-1 rounded-full bg-ink px-4 py-1">
-                  <Text className="font-body-black text-xs uppercase tracking-[2px] text-sun">
-                    New best!
+        {stage ? (
+          <View
+            style={{
+              borderRadius: 36,
+              overflow: "hidden",
+              borderWidth: 1,
+              borderColor: "rgba(255,255,255,0.16)",
+              shadowColor: "#000000",
+              shadowOpacity: 0.35,
+              shadowRadius: 24,
+              shadowOffset: { width: 0, height: 12 },
+              elevation: 12,
+            }}
+          >
+            <LinearGradient
+              colors={stage.card}
+              start={{ x: 0.2, y: 0 }}
+              end={{ x: 0.8, y: 1 }}
+              style={{
+                alignItems: "center",
+                paddingHorizontal: 20,
+                paddingBottom: 20,
+                paddingTop: 60,
+              }}
+            >
+              <Text style={[display(34), { color: "#FFFFFF", textAlign: "center" }]}>{title}</Text>
+              {isNewBest && (
+                <Animated.View entering={ZoomIn.delay(250)}>
+                  <View
+                    className="mt-1 rounded-full px-4 py-1"
+                    style={{ backgroundColor: stage.accent }}
+                  >
+                    <Text className="font-body-black text-xs uppercase tracking-[2px] text-ink">
+                      New best!
+                    </Text>
+                  </View>
+                </Animated.View>
+              )}
+              {/* The score panel stays white so each game's detail line reads as written. */}
+              <View className="mt-3 w-full items-center rounded-3xl bg-white px-4 pb-4 pt-2">
+                <Text style={display(64)}>{score}</Text>
+                <Text className="-mt-1 font-body-bold text-sm uppercase tracking-[3px] text-ink-mute">
+                  {game.unit}
+                </Text>
+                {best != null && !isNewBest && (
+                  <Text className="mt-1 font-body-semi text-sm text-ink-mute">
+                    Best: {best} {game.unit}
                   </Text>
+                )}
+                {extra}
+              </View>
+              {(xpGained > 0 || levelUp) && (
+                <Animated.View entering={FadeInUp.delay(350)}>
+                  <View className="mt-3 flex-row gap-2">
+                    {xpGained > 0 && (
+                      <View className="flex-row items-center rounded-full bg-white/10 px-3.5 py-1.5">
+                        <Ionicons name="star" size={13} color="#FFD84D" />
+                        <Text className="ml-1 font-body-black text-sm text-white">
+                          +{xpGained} XP
+                        </Text>
+                      </View>
+                    )}
+                    {levelUp && (
+                      <View className="flex-row items-center rounded-full bg-white/10 px-3.5 py-1.5">
+                        <Ionicons name="arrow-up-circle" size={14} color="#8BE04E" />
+                        <Text className="ml-1 font-body-black text-sm text-white">
+                          Level {levelUp}!
+                        </Text>
+                      </View>
+                    )}
+                  </View>
+                </Animated.View>
+              )}
+              <AccentButton
+                theme={game.id}
+                title={primaryLabel}
+                icon={primaryIcon}
+                onPress={onPlayAgain}
+                style={{ alignSelf: "stretch", marginTop: 18 }}
+              />
+              <GlassButton
+                title={secondaryLabel}
+                onPress={goBack}
+                style={{ alignSelf: "stretch", marginTop: 10 }}
+              />
+            </LinearGradient>
+          </View>
+        ) : (
+          <View className="overflow-hidden rounded-[36px] bg-white">
+            <LinearGradient
+              colors={game.colors}
+              start={{ x: 0, y: 0 }}
+              end={{ x: 1, y: 1 }}
+              style={{ height: 64 }}
+            />
+            <View className="items-center px-6 pb-6 pt-4">
+              <Text style={[display(40), { textAlign: "center" }]}>{title}</Text>
+
+              {isNewBest && (
+                <Animated.View entering={ZoomIn.delay(250)}>
+                  <View className="mt-1 rounded-full bg-ink px-4 py-1">
+                    <Text className="font-body-black text-xs uppercase tracking-[2px] text-sun">
+                      New best!
+                    </Text>
+                  </View>
+                </Animated.View>
+              )}
+
+              <Text style={[display(72), { marginTop: 4 }]}>{score}</Text>
+              <Text className="-mt-1 font-body-bold text-sm uppercase tracking-[3px] text-ink-mute">
+                {game.unit}
+              </Text>
+              {best != null && !isNewBest && (
+                <Text className="mt-1 font-body-semi text-sm text-ink-mute">
+                  Best: {best} {game.unit}
+                </Text>
+              )}
+              {extra}
+
+              <Animated.View entering={FadeInUp.delay(350)}>
+                <View className="mt-4 flex-row gap-2">
+                  {xpGained > 0 && (
+                    <View className="rounded-full bg-[#FFF3C4] px-4 py-1.5">
+                      <Text className="font-body-black text-sm text-ink">+{xpGained} XP</Text>
+                    </View>
+                  )}
+                  {levelUp && (
+                    <View className="rounded-full bg-[#DDF8C8] px-4 py-1.5">
+                      <Text className="font-body-black text-sm text-ink">⬆ Level {levelUp}!</Text>
+                    </View>
+                  )}
                 </View>
               </Animated.View>
-            )}
 
-            <Text style={[display(72), { marginTop: 4 }]}>{score}</Text>
-            <Text className="-mt-1 font-body-bold text-sm uppercase tracking-[3px] text-ink-mute">
-              {game.unit}
-            </Text>
-            {best != null && !isNewBest && (
-              <Text className="mt-1 font-body-semi text-sm text-ink-mute">
-                Best: {best} {game.unit}
-              </Text>
-            )}
-            {extra}
-
-            <Animated.View entering={FadeInUp.delay(350)}>
-              <View className="mt-4 flex-row gap-2">
-                {xpGained > 0 && (
-                  <View className="rounded-full bg-[#FFF3C4] px-4 py-1.5">
-                    <Text className="font-body-black text-sm text-ink">⭐ +{xpGained} XP</Text>
-                  </View>
-                )}
-                {levelUp && (
-                  <View className="rounded-full bg-[#DDF8C8] px-4 py-1.5">
-                    <Text className="font-body-black text-sm text-ink">⬆ Level {levelUp}!</Text>
-                  </View>
-                )}
-              </View>
-            </Animated.View>
-
-            <PrimaryButton
-              title={primaryLabel}
-              icon={primaryIcon}
-              onPress={onPlayAgain}
-              style={{ alignSelf: "stretch", marginTop: 22 }}
-            />
-            <GhostButton
-              title={secondaryLabel}
-              onPress={
-                onSecondary ??
-                (() => (router.canGoBack() ? router.back() : router.replace("/games")))
-              }
-              style={{ alignSelf: "stretch", marginTop: 10 }}
-            />
+              <PrimaryButton
+                title={primaryLabel}
+                icon={primaryIcon}
+                onPress={onPlayAgain}
+                style={{ alignSelf: "stretch", marginTop: 22 }}
+              />
+              <GhostButton
+                title={secondaryLabel}
+                onPress={goBack}
+                style={{ alignSelf: "stretch", marginTop: 10 }}
+              />
+            </View>
           </View>
-        </View>
+        )}
       </Animated.View>
     </Animated.View>
   );

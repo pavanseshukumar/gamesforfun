@@ -722,7 +722,12 @@ function TapRush() {
   const fieldStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
 
   return (
-    <GameStage theme={GAME.id} onExitAsk={onExitAsk} backdrop={<FrenzyGlow glow={glow} />}>
+    <GameStage
+      theme={GAME.id}
+      confirmExit={phase !== "ready"}
+      onExitAsk={onExitAsk}
+      backdrop={<FrenzyGlow glow={glow} />}
+    >
       <StageHeader
         title={challenge.level ? `Level ${challenge.n}` : GAME.title}
         value={score}

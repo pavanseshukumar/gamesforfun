@@ -671,7 +671,7 @@ function ColorCatch() {
     mode === "drag" || tiltAvailable === false ? "Drag to move Pom" : "Tilt your phone to move Pom";
 
   return (
-    <GameStage theme={GAME.id} onExitAsk={onExitAsk}>
+    <GameStage theme={GAME.id} confirmExit={phase !== "ready"} onExitAsk={onExitAsk}>
       <StageHeader
         title={challenge.level ? `Level ${challenge.n}` : GAME.title}
         value={score}
