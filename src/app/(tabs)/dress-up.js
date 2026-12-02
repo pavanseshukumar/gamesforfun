@@ -10,25 +10,32 @@ import Animated, {
   useSharedValue,
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Svg, { Defs, Ellipse, RadialGradient, Stop } from "react-native-svg";
 
-import { IconButton } from "../../components/Buttons";
+import { GLASS, MUTED } from "../../components/BuddyPage";
 import Swatch from "../../components/dressup/Swatch";
 import Mascot, { MASCOTS } from "../../components/Mascot";
-import BuddyField, { BUDDY_ORDER, TAGLINES, toneFor } from "../../components/onboarding/BuddyField";
+import BuddyField, {
+  auraColour,
+  BUDDY_ORDER,
+  TAGLINES,
+} from "../../components/onboarding/BuddyField";
 import PressableScale from "../../components/PressableScale";
+import { StageButton } from "../../components/stage/StageHud";
 import useOutfit from "../../games/useOutfit";
 import { isUnlocked, itemById, ITEMS, needText, progressTo, SLOTS } from "../../games/wardrobe";
 import { haptic } from "../../lib/haptics";
 import { DURATION, settle } from "../../lib/motion";
 import { sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
-import { cardShadow, display, INK } from "../../theme";
+import { display, INK } from "../../theme";
 
 const GAP = 10;
 const LAST = BUDDY_ORDER.length - 1;
 const TRY_ON_MS = 2600; // how long a locked item stays on for a look
+const GOLD = "#FFD84D";
 
-/** A worn item as a white chip; tapping it takes the item off. */
+/** A worn item as a glass chip; tapping it takes the item off. */
 function WornChip({ item, onRemove }) {
   return (
     <PressableScale
@@ -37,12 +44,15 @@ function WornChip({ item, onRemove }) {
       accessibilityLabel={`Take off ${item.name}`}
     >
       <View
-        style={cardShadow}
-        className="flex-row items-center rounded-full bg-white py-1.5 pl-3 pr-2"
+        style={{ ...GLASS, borderRadius: 999 }}
+        className="flex-row items-center py-1.5 pl-3 pr-2"
       >
-        <Text className="font-body-bold text-xs text-ink">{item.name}</Text>
-        <View className="ml-1.5 h-5 w-5 items-center justify-center rounded-full bg-[#F1EEF6]">
-          <Ionicons name="close" size={12} color={INK} />
+        <Text className="font-body-bold text-xs text-white">{item.name}</Text>
+        <View
+          className="ml-1.5 h-5 w-5 items-center justify-center rounded-full"
+          style={{ backgroundColor: "rgba(255,255,255,0.14)" }}
+        >
+          <Ionicons name="close" size={12} color="#FFFFFF" />
         </View>
       </View>
     </PressableScale>
@@ -69,6 +79,39 @@ function Arrow({ dir, onPress, hidden }) {
         </View>
       </PressableScale>
     </View>
+  );
+}
+
+/**
+ * The glass podium each buddy stands on: a soft pool of the buddy's colour,
+ * a thin lit rim, and a small shadow under its feet. Drawn inside its own box
+ * so nothing is clipped at the stage's edge.
+ */
+function Podium({ size, colour, id }) {
+  const w = size * 1.5;
+  const h = size * 0.34;
+  return (
+    <Svg width={w} height={h} style={{ position: "absolute", bottom: 0 }} pointerEvents="none">
+      <Defs>
+        <RadialGradient id={`pod-${id}`} cx="50%" cy="50%" rx="50%" ry="50%">
+          <Stop offset="0" stopColor={colour} stopOpacity="0.45" />
+          <Stop offset="0.6" stopColor={colour} stopOpacity="0.14" />
+          <Stop offset="1" stopColor={colour} stopOpacity="0" />
+        </RadialGradient>
+      </Defs>
+      <Ellipse cx={w / 2} cy={h / 2} rx={w / 2} ry={h / 2} fill={`url(#pod-${id})`} />
+      <Ellipse
+        cx={w / 2}
+        cy={h / 2}
+        rx={size * 0.56}
+        ry={h * 0.3}
+        fill="rgba(255,255,255,0.06)"
+        stroke={colour}
+        strokeOpacity={0.7}
+        strokeWidth={1.5}
+      />
+      <Ellipse cx={w / 2} cy={h * 0.47} rx={size * 0.3} ry={h * 0.1} fill="rgba(0,0,0,0.28)" />
+    </Svg>
   );
 }
 
@@ -104,7 +147,6 @@ function BuddyPager({
     onIndex(next); // the stage glides there once the buddy changes
   };
   const key = BUDDY_ORDER[index];
-  const tone = toneFor(key);
   const stageH = size * 1.32;
 
   return (
@@ -147,30 +189,8 @@ function BuddyPager({
                 accessibilityElementsHidden={!here}
                 importantForAccessibility={here ? "auto" : "no-hide-descendants"}
               >
-                {/* the podium */}
-                <View
-                  style={{
-                    position: "absolute",
-                    bottom: 0,
-                    width: size * 1.2,
-                    height: size * 0.26,
-                    borderRadius: size,
-                    backgroundColor: "rgba(255,255,255,0.12)",
-                    borderWidth: 1.5,
-                    borderColor: "rgba(255,255,255,0.22)",
-                  }}
-                />
-                <View
-                  style={{
-                    position: "absolute",
-                    bottom: size * 0.07,
-                    width: size * 0.9,
-                    height: size * 0.11,
-                    borderRadius: size,
-                    backgroundColor: "rgba(0,0,0,0.3)",
-                  }}
-                />
-                <View style={{ marginBottom: size * 0.08 }}>
+                <Podium size={size} colour={auraColour(k)} id={k} />
+                <View style={{ marginBottom: size * 0.12 }}>
                   <Mascot
                     variant={k}
                     size={size}
@@ -189,7 +209,7 @@ function BuddyPager({
 
       <View style={{ alignItems: "center", paddingHorizontal: 24, marginTop: 8 }}>
         <Animated.View key={key} entering={FadeIn.duration(220)} style={{ alignItems: "center" }}>
-          <Text style={[display(40), { color: tone }]} accessibilityLiveRegion="polite">
+          <Text style={[display(40), { color: "#FFFFFF" }]} accessibilityLiveRegion="polite">
             {MASCOTS[key].name}
           </Text>
         </Animated.View>
@@ -201,13 +221,13 @@ function BuddyPager({
               exiting={FadeOut.duration(180)}
             >
               <View
-                style={cardShadow}
-                className="flex-row items-center rounded-2xl bg-ink px-4 py-2.5"
+                className="flex-row items-center px-4 py-2.5"
+                style={{ ...GLASS, borderRadius: 18, borderColor: "rgba(255,216,77,0.3)" }}
               >
-                <Ionicons name="lock-closed" size={14} color="#FFFFFF" />
+                <Ionicons name="lock-closed" size={14} color={GOLD} />
                 <View className="ml-2">
                   <Text className="font-body-black text-sm text-white">Trying on {trial.name}</Text>
-                  <Text className="font-body-semi text-xs text-white" style={{ opacity: 0.8 }}>
+                  <Text className="font-body-semi text-xs" style={{ color: MUTED }}>
                     Unlocks at {needText(trial.need)} · {Math.round(progressTo(trial, stats) * 100)}
                     % there
                   </Text>
@@ -215,10 +235,7 @@ function BuddyPager({
               </View>
             </Animated.View>
           ) : (
-            <Text
-              className="text-center font-body-semi text-base"
-              style={{ color: tone, opacity: 0.8 }}
-            >
+            <Text className="text-center font-body-semi text-base" style={{ color: MUTED }}>
               {TAGLINES[key]}
             </Text>
           )}
@@ -262,7 +279,7 @@ export default function DressUp() {
   // The stage pages through the cast; the field floods between buddy colours.
   const index = Math.max(0, BUDDY_ORDER.indexOf(avatar));
   const progress = useSharedValue(index);
-  const tone = toneFor(BUDDY_ORDER[index]);
+  const accent = auraColour(BUDDY_ORDER[index]);
 
   const endTrial = () => {
     clearTimeout(trialTimer.current);
@@ -311,22 +328,25 @@ export default function DressUp() {
       >
         <Animated.View entering={FadeInDown.duration(400)}>
           <View className="flex-row items-center justify-between px-5 pt-2">
-            <Text style={[display(44), { color: tone }]} accessibilityRole="header">
+            <Text style={[display(44), { color: "#FFFFFF" }]} accessibilityRole="header">
               Dress up
             </Text>
             <View className="flex-row items-center gap-2">
               <View
-                style={cardShadow}
-                className="flex-row items-center rounded-full bg-white px-3.5 py-2"
+                style={{ ...GLASS, borderRadius: 999 }}
+                className="flex-row items-center px-3.5 py-2"
                 accessibilityLabel={`${unlockedCount} of ${ITEMS.length} items unlocked`}
               >
-                <Ionicons name="shirt" size={15} color="#8A5CFF" />
-                <Text className="ml-1.5 font-body-black text-sm text-ink">
+                <Ionicons name="shirt" size={15} color={GOLD} />
+                <Text className="ml-1.5 font-body-black text-sm text-white">
                   {unlockedCount}
-                  <Text className="font-body-bold text-ink-mute"> / {ITEMS.length}</Text>
+                  <Text className="font-body-bold" style={{ color: MUTED }}>
+                    {" "}
+                    / {ITEMS.length}
+                  </Text>
                 </Text>
               </View>
-              <IconButton
+              <StageButton
                 icon="refresh"
                 label="Take everything off"
                 onPress={() => {
@@ -374,9 +394,8 @@ export default function DressUp() {
                 marginTop: 14,
                 padding: 14,
                 borderRadius: 34,
-                backgroundColor: "#FFFFFF",
+                ...GLASS,
               },
-              cardShadow,
             ]}
           >
             {/* Inline radii: NativeWind classes that change with state can drop on device. */}
@@ -385,7 +404,7 @@ export default function DressUp() {
                 flexDirection: "row",
                 padding: 5,
                 borderRadius: 999,
-                backgroundColor: "#F3EEFB",
+                backgroundColor: "rgba(0,0,0,0.22)",
               }}
             >
               {SLOTS.map((s) => {
@@ -413,16 +432,19 @@ export default function DressUp() {
                             left: 0,
                             right: 0,
                             borderRadius: 999,
-                            backgroundColor: INK,
+                            backgroundColor: "#FFFFFF",
                           }}
                         />
                       )}
-                      <Text className={`font-body-black text-sm ${on ? "text-white" : "text-ink"}`}>
+                      <Text
+                        className="font-body-black text-sm"
+                        style={{ color: on ? INK : "#FFFFFF" }}
+                      >
                         {s.label}
                       </Text>
                       <Text
-                        className={`font-body-bold text-[11px] ${on ? "text-white" : "text-ink-mute"}`}
-                        style={{ opacity: on ? 0.75 : 1 }}
+                        className="font-body-bold text-[11px]"
+                        style={{ color: on ? "rgba(20,20,20,0.6)" : MUTED }}
                       >
                         {open}/{all.length}
                       </Text>
@@ -450,6 +472,7 @@ export default function DressUp() {
                     unlocked={!item || isUnlocked(item, stats)}
                     progress={item ? progressTo(item, stats) : 1}
                     onPress={() => choose(item)}
+                    accent={accent}
                   />
                 </Animated.View>
               ))}
