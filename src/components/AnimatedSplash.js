@@ -1,3 +1,4 @@
+import { LinearGradient } from "expo-linear-gradient";
 import { useCallback, useEffect, useState } from "react";
 import { StyleSheet, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
@@ -8,146 +9,242 @@ import Animated, {
   withDelay,
   withTiming,
 } from "react-native-reanimated";
-import Svg, { Circle } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { createRng } from "../lib/random";
+import { MASCOTS } from "../games/buddies";
 import { settle } from "../lib/motion";
-import { display, FONTS } from "../theme";
+import { display, FONTS, INK } from "../theme";
 import { GOLD, MUTED } from "./BuddyPage";
 import Mascot from "./Mascot";
 import BuddyField, { BUDDY_ORDER } from "./onboarding/BuddyField";
 
 /** The longest the opening may hold the app back (if its animation never finishes). */
 export const SPLASH_MAX_MS = 4500;
-/** How long the whole cast stays on screen once the last buddy has joined. */
-const HOLD_MS = 450;
-const EXIT_MS = 420;
-/** The brand's own buddy: its colour is the glow at the centre of the ring. */
-export const SPLASH_BUDDY = "mochi";
 
-const STEP_MS = 70; // between one buddy joining the ring and the next
-const JOIN_MS = 520;
-const DRIFT = -0.5; // radians the ring turns while it settles
+const HOLD_MS = 600; // the finished picture stays this long before the app takes over
+const DROP_MS = 460;
+const STEP_MS = 90;
+const ARRIVE_MS = 680;
+const NEXT_BUDDY_MS = 240;
 
-/** Faint stars on the night, the same every launch. */
-const STARS = (() => {
-  const rng = createRng(7);
-  return Array.from({ length: 26 }, () => ({
-    x: rng(),
-    y: rng(),
-    r: 0.8 + rng() * 1.6,
-    o: 0.18 + rng() * 0.4,
-  }));
-})();
+/** PLAYZO as toy blocks, one per buddy colour (a rainbow), each set down a little crooked. */
+const BLOCKS = [
+  { letter: "P", buddy: "bun", tilt: -6 },
+  { letter: "L", buddy: "kit", tilt: 4 },
+  { letter: "A", buddy: "peep", tilt: -3 },
+  { letter: "Y", buddy: "rex", tilt: 5 },
+  { letter: "Z", buddy: "hoot", tilt: -4 },
+  { letter: "O", buddy: "mochi", tilt: 6 },
+];
+const ARRIVE_AT = 200 + BLOCKS.length * STEP_MS + DROP_MS - 80;
 
-/** Fades in while gliding up a little. */
-function useRise(delay, distance) {
-  const t = useSharedValue(0);
-  useEffect(() => {
-    t.set(withDelay(delay, settle(1, 600)));
-  }, [t, delay]);
-  return useAnimatedStyle(() => ({
-    opacity: t.value,
-    transform: [{ translateY: (1 - t.value) * distance }],
-  }));
-}
+/**
+ * How each buddy gets onto the blocks, picked at random every launch:
+ * drop: floats down from above; walk: strolls in along the top from one side;
+ * hop: one big arcing hop in from the side; roll: rolls in like a ball;
+ * sway: floats down, then rocks side to side as it settles.
+ */
+const ACTIONS = ["drop", "walk", "hop", "roll", "sway"];
+const MOODS = ["happy", "cheer", "wow"];
+/** Where the buddies stand, in block units (0 = over P, 5 = over O), by how many there are. */
+const SPOTS = { 1: [[1], [2.5], [4]], 2: [[1, 4]], 3: [[0.5, 2.5, 4.5]] };
 
-/** One buddy on the orbit: joins with a fade and grow, and rides the ring's drift. */
-function Orbiter({ k, i, count, cx, cy, radius, size, turn, onJoined }) {
-  const t = useSharedValue(0);
-  useEffect(() => {
-    // The last buddy reports when it has landed: startup work can stall the
-    // first frames, so the splash waits for the real animation, not a clock.
-    const landed = onJoined
-      ? (finished) => {
-          "worklet";
-          if (finished) scheduleOnRN(onJoined);
-        }
-      : undefined;
-    t.set(withDelay(200 + i * STEP_MS, settle(1, JOIN_MS, landed)));
-  }, [t, i, onJoined]);
-  const base = -Math.PI / 2 + (i / count) * Math.PI * 2;
-  const style = useAnimatedStyle(() => {
-    const a = base + turn.value;
-    // Each buddy slides in from a little further out as it appears.
-    const r = radius + (1 - t.value) * size * 0.5;
+const pick = (list) => list[Math.floor(Math.random() * list.length)];
+
+/** Today's cast for the splash: one to three different buddies, each with its own way in. */
+function castSplash() {
+  const count = pick([1, 2, 2, 3]);
+  const spots = pick(SPOTS[count]);
+  const pool = [...BUDDY_ORDER];
+  return spots.map((spot) => {
+    const buddy = pool.splice(Math.floor(Math.random() * pool.length), 1)[0];
+    const action = pick(ACTIONS);
     return {
-      opacity: t.value,
-      transform: [
-        { translateX: cx + Math.cos(a) * r - size / 2 },
-        { translateY: cy + Math.sin(a) * r - size * 0.55 },
-        { scale: 0.7 + 0.3 * t.value },
-      ],
+      buddy,
+      spot,
+      action,
+      // Walkers come in from their own end of the row (the middle one picks a side).
+      side: spot < 2.5 ? -1 : spot > 2.5 ? 1 : pick([-1, 1]),
+      mood: action === "walk" || action === "roll" ? "happy" : pick(MOODS),
     };
   });
+}
+
+/** One buddy arriving on top of the blocks; the last one reports when it has landed. */
+function Arrival({ buddy, spot, action, side, mood, i, size, gap, rowTop, width, onLanded }) {
+  const p = useSharedValue(0);
+  const rock = useSharedValue(0);
+  const b = Math.round(size * 1.6);
+  useEffect(() => {
+    const landed = onLanded
+      ? (finished) => {
+          "worklet";
+          if (finished) scheduleOnRN(onLanded);
+        }
+      : undefined;
+    p.set(withDelay(ARRIVE_AT + i * NEXT_BUDDY_MS, settle(1, ARRIVE_MS, landed)));
+    if (action === "sway") {
+      rock.set(
+        withDelay(
+          ARRIVE_AT + i * NEXT_BUDDY_MS + ARRIVE_MS - 150,
+          withTiming(1, { duration: 1400 }),
+        ),
+      );
+    }
+  }, [p, rock, i, action, onLanded]);
+
+  const style = useAnimatedStyle(() => {
+    const t = p.value;
+    const fade = Math.min(1, t * 3);
+    if (action === "walk") {
+      return { opacity: fade, transform: [{ translateX: (1 - t) * side * width * 0.75 }] };
+    }
+    if (action === "roll") {
+      return {
+        opacity: fade,
+        transform: [
+          { translateX: (1 - t) * side * width * 0.75 },
+          { rotate: `${(1 - t) * side * 360}deg` },
+        ],
+      };
+    }
+    if (action === "hop") {
+      return {
+        opacity: fade,
+        transform: [
+          { translateX: (1 - t) * side * width * 0.6 },
+          { translateY: -Math.sin(t * Math.PI) * b * 0.9 },
+        ],
+      };
+    }
+    // drop and sway float down; sway then rocks, easing to rest.
+    const tilt = action === "sway" ? Math.sin(rock.value * Math.PI * 4) * 9 * (1 - rock.value) : 0;
+    return {
+      opacity: Math.min(1, t * 2),
+      transform: [{ translateY: (1 - t) * -b * 0.8 }, { rotate: `${tilt}deg` }],
+    };
+  });
+
+  const x = width / 2 + (spot - (BLOCKS.length - 1) / 2) * (size + gap) - b / 2;
   return (
-    <Animated.View style={[{ position: "absolute", left: 0, top: 0 }, style]}>
-      <Mascot variant={k} size={size} mood="happy" animated={false} />
+    <View
+      pointerEvents="none"
+      // Feet resting on the blocks' top edge.
+      style={{ position: "absolute", left: x, top: rowTop + size * 0.12 - b * 1.1 }}
+    >
+      <Animated.View style={style}>
+        <Mascot variant={buddy} size={b} mood={mood} animated={false} />
+      </Animated.View>
+    </View>
+  );
+}
+
+/** One block: drops in from above and tips onto its angle as it lands. */
+function Block({ letter, buddy, tilt, i, size }) {
+  const t = useSharedValue(0);
+  useEffect(() => {
+    t.set(withDelay(200 + i * STEP_MS, settle(1, DROP_MS)));
+  }, [t, i]);
+  const style = useAnimatedStyle(() => ({
+    opacity: Math.min(1, t.value * 1.6),
+    transform: [{ translateY: (1 - t.value) * -size * 0.9 }, { rotate: `${tilt * t.value}deg` }],
+  }));
+  const m = MASCOTS[buddy];
+  return (
+    <Animated.View
+      style={[
+        {
+          width: size,
+          height: size,
+          borderRadius: size * 0.26,
+          shadowColor: "#000",
+          shadowOpacity: 0.35,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 6 },
+          elevation: 8,
+        },
+        style,
+      ]}
+    >
+      <LinearGradient
+        colors={[m.light, m.base]}
+        start={{ x: 0.2, y: 0 }}
+        end={{ x: 0.8, y: 1 }}
+        style={{
+          flex: 1,
+          borderRadius: size * 0.26,
+          alignItems: "center",
+          justifyContent: "center",
+          // A darker lip along the bottom makes each one read as a solid block.
+          borderBottomWidth: size * 0.08,
+          borderBottomColor: m.dark,
+        }}
+      >
+        <Text
+          style={[
+            display(Math.round(size * 0.62)),
+            { color: INK, marginTop: size * 0.06, includeFontPadding: false },
+          ]}
+        >
+          {letter}
+        </Text>
+      </LinearGradient>
     </Animated.View>
   );
 }
 
 /**
- * The opening: the whole cast gathers on a gold dotted orbit (the same dotted
- * trail as Home's quests) around the PLAYZO wordmark, under a night sky. The
- * ring drifts into place as each buddy joins, then everything fades into the app.
- * Tapping skips it.
+ * The opening: PLAYZO spelled in chunky toy blocks, one per buddy colour,
+ * dropping in one after another and settling a little crooked. The blocks are
+ * a stage: then one to three random buddies arrive on top of them, each in its
+ * own random way (see ACTIONS), so no two launches look alike. Once the last
+ * buddy has landed it hands over to the app (`onShown`); tapping skips it.
  */
 export default function AnimatedSplash({ done, onSkip, onShown }) {
   const { width, height } = useWindowDimensions();
   const [gone, setGone] = useState(false);
   const exit = useSharedValue(0);
-  const turn = useSharedValue(DRIFT);
-  const ring = useSharedValue(0);
+  const words = useSharedValue(0);
+  const [cast] = useState(castSplash);
 
-  const radius = Math.round(Math.min(width * 0.36, height * 0.2));
-  const size = Math.round(radius * 0.44);
-  const cx = width / 2;
-  const cy = Math.round(height * 0.46);
-  const wordSize = Math.min(48, Math.round(radius * 0.3));
+  const gap = 8;
+  const size = Math.round(Math.min(72, (width - 48 - gap * (BLOCKS.length - 1)) / BLOCKS.length));
+  const rowTop = Math.round(height * 0.52);
 
-  const wordStyle = useRise(520, 12);
-  const tagStyle = useRise(760, 10);
-
-  // Once the cast is complete, hold a beat, then tell the app it may take over.
-  const [joined, setJoined] = useState(false);
-  const onJoined = useCallback(() => setJoined(true), []);
+  // Once the last buddy has landed, hold a beat, then tell the app it may take over.
+  // (Startup work can stall the first frames, so this follows the animation, not a clock.)
+  const [landed, setLanded] = useState(false);
+  const onLanded = useCallback(() => setLanded(true), []);
   useEffect(() => {
-    if (!joined) return undefined;
+    if (!landed) return undefined;
     const id = setTimeout(() => onShown?.(), HOLD_MS);
     return () => clearTimeout(id);
-  }, [joined, onShown]);
+  }, [landed, onShown]);
 
   useEffect(() => {
-    turn.set(settle(0, 1500));
-    ring.set(settle(1, 700));
-  }, [turn, ring]);
+    words.set(withDelay(ARRIVE_AT + 200, settle(1, 520)));
+  }, [words]);
 
   useEffect(() => {
     if (!done) return undefined;
     exit.set(
       withTiming(1, {
-        duration: EXIT_MS,
+        duration: 400,
         easing: Easing.inOut(Easing.cubic),
         reduceMotion: ReduceMotion.System,
       }),
     );
-    const id = setTimeout(() => setGone(true), EXIT_MS + 30);
+    const id = setTimeout(() => setGone(true), 430);
     return () => clearTimeout(id);
   }, [done, exit]);
 
-  // On the way out the ring opens a little as it fades.
   const sceneStyle = useAnimatedStyle(() => ({ opacity: 1 - exit.value }));
-  const castStyle = useAnimatedStyle(() => ({ transform: [{ scale: 1 + exit.value * 0.08 }] }));
-  const orbitStyle = useAnimatedStyle(() => ({
-    opacity: ring.value,
-    transform: [{ scale: 0.92 + 0.08 * ring.value }],
+  const wordsStyle = useAnimatedStyle(() => ({
+    opacity: words.value,
+    transform: [{ translateY: (1 - words.value) * 10 }],
   }));
 
   if (gone) return null;
-
-  const box = radius * 2 + 8;
 
   return (
     <Animated.View
@@ -157,117 +254,78 @@ export default function AnimatedSplash({ done, onSkip, onShown }) {
       accessibilityLabel="Playzo is starting. Tap to skip."
       style={[StyleSheet.absoluteFill, { zIndex: 50 }, sceneStyle]}
     >
-      <BuddyField buddy={SPLASH_BUDDY} lightTop={`${Math.round((cy / height) * 100)}%`} lightIn>
-        <Svg width={width} height={height} style={StyleSheet.absoluteFill} pointerEvents="none">
-          {STARS.map((s, i) => (
-            <Circle
-              key={i}
-              cx={s.x * width}
-              cy={s.y * height}
-              r={s.r}
-              fill="#FFFFFF"
-              opacity={s.o}
-            />
-          ))}
-        </Svg>
-
-        <Animated.View style={[StyleSheet.absoluteFill, castStyle]}>
-          {/* The gold dotted orbit the cast stands on. */}
-          <Animated.View
-            style={[
-              {
-                position: "absolute",
-                left: cx - box / 2,
-                top: cy - box / 2,
-                width: box,
-                height: box,
-              },
-              orbitStyle,
-            ]}
-          >
-            <Svg width={box} height={box}>
-              <Circle
-                cx={box / 2}
-                cy={box / 2}
-                r={radius}
-                fill="none"
-                stroke={GOLD}
-                strokeOpacity={0.55}
-                strokeWidth={4}
-                strokeLinecap="round"
-                strokeDasharray="0 13"
-              />
-            </Svg>
-          </Animated.View>
-
-          {BUDDY_ORDER.map((k, i) => (
-            <Orbiter
-              key={k}
-              k={k}
-              i={i}
-              count={BUDDY_ORDER.length}
-              cx={cx}
-              cy={cy}
-              radius={radius}
-              size={size}
-              turn={turn}
-              onJoined={i === BUDDY_ORDER.length - 1 ? onJoined : undefined}
-            />
-          ))}
-
-          {/* The wordmark at the heart of the ring. */}
-          <View
-            style={{
-              position: "absolute",
-              left: 0,
-              right: 0,
-              top: cy - wordSize * 0.625, // display() lines are 1.25× tall: centre on the ring
-              alignItems: "center",
-            }}
-          >
-            <Animated.View style={wordStyle}>
-              <Text style={[display(wordSize), { letterSpacing: 2, color: "#FFFFFF" }]}>
-                PLAYZO<Text style={{ color: GOLD }}>.</Text>
-              </Text>
-            </Animated.View>
-          </View>
-        </Animated.View>
-
+      <BuddyField
+        buddy={cast[0].buddy}
+        lightTop={`${Math.round(((rowTop - size) / height) * 100)}%`}
+        lightIn
+      >
         <View
+          accessibilityRole="header"
+          accessibilityLabel="Playzo"
           style={{
             position: "absolute",
-            top: cy + radius + size * 0.9,
-            left: 24,
-            right: 24,
-            alignItems: "center",
+            left: 0,
+            right: 0,
+            top: rowTop,
+            flexDirection: "row",
+            justifyContent: "center",
+            gap,
           }}
         >
-          <Animated.View style={[{ alignItems: "center" }, tagStyle]}>
-            <Text
-              style={{
-                fontFamily: FONTS.black,
-                fontSize: 12,
-                letterSpacing: 1.4,
-                color: GOLD,
-                textTransform: "uppercase",
-              }}
-            >
-              {BUDDY_ORDER.length} buddies are waiting
-            </Text>
-            <Text
-              style={{
-                marginTop: 4,
-                fontFamily: FONTS.semi,
-                fontSize: 17,
-                lineHeight: 24,
-                color: MUTED,
-                textAlign: "center",
-              }}
-            >
-              Bite-size games, big fun
-            </Text>
-          </Animated.View>
+          {BLOCKS.map((b, i) => (
+            <Block key={b.letter} {...b} i={i} size={size} />
+          ))}
         </View>
+
+        {cast.map((c, i) => (
+          <Arrival
+            key={c.buddy}
+            {...c}
+            i={i}
+            size={size}
+            gap={gap}
+            rowTop={rowTop}
+            width={width}
+            onLanded={i === cast.length - 1 ? onLanded : undefined}
+          />
+        ))}
+
+        <Animated.View
+          style={[
+            {
+              position: "absolute",
+              left: 24,
+              right: 24,
+              top: rowTop + size + 36,
+              alignItems: "center",
+            },
+            wordsStyle,
+          ]}
+        >
+          <Text
+            style={{
+              fontFamily: FONTS.black,
+              fontSize: 12,
+              letterSpacing: 1.4,
+              color: GOLD,
+              textTransform: "uppercase",
+            }}
+          >
+            Bite-size games
+          </Text>
+          <Text
+            style={{
+              marginTop: 4,
+              fontFamily: FONTS.semi,
+              fontSize: 17,
+              lineHeight: 24,
+              color: MUTED,
+              textAlign: "center",
+            }}
+          >
+            Big fun, one tap away
+          </Text>
+        </Animated.View>
       </BuddyField>
     </Animated.View>
   );
