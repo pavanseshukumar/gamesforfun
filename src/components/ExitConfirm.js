@@ -78,7 +78,8 @@ export function useExitConfirm({ onAsk, theme, active = true } = {}) {
   return <ExitPrompt visible={asking} onStay={stay} onLeave={leave} theme={theme} />;
 }
 
-function ExitPrompt({ visible, onStay, onLeave, theme }) {
+/** The "Leave the game?" card on its own, for screens with their own back handling. */
+export function ExitPrompt({ visible, onStay, onLeave, theme }) {
   const avatar = useGameStore((s) => s.avatar);
   const { outfit } = useOutfit();
   return (

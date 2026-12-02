@@ -1,8 +1,9 @@
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { BackHandler, ScrollView, Text, useWindowDimensions, View } from "react-native";
 
 import Confetti from "../../components/Confetti";
+import { ExitPrompt } from "../../components/ExitConfirm";
 import GameOverModal from "../../components/GameOverModal";
 import LevelGrid, { Stars, totalStars } from "../../components/LevelGrid";
 import PuzzleArt from "../../components/PuzzleArt";
@@ -58,6 +59,43 @@ export default function PictureSlider() {
     pausedAt.current = 0;
     setPaused(false);
   }, []);
+
+  // Back inside a level returns to the level picker, asking first once you've
+  // made a move (the clock pauses behind the question).
+  const [askLeave, setAskLeave] = useState(false);
+  const inProgress = level != null && moves > 0 && !solved;
+  const backFromLevel = useCallback(() => {
+    if (!inProgress) {
+      setLevelIdx(null);
+      return;
+    }
+    haptic.select();
+    onExitAsk(true);
+    setAskLeave(true);
+  }, [inProgress, onExitAsk]);
+  const stay = () => {
+    setAskLeave(false);
+    onExitAsk(false);
+  };
+  const leaveLevel = () => {
+    setAskLeave(false);
+    onExitAsk(false);
+    setLevelIdx(null);
+  };
+
+  // Android's back button follows the same path while a level is open.
+  useEffect(() => {
+    if (level == null) return undefined;
+    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
+      if (askLeave) {
+        stay();
+        return true;
+      }
+      backFromLevel();
+      return true;
+    });
+    return () => sub.remove();
+  });
 
   useEffect(() => {
     if (!running) return undefined;
@@ -144,7 +182,9 @@ export default function PictureSlider() {
   const levelStars = progress[n]?.stars ?? 0;
   return (
     <GameStage theme={GAME.id} confirmExit={moves > 0 && !solved} onExitAsk={onExitAsk}>
+      <ExitPrompt visible={askLeave} onStay={stay} onLeave={leaveLevel} theme={GAME.id} />
       <StageHeader
+        onBack={backFromLevel}
         title={`Level ${n}`}
         value={fmtTime(seconds)}
         popValue={false}

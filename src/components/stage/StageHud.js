@@ -38,11 +38,11 @@ export function StageButton({ icon, label, onPress, size = 44, disabled }) {
  * Top row of a stage screen: back, the game (or level) name over the main
  * number, and Best. Going back asks first (GameStage renders the prompt).
  */
-export function StageHeader({ title, value, best, popValue = true }) {
+export function StageHeader({ title, value, best, popValue = true, onBack }) {
   return (
     <View className="flex-row items-center px-4 pt-1">
       <View style={{ width: 72 }}>
-        <StageButton icon="chevron-back" label="Back" onPress={goBack} />
+        <StageButton icon="chevron-back" label="Back" onPress={onBack ?? goBack} />
       </View>
       <View className="flex-1 items-center">
         <Text className={LABEL}>{title}</Text>
