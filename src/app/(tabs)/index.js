@@ -173,7 +173,7 @@ export default function Home() {
           </Animated.View>
 
           <Animated.View entering={FadeInDown.duration(400).delay(60)} style={{ marginTop: 18 }}>
-            <TodayCard aura={aura} today={today} />
+            <TodayCard buddy={buddy} outfit={outfit} aura={aura} today={today} />
           </Animated.View>
 
           <View style={{ marginTop: 26 }}>
