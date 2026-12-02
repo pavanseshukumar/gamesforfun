@@ -3,14 +3,21 @@ import { useCallback, useMemo } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Animated, { FadeInDown } from "react-native-reanimated";
 
-import { BuddyScreen, GLASS } from "../../components/BuddyPage";
+import { BuddyScreen, GLASS, GOLD } from "../../components/BuddyPage";
 import Shelf from "../../components/games/Shelf";
 import Spotlight from "../../components/games/Spotlight";
 import { progressFor, recentlyPlayed, spotlightFor } from "../../games/library";
 import { ARCADE } from "../../games/registry";
 import { dayKey } from "../../lib/progress";
 import { useGameStore } from "../../store/useGameStore";
-import { display } from "../../theme";
+import { display, FONTS } from "../../theme";
+
+const KICKER = {
+  fontFamily: FONTS.black,
+  fontSize: 12,
+  letterSpacing: 1.4,
+  textTransform: "uppercase",
+};
 
 // Each category shelf gets its own medallion and card shape, so the page has rhythm.
 const SHELVES = [
@@ -58,13 +65,16 @@ export default function Games() {
       >
         {/* Classes go on plain Views: NativeWind doesn't style Reanimated views. */}
         <Animated.View entering={FadeInDown.duration(400)}>
-          <View className="flex-row items-center justify-between px-5 pt-2">
-            <Text style={[display(44), { color: tone }]} accessibilityRole="header">
-              Games
-            </Text>
+          <View className="flex-row items-end justify-between px-5 pt-3">
+            <View>
+              <Text style={[KICKER, { color: GOLD }]}>The library · {ARCADE.length} games</Text>
+              <Text style={[display(44), { color: tone }]} accessibilityRole="header">
+                Games
+              </Text>
+            </View>
             <View
               style={{ ...GLASS, borderRadius: 999, borderColor: "rgba(255,216,77,0.3)" }}
-              className="flex-row items-center px-3.5 py-2"
+              className="mb-2 flex-row items-center px-3.5 py-2"
               accessibilityLabel={`${totals.stars} of ${totals.max} stars collected`}
             >
               <Ionicons name="star" size={16} color="#FFD84D" />
@@ -79,7 +89,12 @@ export default function Games() {
           </View>
         </Animated.View>
 
-        <Animated.View entering={FadeInDown.duration(450).delay(80)} style={{ marginTop: 8 }}>
+        <Animated.View entering={FadeInDown.duration(450).delay(80)} style={{ marginTop: 14 }}>
+          <Text
+            style={[KICKER, { color: "rgba(255,255,255,0.5)", marginLeft: 24, marginBottom: 2 }]}
+          >
+            Today’s picks
+          </Text>
           <Spotlight picks={picks} progressOf={progressOf} screenWidth={width} />
         </Animated.View>
 

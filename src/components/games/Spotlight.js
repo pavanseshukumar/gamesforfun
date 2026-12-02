@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { Text, View } from "react-native";
 import Animated, {
@@ -9,13 +10,16 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { playRoute } from "../../games/playRoute";
-import { INK, display } from "../../theme";
-import { GLASS } from "../BuddyPage";
+import { FONTS, INK, display } from "../../theme";
+import { GLASS, GOLD } from "../BuddyPage";
 import PressableScale from "../PressableScale";
 import { stageFor } from "../stage/stages";
 import GameArt from "./GameArt";
 
 const GAP = 12;
+
+/** What each library category is called on a card's kicker. */
+export const CATEGORY_LABEL = { action: "Action", puzzle: "Puzzle", brain: "Brain game" };
 
 /** Stars earned, or "Endless" for games without levels. */
 export function ProgressLabel({ game, progress, color = "#FFFFFF", size = 13 }) {
@@ -37,10 +41,13 @@ export function ProgressLabel({ game, progress, color = "#FFFFFF", size = 13 }) 
   );
 }
 
-/** The spotlight card: dark glass around the game's bright scene, Play in the game's own accent. */
+/**
+ * The spotlight card: dark glass around the game's bright scene, a category
+ * kicker in the game's light accent, gold stars and a glowing accent Play pill.
+ */
 function ShowcaseCard({ game, progress, width }) {
   const ratio = progress.maxStars ? progress.stars / progress.maxStars : 0;
-  const { accent } = stageFor(game.id);
+  const { accent, light } = stageFor(game.id);
   // The game's scene is the card's own window, as wide as the card.
   const artW = width - 12;
   const artH = Math.round(artW * 0.6);
@@ -54,6 +61,19 @@ function ShowcaseCard({ game, progress, width }) {
       <View style={{ width, borderRadius: 38, padding: 6, ...GLASS }}>
         <GameArt game={game} width={artW} height={artH} radius={32} fit="meet" animated />
         <View style={{ paddingHorizontal: 14, paddingTop: 12, paddingBottom: 10 }}>
+          {CATEGORY_LABEL[game.category] && (
+            <Text
+              style={{
+                fontFamily: FONTS.black,
+                fontSize: 12,
+                letterSpacing: 1.4,
+                textTransform: "uppercase",
+                color: light ?? accent,
+              }}
+            >
+              {CATEGORY_LABEL[game.category]}
+            </Text>
+          )}
           <Text
             style={[display(34), { color: "#FFFFFF" }]}
             numberOfLines={1}
@@ -82,18 +102,37 @@ function ShowcaseCard({ game, progress, width }) {
                       width: `${Math.round(ratio * 100)}%`,
                       height: "100%",
                       borderRadius: 99,
-                      backgroundColor: accent,
+                      backgroundColor: GOLD,
                     }}
                   />
                 </View>
               )}
             </View>
             <View
-              className="flex-row items-center px-5 py-3"
-              style={{ borderRadius: 999, backgroundColor: accent }}
+              style={{
+                borderRadius: 999,
+                shadowColor: accent,
+                shadowOpacity: 0.5,
+                shadowRadius: 12,
+                shadowOffset: { width: 0, height: 3 },
+                elevation: 6,
+              }}
             >
-              <Ionicons name="play" size={16} color={INK} />
-              <Text className="ml-1.5 font-body-black text-base text-ink">Play</Text>
+              <LinearGradient
+                colors={[light ?? accent, accent]}
+                start={{ x: 0, y: 0 }}
+                end={{ x: 1, y: 1 }}
+                style={{
+                  borderRadius: 999,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  paddingHorizontal: 22,
+                  paddingVertical: 12,
+                }}
+              >
+                <Ionicons name="play" size={16} color={INK} />
+                <Text className="ml-1.5 font-body-black text-base text-ink">Play</Text>
+              </LinearGradient>
             </View>
           </View>
         </View>
@@ -105,14 +144,11 @@ function ShowcaseCard({ game, progress, width }) {
 function Dot({ i, x, step }) {
   const style = useAnimatedStyle(() => {
     const d = Math.min(1, Math.abs(x.value / step - i));
-    return { width: interpolate(d, [0, 1], [22, 8]), opacity: interpolate(d, [0, 1], [1, 0.45]) };
+    return { width: interpolate(d, [0, 1], [22, 8]), opacity: interpolate(d, [0, 1], [1, 0.3]) };
   });
   return (
     <Animated.View
-      style={[
-        { height: 8, borderRadius: 4, marginHorizontal: 3, backgroundColor: "#FFFFFF" },
-        style,
-      ]}
+      style={[{ height: 8, borderRadius: 4, marginHorizontal: 3, backgroundColor: GOLD }, style]}
     />
   );
 }

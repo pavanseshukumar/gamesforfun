@@ -4,7 +4,7 @@ import { ScrollView, Text, View } from "react-native";
 
 import { playRoute } from "../../games/playRoute";
 import { display } from "../../theme";
-import { GLASS } from "../BuddyPage";
+import { GLASS, GOLD } from "../BuddyPage";
 import PressableScale from "../PressableScale";
 import { stageFor } from "../stage/stages";
 import GameArt from "./GameArt";
@@ -52,7 +52,6 @@ function TallCard({ game, progress, showNew }) {
 /** Landscape card: art square on the left, details and a progress bar on the right. */
 function WideCard({ game, progress, showNew }) {
   const ratio = progress.maxStars ? progress.stars / progress.maxStars : 0;
-  const { accent } = stageFor(game.id);
   return (
     <View style={{ width: 272, borderRadius: 26, padding: 8, flexDirection: "row", ...GLASS }}>
       <View>
@@ -91,7 +90,7 @@ function WideCard({ game, progress, showNew }) {
                   width: `${Math.round(ratio * 100)}%`,
                   height: "100%",
                   borderRadius: 99,
-                  backgroundColor: accent,
+                  backgroundColor: GOLD,
                 }}
               />
             </View>
@@ -102,12 +101,23 @@ function WideCard({ game, progress, showNew }) {
   );
 }
 
-/** Small round card for "Jump back in": the buddy in a gradient circle and the title. */
+/** Small round card for "Jump back in": the game's scene in a ring of its accent. */
 function MiniCard({ game }) {
+  const { accent } = stageFor(game.id);
   return (
     <View style={{ width: 92, alignItems: "center" }}>
       <View
-        style={{ borderRadius: 46, padding: 3, ...GLASS, borderColor: "rgba(255,255,255,0.22)" }}
+        style={{
+          borderRadius: 46,
+          padding: 3,
+          borderWidth: 2,
+          borderColor: accent,
+          backgroundColor: "rgba(255,255,255,0.06)",
+          shadowColor: accent,
+          shadowOpacity: 0.45,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 0 },
+        }}
       >
         <GameArt game={game} width={84} height={84} radius={42} />
       </View>
@@ -140,8 +150,10 @@ export default function Shelf({
           style={{
             width: 36,
             height: 36,
-            borderRadius: 13,
-            backgroundColor: `${color}2E`,
+            borderRadius: 18,
+            borderWidth: 1,
+            borderColor: `${color}55`,
+            backgroundColor: `${color}24`,
             alignItems: "center",
             justifyContent: "center",
             marginRight: 10,
