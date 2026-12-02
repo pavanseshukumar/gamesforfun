@@ -11,6 +11,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
+import { playRoute } from "../games/playRoute";
 import { ARCADE } from "../games/registry";
 import { haptic } from "../lib/haptics";
 import { sfx } from "../lib/sound";
@@ -95,7 +96,7 @@ function PlayButton() {
         sfx("whoosh");
         spin.set(withTiming(spin.get() + 180, { duration: 420, easing: EASE }));
         const game = ARCADE[Math.floor(Math.random() * ARCADE.length)];
-        setTimeout(() => router.push(game.route), 240);
+        setTimeout(() => router.push(playRoute(game)), 240);
       }}
     >
       <View

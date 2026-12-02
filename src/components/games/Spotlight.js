@@ -8,6 +8,7 @@ import Animated, {
   useSharedValue,
 } from "react-native-reanimated";
 
+import { playRoute } from "../../games/playRoute";
 import { INK, cardShadow, display } from "../../theme";
 import PressableScale from "../PressableScale";
 import GameArt from "./GameArt";
@@ -41,7 +42,7 @@ function ShowcaseCard({ game, progress, width }) {
   const artH = Math.round(artW * 0.6);
   return (
     <PressableScale
-      onPress={() => router.push(game.route)}
+      onPress={() => router.push(playRoute(game))}
       scaleTo={0.97}
       accessibilityRole="button"
       accessibilityLabel={`Play ${game.title}`}

@@ -6,12 +6,13 @@ import Animated, { FadeInRight } from "react-native-reanimated";
 import { cardShadow, display } from "../theme";
 import GameArt from "./games/GameArt";
 import PressableScale from "./PressableScale";
+import { playRoute } from "../games/playRoute";
 
 /** Tall carousel card for the home screen: scene art (shared with the Games tab) + info. */
 export default function GameCard({ game, index, best, width, showIndex = true }) {
   return (
     <Animated.View entering={FadeInRight.delay(200 + index * 120)}>
-      <PressableScale onPress={() => router.push(game.route)} scaleTo={0.96}>
+      <PressableScale onPress={() => router.push(playRoute(game))} scaleTo={0.96}>
         <View
           style={[{ width, borderRadius: 30, backgroundColor: "#FFFFFF", padding: 10 }, cardShadow]}
         >

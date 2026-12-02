@@ -3,6 +3,7 @@ import { router } from "expo-router";
 import { ScrollView, Text, View } from "react-native";
 
 import { cardShadow, display } from "../../theme";
+import { playRoute } from "../../games/playRoute";
 import PressableScale from "../PressableScale";
 import GameArt from "./GameArt";
 import { ProgressLabel } from "./Spotlight";
@@ -166,7 +167,7 @@ export default function Shelf({
         {games.map((g) => (
           <PressableScale
             key={g.id}
-            onPress={() => router.push(g.route)}
+            onPress={() => router.push(playRoute(g))}
             scaleTo={0.95}
             accessibilityRole="button"
             accessibilityLabel={`Play ${g.title}`}

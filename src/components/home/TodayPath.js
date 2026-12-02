@@ -13,6 +13,7 @@ import Svg, { Defs, Ellipse, LinearGradient, Path, Rect, Stop as GStop } from "r
 
 import { mascotOfDay } from "../../games/daily/logic";
 import { BONUS_XP, GOAL_XP, goalPlay, goalProgress, goalsFor } from "../../games/goals";
+import { playRouteFor } from "../../games/playRoute";
 import { getGame } from "../../games/registry";
 import { haptic } from "../../lib/haptics";
 import { settle } from "../../lib/motion";
@@ -272,7 +273,7 @@ export default function TodayPath({ width, buddy, outfit }) {
   const play = (route) => {
     haptic.tap();
     sfx("select");
-    router.push(route);
+    router.push(playRouteFor(route));
   };
 
   const pal = mascotOfDay(day);

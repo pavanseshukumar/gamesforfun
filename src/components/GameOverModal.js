@@ -5,6 +5,7 @@ import { useEffect } from "react";
 import { Text, View } from "react-native";
 import Animated, { FadeIn, FadeInUp, FadeOut, ZoomIn } from "react-native-reanimated";
 
+import { challengesFor } from "../games/challenges";
 import { sfx, sfxLater } from "../lib/sound";
 import { display } from "../theme";
 import { GhostButton, PrimaryButton } from "./Buttons";
@@ -28,15 +29,24 @@ export default function GameOverModal({
   extra,
   primaryLabel = "Play again",
   primaryIcon = "refresh",
-  secondaryLabel = "Back to games",
+  secondaryLabel,
   onSecondary,
   mood = "fail", // "success" for rounds you complete (puzzles), "fail" for game overs
 }) {
   const { isNewBest, xpGained, levelUp } = result;
   // Redesigned (stage) games get the card in their own colours.
   const stage = STAGES[game.id];
+  // Games with levels were opened from their level list, so that is where "back" goes.
+  const hasLevels = challengesFor(game.id) != null;
+  const backLabel = secondaryLabel ?? (hasLevels ? "All levels" : "Back to games");
   const goBack =
-    onSecondary ?? (() => (router.canGoBack() ? router.back() : router.replace("/games")));
+    onSecondary ??
+    (() =>
+      hasLevels
+        ? router.dismissTo(`/levels/${game.id}`)
+        : router.canGoBack()
+          ? router.back()
+          : router.replace("/games"));
   useRoundOver(); // the round is over: going back no longer asks first
 
   // One jingle per round: fanfare for a record, sparkle for a finish, a gentle
@@ -149,7 +159,7 @@ export default function GameOverModal({
                 style={{ alignSelf: "stretch", marginTop: 18 }}
               />
               <GlassButton
-                title={secondaryLabel}
+                title={backLabel}
                 onPress={goBack}
                 style={{ alignSelf: "stretch", marginTop: 10 }}
               />
@@ -209,7 +219,7 @@ export default function GameOverModal({
                 style={{ alignSelf: "stretch", marginTop: 22 }}
               />
               <GhostButton
-                title={secondaryLabel}
+                title={backLabel}
                 onPress={goBack}
                 style={{ alignSelf: "stretch", marginTop: 10 }}
               />

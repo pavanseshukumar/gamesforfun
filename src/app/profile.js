@@ -8,6 +8,7 @@ import { PrimaryButton } from "../components/Buttons";
 import Mascot from "../components/Mascot";
 import PressableScale from "../components/PressableScale";
 import XpBar from "../components/XpBar";
+import { playRoute } from "../games/playRoute";
 import { GAMES, mascotFor } from "../games/registry";
 import useAchievements from "../games/useAchievements";
 import useOutfit from "../games/useOutfit";
@@ -204,7 +205,7 @@ export default function Profile() {
           favourites.map((g, i) => (
             <PressableScale
               key={g.id}
-              onPress={() => router.push(g.route)}
+              onPress={() => router.push(playRoute(g))}
               scaleTo={0.98}
               accessibilityRole="button"
               accessibilityLabel={`${g.title}. Best ${best[g.id] ?? "none"}. Play`}

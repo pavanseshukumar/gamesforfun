@@ -62,8 +62,9 @@ export default function useChallenge(gameId) {
       complete,
       goNext: () => router.replace(`/games/${gameId}?level=${n + 1}`),
       retry: () => router.replace(`/games/${gameId}?level=${n}`),
-      toList: () => router.replace(`/levels/${gameId}`),
-      openLevels: () => router.push(`/levels/${gameId}`),
+      // Back to the level list already underneath (Play opens it first), or open it in place.
+      toList: () => router.dismissTo(`/levels/${gameId}`),
+      openLevels: () => router.dismissTo(`/levels/${gameId}`),
     }),
     [complete, gameId, level, levelStars, list, n],
   );
