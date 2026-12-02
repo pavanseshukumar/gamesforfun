@@ -86,14 +86,15 @@ Docs: https://docs.expo.dev/eas/index.md
   `sign-in` (a grown-up saves the stars by email, or "Play as a guest" finishes) → `verify` (6-digit
   code, finishes). `name` finishes directly when an account already exists; "I already have an
   account" (`sign-in?mode=back`) verifies, then `dismissTo("/onboarding")` so the child still picks a
-  buddy. Settings → Replay intro clears `onboarded`. Each step sits on `BuddyField` (the full-bleed
-  colour of the player's buddy; `toneFor(buddy)` gives ink or white text) via
+  buddy. Settings → Replay intro clears `onboarded`. Each step sits on `BuddyField` (the night
+  shell: `NIGHT` gradient from `src/theme.js` with the buddy's colour as a soft aura behind the avatar;
+  text on it is white, `toneFor` returns white) via
   `components/onboarding/OnboardingScreen.js` (a `KeyboardAvoidingView behavior="padding"` with the
   action pinned at the bottom); grown-up content goes in `GrownUpCard`. The stack dismisses the
   keyboard on every transition.
-- **Splash:** `AnimatedSplash` is a still frame of the picker: Mochi on the Mochi field at
+- **Splash:** `AnimatedSplash` is a still frame of the picker: Mochi with its aura on the night field at
   `stageLayout(...)` (shared with `onboarding/index.js`), PLAYZO where the buddy's name appears, then a
-  plain fade. The native splash, root view and onboarding stack background are all `#B08CFF` so launch
+  plain fade. The native splash, root view and onboarding stack background are all `NIGHT.base` (`#151233`) so launch
   never flashes another colour. When the splash starts leaving, `lib/launch.js` flips `revealed`;
   first screens key their entrance on it (tapping the splash skips it).
 - **Sign-in:** email one-time codes via `src/lib/auth.js` (`requestCode`, `verifyCode`). It runs in
@@ -123,8 +124,8 @@ Docs: https://docs.expo.dev/eas/index.md
   screens stay mounted between visits: never key them on focus. Expo Router 58 passes custom `tabBar`
   components `state`, `descriptors`, `emitter` and `navigateToTab(routeKey)`, with no `navigation`
   object. See `components/TabBar.js`.
-- **Buddy pages:** Profile, Trophies and Settings use `components/BuddyPage.js` (Games and Dress up use its `BuddyScreen`) (the player's
-  `BuddyField` colour like Home, back button, title in `useBuddyTone().tone`) with its `Section` cards and
+- **Buddy pages:** Profile, Trophies and Settings use `components/BuddyPage.js` (Games and Dress up use its `BuddyScreen`) (the night
+  `BuddyField` with the player's aura, like Home, back button, title in `useBuddyTone().tone`) with its `Section` cards and
   `Row` list rows. Segmented selectors use inline `borderRadius` styles, not state-switched classes.
 - **Home:** `components/home/TodayPath.js` draws the day's goals and puzzle as stops on a dotted path
   (a goal that is the daily puzzle becomes the puzzle stop) ending at the bonus gift; the player's
