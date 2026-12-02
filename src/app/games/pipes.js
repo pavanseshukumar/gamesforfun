@@ -14,7 +14,7 @@ import Svg, { Circle, G, Path, Rect } from "react-native-svg";
 
 import Confetti from "../../components/Confetti";
 import GameOverModal from "../../components/GameOverModal";
-import LevelGrid, { Stars, totalStars } from "../../components/LevelGrid";
+import LevelGrid, { totalStars } from "../../components/LevelGrid";
 import GameStage from "../../components/stage/GameStage";
 import { StageButton, StageHeader } from "../../components/stage/StageHud";
 import { StageLevelsBar, StageLevelsHeader } from "../../components/stage/StageLevels";
@@ -459,6 +459,7 @@ export default function PipeFlow() {
           title="The flower is watered!"
           game={GAME}
           score={result.stars}
+          stars={result.stars}
           best={progress[n]?.stars}
           result={result}
           mood="success"
@@ -469,8 +470,7 @@ export default function PipeFlow() {
           onSecondary={() => setLevelIdx(null)}
           extra={
             <View className="mt-2 items-center">
-              <Stars count={result.stars} size={26} dark />
-              <Text className="mt-1 font-body-semi text-sm text-white/75">
+              <Text className="font-body-semi text-sm text-white/75">
                 {taps} taps (par {level.par}) · {mm}:{ss}
               </Text>
             </View>

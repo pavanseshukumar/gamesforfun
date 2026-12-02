@@ -4,7 +4,7 @@ import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 
 import Confetti from "../../components/Confetti";
 import GameOverModal from "../../components/GameOverModal";
-import LevelGrid, { Stars, totalStars } from "../../components/LevelGrid";
+import LevelGrid, { totalStars } from "../../components/LevelGrid";
 import PuzzleArt from "../../components/PuzzleArt";
 import SlidingBoard from "../../components/SlidingBoard";
 import GameStage from "../../components/stage/GameStage";
@@ -228,6 +228,7 @@ export default function PictureSlider() {
           title="Picture complete!"
           game={{ ...GAME, mascot: level.variant }}
           score={result.stars}
+          stars={result.stars}
           best={progress[n]?.stars}
           result={result}
           mood="success"
@@ -238,8 +239,7 @@ export default function PictureSlider() {
           onSecondary={() => setLevelIdx(null)}
           extra={
             <View className="mt-2 items-center">
-              <Stars count={result.stars} size={26} dark />
-              <Text className="mt-1 font-body-semi text-sm text-white/75">
+              <Text className="font-body-semi text-sm text-white/75">
                 {fmtTime(seconds)} (3★ within {fmtTime(level.goal)}) · {moves} moves
               </Text>
             </View>

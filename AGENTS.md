@@ -167,4 +167,7 @@ Docs: https://docs.expo.dev/eas/index.md
   the goal wasn't reached.
 - **Adding a game:** create `src/app/games/<id>.js`, add an entry to `src/games/registry.js` (with a
   `category`: action, puzzle or brain; if it has its own level list, add it to `src/games/library.js`), use
-  `GradientScreen`, `GameHeader` and `GameOverModal`, and pass the result of `recordGame(id, score, { xp, records })` to the modal.
+  `GradientScreen`, `GameHeader` and `GameOverModal`, and pass the result of `recordGame(id, score, { xp, records })` to the modal. `GameOverModal` is the night
+  result screen (the game's buddy on a `Stand` in its accent colour, a glass score panel, XP pills, an accent
+  gradient button); pass `stars` (0–3) for level results to show big stars instead of a number, and keep
+  `extra` a plain `Text` (it is recoloured for the night).

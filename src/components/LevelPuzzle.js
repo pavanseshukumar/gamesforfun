@@ -12,7 +12,7 @@ import { display } from "../theme";
 import { IconButton } from "./Buttons";
 import GameOverModal from "./GameOverModal";
 import GradientScreen from "./GradientScreen";
-import LevelGrid, { Stars, totalStars } from "./LevelGrid";
+import LevelGrid, { totalStars } from "./LevelGrid";
 import LevelsHeader from "./LevelsHeader";
 import GameStage from "./stage/GameStage";
 import { StageLevelsBar, StageLevelsHeader } from "./stage/StageLevels";
@@ -91,13 +91,12 @@ export function useLevelComplete(gameId) {
 }
 
 export function LevelDoneModal({ game, title, result, best, hasNext, onNext, onLevels, detail }) {
-  // Stage games show this on the card's glass panel, so stars and text go light.
-  const dark = STAGES[game.id] != null;
   return (
     <GameOverModal
       title={title}
       game={game}
       score={result.stars}
+      stars={result.stars}
       best={best}
       result={result}
       mood="success"
@@ -108,12 +107,8 @@ export function LevelDoneModal({ game, title, result, best, hasNext, onNext, onL
       onSecondary={onLevels}
       extra={
         <View className="mt-2 items-center">
-          <Stars count={result.stars} size={26} dark={dark} />
           {detail ? (
-            <Text
-              className="mt-1 font-body-semi text-sm text-ink-mute"
-              style={dark ? { color: "rgba(255,255,255,0.75)" } : null}
-            >
+            <Text className="font-body-semi text-sm" style={{ color: "rgba(255,255,255,0.7)" }}>
               {detail}
             </Text>
           ) : null}
