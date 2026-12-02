@@ -1,7 +1,8 @@
+import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, {
   Easing,
   FadeIn,
@@ -11,16 +12,16 @@ import Animated, {
   useSharedValue,
   withSequence,
   withTiming,
-  ZoomIn,
 } from "react-native-reanimated";
+import Svg, { Rect } from "react-native-svg";
 
-import { PrimaryButton } from "../../components/Buttons";
-import { ChallengeGoal, ChallengeResult, LevelsButton } from "../../components/Challenge";
-import GameHeader from "../../components/GameHeader";
+import { ChallengeResult } from "../../components/Challenge";
 import GameOverModal from "../../components/GameOverModal";
-import GradientScreen from "../../components/GradientScreen";
 import Mascot from "../../components/Mascot";
 import ScorePopup from "../../components/ScorePopup";
+import GameStage from "../../components/stage/GameStage";
+import { CardText, StartCard } from "../../components/stage/StageCard";
+import { StageHeader } from "../../components/stage/StageHud";
 import { getGame } from "../../games/registry";
 import { STACK_DEFAULTS } from "../../games/stack/levels";
 import { colorFor, dropBlock, scoreFor, speedFor } from "../../games/stack/logic";
@@ -29,7 +30,7 @@ import { haptic } from "../../lib/haptics";
 import { settle } from "../../lib/motion";
 import { popFor, sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
-import { display } from "../../theme";
+import { cardShadow, display } from "../../theme";
 
 const GAME = getGame("stack");
 const BH = 30; // block height
@@ -38,24 +39,110 @@ const GLOOP = 52;
 let pieceId = 0;
 let popupId = 0;
 
-/** A chunky slab with a lighter top edge and darker underside. */
+/** A glossy slab: lit top edge, darker underside, a sheen and a soft glow in its colour. */
 function Slab({ width, level }) {
   const c = colorFor(level);
   return (
     <View
-      style={{ width, height: BH, borderRadius: 8, overflow: "hidden", backgroundColor: c.face }}
+      style={{
+        width,
+        height: BH,
+        borderRadius: 8,
+        backgroundColor: c.face,
+        shadowColor: c.face,
+        shadowOpacity: 0.55,
+        shadowRadius: 10,
+        shadowOffset: { width: 0, height: 0 },
+        elevation: 5,
+      }}
     >
-      <View style={{ height: 6, backgroundColor: c.top }} />
-      <View
-        style={{
-          position: "absolute",
-          bottom: 0,
-          left: 0,
-          right: 0,
-          height: 6,
-          backgroundColor: c.side,
-        }}
-      />
+      <View style={{ flex: 1, borderRadius: 8, overflow: "hidden" }}>
+        <LinearGradient colors={[c.top, c.face]} style={{ height: 12 }} />
+        <View
+          style={{
+            position: "absolute",
+            top: 3,
+            left: 8,
+            right: 8,
+            height: 2,
+            borderRadius: 1,
+            backgroundColor: "rgba(255,255,255,0.55)",
+          }}
+        />
+        <View
+          style={{
+            position: "absolute",
+            bottom: 0,
+            left: 0,
+            right: 0,
+            height: 6,
+            backgroundColor: c.side,
+          }}
+        />
+      </View>
+    </View>
+  );
+}
+
+// A fixed skyline (fractions of the width): [x, width, height px].
+const TOWERS = [
+  [0, 0.12, 120],
+  [0.1, 0.09, 170],
+  [0.2, 0.13, 95],
+  [0.33, 0.08, 140],
+  [0.4, 0.1, 75],
+  [0.6, 0.11, 130],
+  [0.7, 0.08, 185],
+  [0.79, 0.12, 105],
+  [0.9, 0.1, 150],
+];
+const SKY_H = 190;
+
+/** Night city behind the base: dark towers with a few lit windows, on a glowing ground line. */
+function Skyline({ width, top, depth }) {
+  return (
+    <View pointerEvents="none" style={{ position: "absolute", left: 0, top: top - SKY_H, width }}>
+      <Svg width={width} height={SKY_H + depth}>
+        {TOWERS.map(([fx, fw, h], i) => {
+          const x = fx * width;
+          const w = fw * width;
+          const windows = [];
+          for (let wy = SKY_H - h + 10; wy < SKY_H - 12; wy += 16) {
+            for (let wx = x + 6; wx < x + w - 8; wx += 11) {
+              // A deterministic scatter of lit windows.
+              if ((Math.round(wx) * 7 + Math.round(wy) * 13 + i) % 5 === 0) {
+                windows.push(
+                  <Rect
+                    key={`${wx}-${wy}`}
+                    x={wx}
+                    y={wy}
+                    width={4}
+                    height={6}
+                    rx={1}
+                    fill="#FFD98C"
+                    opacity={0.55}
+                  />,
+                );
+              }
+            }
+          }
+          return [
+            <Rect
+              key={`t${i}`}
+              x={x}
+              y={SKY_H - h}
+              width={w}
+              height={h}
+              rx={3}
+              fill="#2A2160"
+              opacity={0.85}
+            />,
+            ...windows,
+          ];
+        })}
+        <Rect x={0} y={SKY_H} width={width} height={depth} fill="#120E30" />
+        <Rect x={0} y={SKY_H} width={width} height={2} fill="#B18CFF" opacity={0.6} />
+      </Svg>
     </View>
   );
 }
@@ -136,8 +223,7 @@ function StackTower() {
   const hop = useSharedValue(0);
   const gx = useSharedValue(field.w / 2);
   const flash = useSharedValue(0);
-  const dusk = useSharedValue(0);
-  const night = useSharedValue(0);
+  const pausedRef = useRef(false); // "Leave the game?" is open
 
   const loop = useFrameCallback((frame) => {
     const dt = Math.min(0.05, (frame.timeSincePreviousFrame ?? 16) / 1000);
@@ -166,9 +252,7 @@ function StackTower() {
     if (!top) return;
     gx.set(settle(top.x + top.w / 2 - buddy / 2));
     cam.set(settle(Math.max(0, (tower.length - rowsVisible) * BH)));
-    dusk.set(withTiming(Math.min(1, Math.max(0, (tower.length - 15) / 15)), { duration: 900 }));
-    night.set(withTiming(Math.min(1, Math.max(0, (tower.length - 35) / 15)), { duration: 900 }));
-  }, [top, buddy, tower.length, rowsVisible, gx, cam, dusk, night]);
+  }, [top, buddy, tower.length, rowsVisible, gx, cam]);
 
   const addPopup = useCallback(
     (text, color) => {
@@ -245,8 +329,18 @@ function StackTower() {
     setResult({ ...outcome, height: r.height, bestRun: r.bestRun });
   }, [challenge, loop, recordGame]);
 
+  // "Leave the game?" stops the sliding block until you stay.
+  const onExitAsk = useCallback(
+    (asking) => {
+      if (phase !== "playing") return;
+      pausedRef.current = asking;
+      loop.setActive(!asking);
+    },
+    [loop, phase],
+  );
+
   const drop = () => {
-    if (phase !== "playing" || busy.current || !top) return;
+    if (phase !== "playing" || busy.current || pausedRef.current || !top) return;
     const s = sim.get();
     const moving = { x: s.x, w: s.w };
     const res = dropBlock(top, moving, streak, cfg.grow ? baseW : 0);
@@ -284,7 +378,7 @@ function StackTower() {
       sfx(res.grew ? "levelup" : popFor(Math.min(4, res.streak)));
       addPopup(
         res.grew ? "PERFECT · GROW!" : res.streak > 1 ? `PERFECT ×${res.streak}` : "PERFECT!",
-        "#8A5CFF",
+        "#B18CFF",
       );
     } else {
       setPieces((p) => [
@@ -313,24 +407,34 @@ function StackTower() {
   const gloopStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: gx.value }, { translateY: -14 * hop.value }],
   }));
-  const flashStyle = useAnimatedStyle(() => ({ opacity: flash.value * 0.5 }));
-  const duskStyle = useAnimatedStyle(() => ({ opacity: dusk.value }));
-  const nightStyle = useAnimatedStyle(() => ({ opacity: night.value }));
-  const fill = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 };
+  const flashStyle = useAnimatedStyle(() => ({ opacity: flash.value * 0.35 }));
 
   // Only render the blocks near the top; the rest are below the screen.
   const visible = tower.slice(-rowsVisible - 4);
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
-        title={challenge.level ? `Level ${challenge.n}` : "Stack"}
-        score={score}
+    <GameStage theme={GAME.id} confirmExit={phase !== "ready"} onExitAsk={onExitAsk}>
+      <StageHeader
+        title={challenge.level ? `Level ${challenge.n}` : GAME.title}
+        value={score}
         best={challenge.level ? challenge.bestLabel : best}
       />
+      {streak > 1 && phase === "playing" && (
+        <Animated.View
+          key={streak}
+          entering={FadeIn.duration(220)}
+          style={{ position: "absolute", top: 150, alignSelf: "center", zIndex: 5 }}
+          pointerEvents="none"
+        >
+          <View className="flex-row items-center rounded-full bg-[#B18CFF] px-3 py-1">
+            <Ionicons name="flame" size={12} color="#1A1A40" />
+            <Text className="ml-1 font-body-black text-xs text-ink">Perfect ×{streak}</Text>
+          </View>
+        </Animated.View>
+      )}
 
       <View
-        style={{ flex: 1, margin: 20, marginTop: 14, borderRadius: 32, overflow: "hidden" }}
+        style={{ flex: 1, marginTop: 6, overflow: "hidden" }}
         onLayout={(e) =>
           setField({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })
         }
@@ -339,26 +443,18 @@ function StackTower() {
         accessibilityRole="button"
         accessibilityLabel="Drop block"
       >
-        {/* Sky: day → sunset → space as the tower grows */}
-        <LinearGradient colors={["#9FD8FF", "#E9DEFF"]} style={fill} />
-        <Animated.View pointerEvents="none" style={[fill, duskStyle]}>
-          <LinearGradient colors={["#FF9A76", "#FFD1B8"]} style={{ flex: 1 }} />
-        </Animated.View>
-        <Animated.View pointerEvents="none" style={[fill, nightStyle]}>
-          <LinearGradient colors={["#14123A", "#4B2F8F"]} style={{ flex: 1 }} />
-        </Animated.View>
-
         <Text
           pointerEvents="none"
           style={[
             display(120),
-            { position: "absolute", top: 8, alignSelf: "center", color: "rgba(255,255,255,0.55)" },
+            { position: "absolute", top: 0, alignSelf: "center", color: "rgba(255,255,255,0.12)" },
           ]}
         >
           {Math.max(0, tower.length - 1)}
         </Text>
 
-        <Animated.View pointerEvents="none" style={[fill, worldStyle]}>
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, worldStyle]}>
+          <Skyline width={field.w} top={baseY + BH} depth={field.h} />
           {visible.map((b) => (
             <View key={b.level} style={{ position: "absolute", left: b.x, top: topOf(b.level) }}>
               <Slab width={b.w} level={b.level} />
@@ -383,10 +479,10 @@ function StackTower() {
 
         <Animated.View
           pointerEvents="none"
-          style={[fill, { backgroundColor: "#FFFFFF" }, flashStyle]}
+          style={[StyleSheet.absoluteFill, { backgroundColor: "#B18CFF" }, flashStyle]}
         />
         {popups.map((p) => (
-          <ScorePopup key={p.id} {...p} />
+          <ScorePopup key={p.id} {...p} textColor="#FFFFFF" />
         ))}
 
         {phase === "playing" && tower.length <= 1 && (
@@ -396,56 +492,34 @@ function StackTower() {
             pointerEvents="none"
             style={{ position: "absolute", bottom: 14, alignSelf: "center" }}
           >
-            <View className="rounded-full bg-white px-4 py-2">
-              <Text className="font-body-bold text-sm text-ink">👆 Tap to drop the block</Text>
+            <View
+              style={cardShadow}
+              className="flex-row items-center rounded-full bg-white px-4 py-2"
+            >
+              <Ionicons name="hand-left" size={15} color="#1A1A40" />
+              <Text className="ml-1.5 font-body-bold text-sm text-ink">Tap to drop the block</Text>
             </View>
-          </Animated.View>
-        )}
-
-        {phase === "ready" && (
-          <Animated.View
-            entering={FadeIn}
-            exiting={FadeOut}
-            style={[
-              fill,
-              {
-                alignItems: "center",
-                justifyContent: "center",
-                padding: 24,
-                backgroundColor: "rgba(250,246,255,0.85)",
-              },
-            ]}
-          >
-            <Animated.View entering={ZoomIn}>
-              <Mascot variant={GAME.mascot} size={120} mood="cheer" />
-            </Animated.View>
-            <Text style={[display(44), { marginTop: 6 }]}>Stack Tower</Text>
-            {challenge.level ? (
-              <ChallengeGoal level={challenge.level} n={challenge.n} />
-            ) : (
-              <Text className="mt-2 text-center font-body-semi text-sm leading-5 text-ink-soft">
-                Tap to drop each sliding block onto the tower.{"\n"}Overhangs get sliced off, so
-                line them up!{"\n"}3 perfects in a row grows your block back.
-              </Text>
-            )}
-            <PrimaryButton
-              title="Start stacking"
-              icon="layers"
-              onPress={start}
-              style={{ marginTop: 18 }}
-            />
-            {!challenge.level && (
-              <LevelsButton
-                gameId={GAME.id}
-                count={challenge.count}
-                onPress={challenge.openLevels}
-                style={{ marginTop: 10 }}
-              />
-            )}
           </Animated.View>
         )}
       </View>
 
+      {phase === "ready" && (
+        <StartCard
+          theme={GAME.id}
+          gameId={GAME.id}
+          mascot={GAME.mascot}
+          title="Stack Tower"
+          challenge={challenge}
+          onStart={start}
+          startLabel="Start stacking"
+          startIcon="layers"
+        >
+          <CardText>
+            Tap to drop each sliding block onto the tower.{"\n"}Overhangs get sliced off, so line
+            them up. 3 perfects in a row grows your block back.
+          </CardText>
+        </StartCard>
+      )}
       {phase === "over" && result?.challenge && (
         <ChallengeResult
           game={GAME}
@@ -469,6 +543,6 @@ function StackTower() {
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }
