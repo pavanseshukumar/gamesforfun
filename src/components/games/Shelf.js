@@ -130,6 +130,7 @@ export default function Shelf({
   progressOf,
   shape = "tall",
   showNew = false, // "NEW" tags only mean something once some games have been played
+  onSeeAll = null, // shows a "See all" link in place of the game count
 }) {
   const Card = CARDS[shape];
   return (
@@ -151,10 +152,31 @@ export default function Shelf({
         <Text style={[display(26), { color: tone, flex: 1 }]} accessibilityRole="header">
           {title}
         </Text>
-        {shape !== "mini" && (
-          <Text className="font-body-bold text-sm" style={{ color: "rgba(255,255,255,0.5)" }}>
-            {games.length} {games.length === 1 ? "game" : "games"}
-          </Text>
+        {onSeeAll ? (
+          <PressableScale
+            onPress={onSeeAll}
+            accessibilityRole="button"
+            accessibilityLabel={`See all ${games.length} games`}
+          >
+            <View
+              className="flex-row items-center px-3 py-1.5"
+              style={{ ...GLASS, borderRadius: 999 }}
+            >
+              <Text className="font-body-bold text-sm text-white">See all</Text>
+              <Ionicons
+                name="chevron-forward"
+                size={14}
+                color="#FFFFFF"
+                style={{ marginLeft: 2 }}
+              />
+            </View>
+          </PressableScale>
+        ) : (
+          shape !== "mini" && (
+            <Text className="font-body-bold text-sm" style={{ color: "rgba(255,255,255,0.5)" }}>
+              {games.length} {games.length === 1 ? "game" : "games"}
+            </Text>
+          )
         )}
       </View>
       <ScrollView

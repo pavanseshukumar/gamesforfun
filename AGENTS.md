@@ -117,7 +117,7 @@ Docs: https://docs.expo.dev/eas/index.md
   Android only allows an app a few dozen AudioTracks, so never preload every clip.
   End-of-round jingles come from `GameOverModal` (pass `mood="success"` for rounds you complete).
 - **Tab bar:** three tabs, Home (`(tabs)/index`, today's path), Games (`(tabs)/games`, the full
-  library) and Dress up (`(tabs)/dress-up`), in a white pill, icon only (the open tab's icon fades
+  library) and Dress up (`(tabs)/dress-up`), in a solid night pill, icon only (the open tab's icon fades
   from grey to its colour in 200ms; no background highlight, no squeeze), plus the round Surprise (random game)
   button. Profile (`/profile`) is a stack screen opened from the player's buddy at the top of Home
   (with the new-trophy badge); Trophies (`/awards`) and Settings (`/settings`) open from Profile. Tab
@@ -127,9 +127,11 @@ Docs: https://docs.expo.dev/eas/index.md
 - **Buddy pages:** Profile, Trophies and Settings use `components/BuddyPage.js` (Games and Dress up use its `BuddyScreen`) (the night
   `BuddyField` with the player's aura, like Home, back button, title in `useBuddyTone().tone`) with its `Section` cards and
   `Row` list rows, all dark glass (`Glass`, `GLASS`, `Kicker`, `IconChip`, `Segmented`, and `BuddyButton`, the primary pill in the buddy's own colours); text is white, muted text `MUTED`, gold `GOLD`. HexBadge takes `dark` on these screens. Segmented selectors use inline `borderRadius` styles, not state-switched classes.
-- **Home:** `components/home/TodayPath.js` draws the day's goals and puzzle as stops on a dotted path
-  (a goal that is the daily puzzle becomes the puzzle stop) ending at the bonus gift; the player's
-  buddy walks the same cubic curve to the next unfinished stop.
+- **Home:** a header (the player's buddy in an aura ring opening Profile, greeting, level, streak), then
+  `components/home/TodayCard.js` (the buddy on `components/Podium.js`, goals done as gold segments, one
+  `BuddyButton` for the next step: claim, continue or open the gift), `QuestList.js` (each goal and the
+  daily puzzle as a glass row ending with the bonus gift) and a `Shelf` of games (most recent first).
+  `home/useToday.js` turns the day's goals into quests (a goal that is the daily puzzle becomes the puzzle quest).
 - **Haptics:** always go through `src/lib/haptics.js` (respects the settings toggle, no-op on web).
 - **Leaving a game:** `GameHeader` asks "Leave the game?" before going back (header button, Android
   back, iOS swipe) via `useExitConfirm` in `components/ExitConfirm.js`; once a result sheet
