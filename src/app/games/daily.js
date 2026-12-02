@@ -1,25 +1,27 @@
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
-import Animated, { FadeInDown, FadeInUp, ZoomIn } from "react-native-reanimated";
+import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
 
-import { GhostButton, IconButton, PrimaryButton } from "../../components/Buttons";
 import Confetti from "../../components/Confetti";
-import GameHeader from "../../components/GameHeader";
 import GameOverModal from "../../components/GameOverModal";
-import GradientScreen from "../../components/GradientScreen";
 import { MASCOTS } from "../../components/Mascot";
 import PuzzleArt from "../../components/PuzzleArt";
 import SlidingBoard from "../../components/SlidingBoard";
+import GameStage from "../../components/stage/GameStage";
+import { AccentButton, GlassButton } from "../../components/stage/StageCard";
+import { StageButton, StageHeader } from "../../components/stage/StageHud";
 import { dailyXp, isSolved, mascotOfDay, slide, todaysBoard } from "../../games/daily/logic";
 import { getGame } from "../../games/registry";
 import { haptic } from "../../lib/haptics";
 import { sfx } from "../../lib/sound";
 import { dayKey } from "../../lib/progress";
 import { useGameStore } from "../../store/useGameStore";
-import { cardShadow, display, INK } from "../../theme";
+import { display, INK } from "../../theme";
 
 const GAME = getGame("daily");
+const GOLD = "#FFD84D";
 
 function useCountdownToMidnight() {
   const calc = () => {
@@ -40,7 +42,7 @@ function useCountdownToMidnight() {
   return left;
 }
 
-/** The last 7 days with a tick for each solved daily. */
+/** The last 7 days with a gold tick for each solved daily. */
 function WeekStrip({ daily, today }) {
   const days = Array.from({ length: 7 }, (_, i) => {
     const d = new Date();
@@ -54,7 +56,7 @@ function WeekStrip({ daily, today }) {
         const isToday = d.key === today;
         return (
           <View key={d.key} className="items-center">
-            <Text className="mb-1 font-body-bold text-[11px] text-ink-mute">{d.label}</Text>
+            <Text className="mb-1 font-body-bold text-[11px] text-white/55">{d.label}</Text>
             <View
               style={{
                 width: 34,
@@ -62,14 +64,23 @@ function WeekStrip({ daily, today }) {
                 borderRadius: 17,
                 alignItems: "center",
                 justifyContent: "center",
-                backgroundColor: done ? INK : "#F1EEFF",
+                backgroundColor: done ? GOLD : "rgba(255,255,255,0.08)",
                 borderWidth: isToday ? 2 : 0,
-                borderColor: INK,
+                borderColor: done ? "#FFFFFF" : GOLD,
               }}
             >
-              <Text className={`font-body-black text-sm ${done ? "text-white" : "text-ink-mute"}`}>
-                {done ? "✓" : "·"}
-              </Text>
+              {done ? (
+                <Ionicons name="checkmark" size={18} color={INK} />
+              ) : (
+                <View
+                  style={{
+                    width: 5,
+                    height: 5,
+                    borderRadius: 3,
+                    backgroundColor: "rgba(255,255,255,0.35)",
+                  }}
+                />
+              )}
             </View>
           </View>
         );
@@ -100,7 +111,11 @@ export default function DailyPuzzle() {
   const [showNumbers, setShowNumbers] = useState(true);
   const [result, setResult] = useState(null);
   const [practice, setPractice] = useState(false);
-  const started = phase === "playing" && moves > 0;
+  const [paused, setPaused] = useState(false); // "Leave the game?" is open
+  const started = phase === "playing" && moves > 0 && !paused;
+  // The live board and move count: two quick slides must each see the board the
+  // previous one left, not the last render's.
+  const live = useRef({ board: todaysBoard(today), moves: 0 });
 
   // The clock starts on the first move and stops when the picture is complete.
   useEffect(() => {
@@ -110,8 +125,10 @@ export default function DailyPuzzle() {
   }, [started]);
 
   const start = () => {
+    const fresh = todaysBoard(today);
+    live.current = { board: fresh, moves: 0 };
     setPractice(solvedToday != null);
-    setBoard(todaysBoard(today));
+    setBoard(fresh);
     setMoves(0);
     setSeconds(0);
     setResult(null);
@@ -120,14 +137,17 @@ export default function DailyPuzzle() {
 
   const tap = (index) => {
     if (phase !== "playing") return;
-    const next = slide(board, index);
+    const { board: current, moves: done } = live.current;
+    if (isSolved(current)) return;
+    const next = slide(current, index);
     if (!next) {
       haptic.select();
       return;
     }
     haptic.tap();
     sfx("slide");
-    const nextMoves = moves + 1;
+    const nextMoves = done + 1;
+    live.current = { board: next, moves: nextMoves };
     setBoard(next);
     setMoves(nextMoves);
 
@@ -154,20 +174,23 @@ export default function DailyPuzzle() {
 
   if (phase === "intro") {
     return (
-      <GradientScreen theme="daily" edges={["top", "bottom"]}>
-        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
+      <GameStage theme={GAME.id} confirmExit={false}>
+        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 4, paddingBottom: 40 }}>
           <View className="flex-row items-center justify-between">
-            <IconButton icon="chevron-back" label="Back" onPress={() => router.back()} />
-            <View className="rounded-full bg-white/70 px-4 py-2">
-              <Text className="font-body-bold text-xs text-ink">{dateLabel}</Text>
+            <StageButton icon="chevron-back" label="Back" onPress={() => router.back()} />
+            <View className="flex-row items-center rounded-full bg-white/10 px-4 py-2">
+              <Ionicons name="calendar" size={13} color={GOLD} />
+              <Text className="ml-1.5 font-body-bold text-xs text-white">{dateLabel}</Text>
             </View>
-            <View style={{ width: 48 }} />
+            <View style={{ width: 44 }} />
           </View>
 
-          <Animated.View entering={ZoomIn}>
-            <Text style={[display(64), { textAlign: "center", marginTop: 16 }]}>Daily puzzle</Text>
+          <Animated.View entering={FadeInDown.duration(400)}>
+            <Text style={[display(54), { textAlign: "center", marginTop: 14, color: "#FFFFFF" }]}>
+              Daily puzzle
+            </Text>
           </Animated.View>
-          <Text className="text-center font-body-bold text-base text-ink-soft">
+          <Text className="text-center font-body-bold text-base text-white/70">
             Today starring {MASCOTS[variant].name}! Same puzzle for everyone.
           </Text>
 
@@ -176,10 +199,17 @@ export default function DailyPuzzle() {
             style={{ alignItems: "center", marginTop: 20 }}
           >
             <View
-              style={[
-                { borderRadius: 32, overflow: "hidden", borderWidth: 6, borderColor: "#FFFFFF" },
-                cardShadow,
-              ]}
+              style={{
+                borderRadius: 32,
+                overflow: "hidden",
+                borderWidth: 4,
+                borderColor: GOLD,
+                shadowColor: GOLD,
+                shadowOpacity: 0.45,
+                shadowRadius: 18,
+                shadowOffset: { width: 0, height: 0 },
+                elevation: 10,
+              }}
             >
               <PuzzleArt
                 variant={variant}
@@ -191,20 +221,23 @@ export default function DailyPuzzle() {
           </Animated.View>
 
           <Animated.View entering={FadeInDown.delay(250)}>
-            <View style={cardShadow} className="mt-6 rounded-[28px] bg-white p-5">
+            <View className="mt-6 rounded-[28px] bg-white/10 p-5">
               {solvedToday != null ? (
                 <>
-                  <Text className="font-body-black text-lg text-ink">
-                    ✅ Solved today in {solvedToday} moves
-                  </Text>
-                  <Text className="mt-1 font-body-semi text-sm text-ink-mute">
+                  <View className="flex-row items-center">
+                    <Ionicons name="checkmark-circle" size={20} color={GOLD} />
+                    <Text className="ml-1.5 font-body-black text-lg text-white">
+                      Solved today in {solvedToday} moves
+                    </Text>
+                  </View>
+                  <Text className="mt-1 font-body-semi text-sm text-white/65">
                     Next puzzle in {countdown}
                   </Text>
                 </>
               ) : (
                 <>
-                  <Text className="font-body-black text-lg text-ink">Rebuild the picture</Text>
-                  <Text className="mt-1 font-body text-sm leading-5 text-ink-mute">
+                  <Text className="font-body-black text-lg text-white">Rebuild the picture</Text>
+                  <Text className="mt-1 font-body text-sm leading-5 text-white/70">
                     Tap or drag a tile next to the gap to slide it in. Your first solve today counts
                     for XP and your streak. Fewer moves, more XP!
                   </Text>
@@ -216,43 +249,50 @@ export default function DailyPuzzle() {
             </View>
           </Animated.View>
 
-          <View style={{ marginTop: 22 }}>
+          <View style={{ marginTop: 22, alignItems: "center" }}>
             {solvedToday != null ? (
-              <GhostButton title="Practice again" onPress={start} />
+              <GlassButton
+                title="Practice again"
+                onPress={start}
+                style={{ alignSelf: "stretch" }}
+              />
             ) : (
-              <PrimaryButton title="Start puzzle" icon="extension-puzzle" onPress={start} />
+              <AccentButton
+                theme={GAME.id}
+                title="Start puzzle"
+                icon="extension-puzzle"
+                onPress={start}
+                style={{ alignSelf: "stretch" }}
+              />
             )}
           </View>
         </ScrollView>
-      </GradientScreen>
+      </GameStage>
     );
   }
 
   return (
-    <GradientScreen theme="daily" edges={["top", "bottom"]}>
-      <GameHeader
-        title={practice ? "Practice" : "Daily"}
-        score={moves}
-        scoreLabel="Moves"
+    <GameStage
+      theme={GAME.id}
+      confirmExit={phase === "playing" && moves > 0}
+      onExitAsk={(asking) => setPaused(asking)}
+    >
+      <StageHeader
+        title={practice ? "Practice · moves" : "Daily · moves"}
+        value={moves}
         best={best}
-        right={
-          <IconButton
-            icon={showNumbers ? "eye" : "eye-off"}
-            label={showNumbers ? "Hide numbers" : "Show numbers"}
-            onPress={() => setShowNumbers((v) => !v)}
-          />
-        }
       />
 
-      <View className="mt-4 flex-row items-center justify-between px-5">
-        <Text className="font-body-black text-sm text-ink">
-          ⏱ {mm}:{ss}
-        </Text>
+      <View className="mt-2 flex-row items-center justify-between px-4">
+        <View className="flex-row items-center rounded-full bg-white/10 px-3 py-1.5">
+          <Ionicons name="time" size={14} color="rgba(255,255,255,0.7)" />
+          <Text className="ml-1 font-body-black text-sm text-white">
+            {mm}:{ss}
+          </Text>
+        </View>
         <View className="flex-row items-center">
-          <Text className="mr-2 font-body-bold text-xs text-ink-soft">Goal</Text>
-          <View
-            style={{ borderRadius: 10, overflow: "hidden", borderWidth: 2, borderColor: "#fff" }}
-          >
+          <Text className="mr-2 font-body-bold text-xs text-white/60">Goal</Text>
+          <View style={{ borderRadius: 12, overflow: "hidden", borderWidth: 2, borderColor: GOLD }}>
             <PuzzleArt variant={variant} size={52} />
           </View>
         </View>
@@ -266,8 +306,17 @@ export default function DailyPuzzle() {
           showNumbers={showNumbers}
           solved={phase === "solved"}
           onTap={tap}
+          dark
         />
         {phase === "solved" && <Confetti />}
+      </View>
+
+      <View className="flex-row items-center justify-center pb-4">
+        <StageButton
+          icon={showNumbers ? "eye" : "eye-off"}
+          label={showNumbers ? "Hide numbers" : "Show numbers"}
+          onPress={() => setShowNumbers((v) => !v)}
+        />
       </View>
 
       {result && (
@@ -286,6 +335,6 @@ export default function DailyPuzzle() {
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }
