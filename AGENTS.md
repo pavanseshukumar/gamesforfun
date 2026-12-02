@@ -132,7 +132,10 @@ Docs: https://docs.expo.dev/eas/index.md
   quest trail (a dotted path winds through a node per quest to the bonus gift, gold where walked; the
   player's buddy stands on the next node and walks the same cubic curves when one is done; that quest's row
   glows in the buddy's colour; rows are measured with `onLayout`), then a `Shelf` of games (most recent
-  first). `home/useToday.js` turns the day's goals into quests (a goal that is the daily puzzle becomes the puzzle quest).
+  first). `home/useToday.js` turns the day's goals into quests. Below the trail, `home/DailyCard.js` shows the
+  daily puzzle apart from the quests (it is never a goal) with its own streak (`dailyStreak` in
+  `games/daily/logic.js`, alive until the day ends) and week strip (`components/daily/DailyBits.js`, shared
+  with the Daily Puzzle screen).
   `components/Podium.js` is the lit glass podium (Dress up).
 - **Haptics:** always go through `src/lib/haptics.js` (respects the settings toggle, no-op on web).
 - **Leaving a game:** `GameHeader` asks "Leave the game?" before going back (header button, Android

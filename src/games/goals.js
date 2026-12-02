@@ -60,7 +60,6 @@ export function goalsFor(day) {
       const n = SCORE_TARGETS[id];
       return { text: `Score ${n} in ${titleOf(id)}`, target: n, game: id, emoji: "🏆" };
     },
-    daily: () => ({ text: "Solve today's Daily Puzzle", target: 1, emoji: "🧩" }),
     record: () => {
       const r = pick(RECORD_GOALS.filter((g) => visible(g.game)));
       return { text: r.text, target: r.n, game: r.game, key: r.key, emoji: "🔥" };

@@ -46,5 +46,25 @@ export function longestDailyRun(daily) {
   return best;
 }
 
+/**
+ * The current run of solved days in a { day: moves } map: counted back from
+ * today, or from yesterday while today's puzzle is still unsolved (the streak
+ * is alive until the day ends). 0 once a day was missed.
+ */
+export function dailyStreak(daily, today = dayKey()) {
+  const step = (key) => {
+    const d = new Date(`${key}T12:00:00`);
+    d.setDate(d.getDate() - 1);
+    return dayKey(d);
+  };
+  let day = daily[today] != null ? today : step(today);
+  let run = 0;
+  while (daily[day] != null) {
+    run++;
+    day = step(day);
+  }
+  return run;
+}
+
 /** Fewer moves earn more XP; a first daily solve is always worth at least 30. */
 export const dailyXp = (moves) => 30 + Math.max(0, Math.round((220 - moves) / 4));

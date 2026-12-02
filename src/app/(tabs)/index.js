@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { GLASS, GOLD, Kicker, MUTED } from "../../components/BuddyPage";
 import Shelf from "../../components/games/Shelf";
+import DailyCard from "../../components/home/DailyCard";
 import QuestList from "../../components/home/QuestList";
 import useToday from "../../components/home/useToday";
 import Mascot, { MASCOTS } from "../../components/Mascot";
@@ -208,6 +209,11 @@ export default function Home() {
               outfit={outfit}
               glow={aura}
             />
+          </Animated.View>
+
+          {/* The daily puzzle stands apart from the quests, with its own streak. */}
+          <Animated.View entering={FadeInDown.duration(400).delay(240)} style={{ marginTop: 26 }}>
+            <DailyCard />
           </Animated.View>
         </View>
 

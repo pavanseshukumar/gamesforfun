@@ -1,7 +1,6 @@
 import { router } from "expo-router";
 import { useEffect, useMemo, useState } from "react";
 
-import { mascotOfDay } from "../../games/daily/logic";
 import { BONUS_XP, GOAL_XP, goalPlay, goalProgress, goalsFor } from "../../games/goals";
 import { playRouteFor } from "../../games/playRoute";
 import { getGame } from "../../games/registry";
@@ -9,7 +8,6 @@ import { haptic } from "../../lib/haptics";
 import { dayKey } from "../../lib/progress";
 import { sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
-import { MASCOTS } from "../Mascot";
 
 const EMPTY = [];
 
@@ -19,11 +17,10 @@ const TYPE_NAMES = {
   variety: "Explorer",
   levels: "Level up",
   perfect: "Star hunter",
-  daily: "Daily puzzle",
 };
 
 /**
- * Today's adventure as data: the day's goals and the daily puzzle as quests
+ * Today's adventure as data: the day's goals as quests (the daily puzzle has its own card)
  * (`{ key, title, goal, meta, progress, target, game, icon, state, onPlay, onClaim }`,
  * state open | ready | claimed), the bonus gift, the next thing to do, and a
  * toast for XP just claimed.
@@ -33,7 +30,6 @@ export default function useToday() {
   const goals = useMemo(() => goalsFor(day), [day]);
   const stats = useGameStore((s) => s.goalStats);
   const claims = useGameStore((s) => s.goalClaims);
-  const solved = useGameStore((s) => s.daily[day]);
   const claimGoal = useGameStore((s) => s.claimGoal);
   const [toast, setToast] = useState(null);
 
@@ -59,13 +55,10 @@ export default function useToday() {
     setToast(res.levelUp ? `+${res.xpGained} XP · Level ${res.levelUp}!` : `+${res.xpGained} XP`);
   };
 
-  const pal = mascotOfDay(day);
-  const helpPal = `Help ${MASCOTS[pal]?.name ?? "a buddy"}!`;
   const quests = goals.map((g) => {
     const progress = Math.min(goalProgress(g, stats, day), g.target);
     const target = goalPlay(g, stats, day);
     const game = getGame(target.gameId);
-    const isPuzzle = target.gameId === "daily";
     const state = claimed.includes(g.id) ? "claimed" : progress >= g.target ? "ready" : "open";
     const named = g.game && game ? game.title : null;
     // "Score 15 in Bounce Buddy" → title "Bounce Buddy", goal "Score 15".
@@ -75,42 +68,24 @@ export default function useToday() {
     return {
       key: g.id,
       title: named ?? TYPE_NAMES[g.type] ?? "Today's goal",
-      goal: isPuzzle ? helpPal : goal,
+      goal,
       meta:
         state === "claimed"
           ? `+${GOAL_XP} XP earned`
           : state === "ready"
             ? "Done! Claim your XP"
             : g.target === 1
-              ? isPuzzle
-                ? "Not solved yet"
-                : "Not done yet"
+              ? "Not done yet"
               : `${progress} of ${g.target}`,
       progress,
       target: g.target,
-      game: isPuzzle ? null : game,
-      icon: isPuzzle ? "extension-puzzle" : null,
+      game,
+      icon: null,
       state,
       onPlay: () => play(target.route),
       onClaim: () => claim(g.id),
     };
   });
-  // When one of today's goals already is the daily puzzle, that quest is the puzzle.
-  const puzzleIsGoal = goals.some((g) => goalPlay(g, stats, day).gameId === "daily");
-  if (!puzzleIsGoal)
-    quests.push({
-      key: "daily",
-      title: "Daily puzzle",
-      goal: solved != null ? "One new picture a day" : helpPal,
-      meta: solved != null ? `Solved in ${solved} moves` : "Not solved yet",
-      progress: solved != null ? 1 : 0,
-      target: 1,
-      game: null,
-      icon: "extension-puzzle",
-      state: solved != null ? "claimed" : "open",
-      onPlay: () => play("/games/daily"),
-    });
-
   const goalsDone = claimed.length >= goals.length;
   const gift = {
     xp: BONUS_XP,

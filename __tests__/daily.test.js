@@ -86,3 +86,23 @@ describe("Daily helpers", () => {
     expect(dailyXp(5000)).toBe(30);
   });
 });
+
+describe("dailyStreak", () => {
+  const { dailyStreak } = require("../src/games/daily/logic");
+  test("counts back from today when today is solved", () => {
+    const daily = { "2026-12-01": 40, "2026-12-02": 50, "2026-12-03": 60 };
+    expect(dailyStreak(daily, "2026-12-03")).toBe(3);
+  });
+  test("stays alive from yesterday while today is unsolved", () => {
+    const daily = { "2026-12-01": 40, "2026-12-02": 50 };
+    expect(dailyStreak(daily, "2026-12-03")).toBe(2);
+  });
+  test("a missed day ends it", () => {
+    expect(dailyStreak({ "2026-12-01": 40 }, "2026-12-03")).toBe(0);
+    expect(dailyStreak({}, "2026-12-03")).toBe(0);
+  });
+  test("runs across a month boundary", () => {
+    const daily = { "2026-11-30": 40, "2026-12-01": 50 };
+    expect(dailyStreak(daily, "2026-12-01")).toBe(2);
+  });
+});

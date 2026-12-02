@@ -5,6 +5,7 @@ import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Animated, { FadeInDown, FadeInUp } from "react-native-reanimated";
 
 import Confetti from "../../components/Confetti";
+import { PuzzleStreak, useCountdownToMidnight, WeekStrip } from "../../components/daily/DailyBits";
 import GameOverModal from "../../components/GameOverModal";
 import { MASCOTS } from "../../components/Mascot";
 import PuzzleArt from "../../components/PuzzleArt";
@@ -12,82 +13,23 @@ import SlidingBoard from "../../components/SlidingBoard";
 import GameStage from "../../components/stage/GameStage";
 import { AccentButton, GlassButton } from "../../components/stage/StageCard";
 import { StageButton, StageHeader } from "../../components/stage/StageHud";
-import { dailyXp, isSolved, mascotOfDay, slide, todaysBoard } from "../../games/daily/logic";
+import {
+  dailyStreak,
+  dailyXp,
+  isSolved,
+  mascotOfDay,
+  slide,
+  todaysBoard,
+} from "../../games/daily/logic";
 import { getGame } from "../../games/registry";
 import { haptic } from "../../lib/haptics";
 import { sfx } from "../../lib/sound";
 import { dayKey } from "../../lib/progress";
 import { useGameStore } from "../../store/useGameStore";
-import { display, INK } from "../../theme";
+import { display } from "../../theme";
 
 const GAME = getGame("daily");
 const GOLD = "#FFD84D";
-
-function useCountdownToMidnight() {
-  const calc = () => {
-    const now = new Date();
-    const next = new Date(now);
-    next.setHours(24, 0, 0, 0);
-    const secs = Math.max(0, Math.floor((next - now) / 1000));
-    const hh = String(Math.floor(secs / 3600)).padStart(2, "0");
-    const mm = String(Math.floor((secs % 3600) / 60)).padStart(2, "0");
-    const ss = String(secs % 60).padStart(2, "0");
-    return `${hh}:${mm}:${ss}`;
-  };
-  const [left, setLeft] = useState(calc);
-  useEffect(() => {
-    const id = setInterval(() => setLeft(calc()), 1000);
-    return () => clearInterval(id);
-  }, []);
-  return left;
-}
-
-/** The last 7 days with a gold tick for each solved daily. */
-function WeekStrip({ daily, today }) {
-  const days = Array.from({ length: 7 }, (_, i) => {
-    const d = new Date();
-    d.setDate(d.getDate() - (6 - i));
-    return { key: dayKey(d), label: d.toLocaleDateString(undefined, { weekday: "narrow" }) };
-  });
-  return (
-    <View className="flex-row justify-between">
-      {days.map((d) => {
-        const done = daily[d.key] != null;
-        const isToday = d.key === today;
-        return (
-          <View key={d.key} className="items-center">
-            <Text className="mb-1 font-body-bold text-[11px] text-white/55">{d.label}</Text>
-            <View
-              style={{
-                width: 34,
-                height: 34,
-                borderRadius: 17,
-                alignItems: "center",
-                justifyContent: "center",
-                backgroundColor: done ? GOLD : "rgba(255,255,255,0.08)",
-                borderWidth: isToday ? 2 : 0,
-                borderColor: done ? "#FFFFFF" : GOLD,
-              }}
-            >
-              {done ? (
-                <Ionicons name="checkmark" size={18} color={INK} />
-              ) : (
-                <View
-                  style={{
-                    width: 5,
-                    height: 5,
-                    borderRadius: 3,
-                    backgroundColor: "rgba(255,255,255,0.35)",
-                  }}
-                />
-              )}
-            </View>
-          </View>
-        );
-      })}
-    </View>
-  );
-}
 
 export default function DailyPuzzle() {
   const { width } = useWindowDimensions();
@@ -244,6 +186,9 @@ export default function DailyPuzzle() {
                 </>
               )}
               <View className="mt-5">
+                <PuzzleStreak streak={dailyStreak(daily, today)} />
+              </View>
+              <View className="mt-3">
                 <WeekStrip daily={daily} today={today} />
               </View>
             </View>
