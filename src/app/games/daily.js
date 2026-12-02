@@ -137,11 +137,12 @@ export default function DailyPuzzle() {
 
   if (phase === "intro") {
     const solved = solvedToday != null;
-    const art = Math.min(width - 96, 280);
+    // Full content width, like the glass panels: screen padding 20 each side, frame 8 + 1.
+    const art = width - 40 - 18;
     return (
       <GameStage theme={GAME.id} confirmExit={false} backdrop={backdrop}>
         <ScrollView
-          contentContainerStyle={{ padding: 20, paddingTop: 4, paddingBottom: 40 }}
+          contentContainerStyle={{ padding: 20, paddingTop: 4, paddingBottom: 16 }}
           showsVerticalScrollIndicator={false}
         >
           <View className="flex-row items-center">
@@ -225,20 +226,23 @@ export default function DailyPuzzle() {
               <WeekStrip daily={daily} today={today} />
             </Glass>
           </Animated.View>
-
-          <Animated.View entering={FadeInDown.duration(320).delay(320)} style={{ marginTop: 22 }}>
-            {solved ? (
-              <GlassButton title="Practice again" onPress={start} />
-            ) : (
-              <BuddyButton
-                buddy={variant}
-                title="Start puzzle"
-                icon="extension-puzzle"
-                onPress={start}
-              />
-            )}
-          </Animated.View>
         </ScrollView>
+        {/* The main action stays in reach while the page scrolls above it. */}
+        <Animated.View
+          entering={FadeInDown.duration(320).delay(320)}
+          style={{ paddingHorizontal: 20, paddingTop: 10, paddingBottom: 8 }}
+        >
+          {solved ? (
+            <GlassButton title="Practice again" onPress={start} />
+          ) : (
+            <BuddyButton
+              buddy={variant}
+              title="Start puzzle"
+              icon="extension-puzzle"
+              onPress={start}
+            />
+          )}
+        </Animated.View>
       </GameStage>
     );
   }
