@@ -1,34 +1,36 @@
+import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, {
   FadeIn,
+  FadeInDown,
   FadeOut,
   useAnimatedStyle,
   useFrameCallback,
   useSharedValue,
   withSequence,
   withTiming,
-  ZoomIn,
 } from "react-native-reanimated";
+import Svg, { Circle } from "react-native-svg";
 import { scheduleOnRN } from "react-native-worklets";
 
 import { PrimaryButton } from "../../components/Buttons";
 import { ChallengeGoal, ChallengeResult, LevelsButton } from "../../components/Challenge";
-import GameHeader from "../../components/GameHeader";
 import GameOverModal from "../../components/GameOverModal";
-import GradientScreen from "../../components/GradientScreen";
 import Mascot from "../../components/Mascot";
 import ScorePopup from "../../components/ScorePopup";
+import GameStage from "../../components/stage/GameStage";
+import { StageBar, StageHeader } from "../../components/stage/StageHud";
 import { BOUNCE_DEFAULTS } from "../../games/bounce/levels";
 import { getGame } from "../../games/registry";
 import useChallenge from "../../games/useChallenge";
 import { haptic } from "../../lib/haptics";
+import { DURATION as MOTION, settle } from "../../lib/motion";
 import { sfx } from "../../lib/sound";
-import { settle } from "../../lib/motion";
 import { useGameStore } from "../../store/useGameStore";
-import { display } from "../../theme";
+import { cardShadow, display } from "../../theme";
 
 const GAME = getGame("bounce");
 const STEP = 118; // vertical distance between platforms
@@ -39,12 +41,32 @@ const JUMP_S = 0.44; // seconds per hop
 const PERFECT = 9; // px from centre that counts as a perfect landing
 const EDGE = 8;
 
+// Platform looks: a lit top, a deeper underside, and the icon a kind carries.
 const TYPES = {
-  normal: { top: "#FFFFFF", bottom: "#FFB3D6" },
-  star: { top: "#FFF6B8", bottom: "#FFC300" },
-  cloud: { top: "#F2F7FF", bottom: "#C9DBFF" },
-  spring: { top: "#D9FBC0", bottom: "#4CC46B" },
+  normal: { top: ["#FFFFFF", "#FFE3F0"], bottom: "#FF9CC8" },
+  star: { top: ["#FFF6B8", "#FFE066"], bottom: "#F0A800", icon: "star", tint: "#E89A00" },
+  cloud: { top: ["#FFFFFF", "#E6EFFF"], bottom: "#B8CCF5", icon: "cloud", tint: "#8FA9E0" },
+  spring: { top: ["#E2FCCB", "#A8EE84"], bottom: "#3FB862", icon: "chevron-up", tint: "#2E9A4F" },
 };
+
+// Sky bands you climb through: day, sunset, night (cross-faded by height).
+const SKY_DAY = ["#62B8FF", "#A9DCFF", "#FFE6F2"];
+const SKY_DUSK = ["#5B3F9E", "#FF7F7A", "#FFD0A0"];
+const SKY_NIGHT = ["#070926", "#1E1A55", "#3D2C7A"];
+// Fixed star field (fractions of the screen), so it is the same every run.
+const STARS = Array.from({ length: 46 }, (_, i) => ({
+  x: ((i * 37) % 100) / 100,
+  y: ((i * 53 + 11) % 100) / 100,
+  r: 0.6 + ((i * 7) % 5) * 0.3,
+  o: 0.35 + ((i * 13) % 6) * 0.1,
+}));
+
+const CLOUDS = [
+  [20, 60, 1],
+  [230, 200, 0.8],
+  [70, 380, 1.1],
+  [250, 520, 0.9],
+];
 
 const METRIC_UNITS = { height: "high", score: "pts", perfects: "perfects" };
 
@@ -78,7 +100,7 @@ const freshSim = (w, h, cfg = BOUNCE_DEFAULTS) => ({
   done: false,
 });
 
-/** Visual platform: a chunky pill with a darker underside. */
+/** A platform: a glossy pill on a deeper underside, with its kind's icon. */
 function PlatformBody({ type, width }) {
   const t = TYPES[type];
   return (
@@ -87,29 +109,37 @@ function PlatformBody({ type, width }) {
         style={{
           position: "absolute",
           top: 6,
-          width,
+          left: 0,
+          right: 0,
           height: PLAT_H,
           borderRadius: PLAT_H,
           backgroundColor: t.bottom,
         }}
       />
-      <View
+      <LinearGradient
+        colors={t.top}
+        start={{ x: 0, y: 0 }}
+        end={{ x: 0, y: 1 }}
         style={{
-          width,
           height: PLAT_H,
           borderRadius: PLAT_H,
-          backgroundColor: t.top,
           alignItems: "center",
           justifyContent: "center",
         }}
       >
-        {type === "spring" && <Text style={{ fontSize: 12 }}>⤴︎</Text>}
-      </View>
-      {type === "star" && (
-        <Text style={{ position: "absolute", top: -26, alignSelf: "center", fontSize: 20 }}>
-          ⭐
-        </Text>
-      )}
+        <View
+          style={{
+            position: "absolute",
+            top: 3,
+            left: PLAT_H / 2,
+            right: PLAT_H / 2,
+            height: 3,
+            borderRadius: 2,
+            backgroundColor: "rgba(255,255,255,0.8)",
+          }}
+        />
+        {t.icon && <Ionicons name={t.icon} size={13} color={t.tint} />}
+      </LinearGradient>
     </View>
   );
 }
@@ -157,33 +187,137 @@ function Hopper({ sim, baseY, squash }) {
 }
 
 /** Puffy clouds that scroll at a third of the camera speed and wrap around. */
-function ParallaxCloud({ cam, x, y, scale, height }) {
+function ParallaxCloud({ cam, x, y, scale, height, fade }) {
   const style = useAnimatedStyle(() => {
     const span = height + 120;
     const yy = (((y + cam.value * 0.35) % span) + span) % span;
-    return { transform: [{ translateX: x }, { translateY: yy - 60 }, { scale }] };
+    return {
+      opacity: 1 - fade.value * 0.75,
+      transform: [{ translateX: x }, { translateY: yy - 60 }, { scale }],
+    };
   });
   return (
     <Animated.View pointerEvents="none" style={[{ position: "absolute", left: 0, top: 0 }, style]}>
       <View
         style={{
-          width: 90,
-          height: 34,
-          borderRadius: 17,
-          backgroundColor: "rgba(255,255,255,0.8)",
+          width: 96,
+          height: 32,
+          borderRadius: 16,
+          backgroundColor: "rgba(255,255,255,0.85)",
         }}
       />
       <View
         style={{
           position: "absolute",
-          left: 18,
-          top: -16,
+          left: 16,
+          top: -18,
           width: 44,
           height: 44,
           borderRadius: 22,
-          backgroundColor: "rgba(255,255,255,0.8)",
+          backgroundColor: "rgba(255,255,255,0.85)",
         }}
       />
+      <View
+        style={{
+          position: "absolute",
+          left: 46,
+          top: -10,
+          width: 34,
+          height: 34,
+          borderRadius: 17,
+          backgroundColor: "rgba(255,255,255,0.85)",
+        }}
+      />
+    </Animated.View>
+  );
+}
+
+/**
+ * The whole-screen sky behind the HUD and the climb: day, cross-fading to
+ * sunset then a starry night as you rise, with a soft dark wash at the top so
+ * the white HUD always reads.
+ */
+function Sky({ dusk, night }) {
+  const duskStyle = useAnimatedStyle(() => ({ opacity: dusk.value }));
+  const nightStyle = useAnimatedStyle(() => ({ opacity: night.value }));
+  return (
+    <>
+      <LinearGradient colors={SKY_DAY} style={StyleSheet.absoluteFill} />
+      <Animated.View style={[StyleSheet.absoluteFill, duskStyle]}>
+        <LinearGradient colors={SKY_DUSK} style={{ flex: 1 }} />
+      </Animated.View>
+      <Animated.View style={[StyleSheet.absoluteFill, nightStyle]}>
+        <LinearGradient colors={SKY_NIGHT} style={{ flex: 1 }} />
+        <Svg width="100%" height="100%" style={StyleSheet.absoluteFill}>
+          {STARS.map((s, i) => (
+            <Circle
+              key={i}
+              cx={`${s.x * 100}%`}
+              cy={`${s.y * 100}%`}
+              r={s.r}
+              fill="#FFFFFF"
+              opacity={s.o}
+            />
+          ))}
+        </Svg>
+      </Animated.View>
+      <LinearGradient
+        colors={["rgba(12,10,48,0.5)", "rgba(12,10,48,0)"]}
+        style={{ position: "absolute", top: 0, left: 0, right: 0, height: 220 }}
+      />
+    </>
+  );
+}
+
+const LEGEND = [
+  { type: "star", text: "+5" },
+  { type: "spring", text: "+3" },
+  { type: "cloud", text: "Melts fast" },
+];
+
+function StartCard({ challenge, onStart }) {
+  return (
+    <Animated.View
+      entering={FadeInDown.duration(MOTION.slow)}
+      style={{ width: "100%", maxWidth: 330 }}
+    >
+      <View style={{ alignItems: "center", zIndex: 1, marginBottom: -34 }}>
+        <Mascot variant={GAME.mascot} size={110} mood="cheer" />
+      </View>
+      <View style={cardShadow} className="items-center rounded-[28px] bg-white px-5 pb-5 pt-9">
+        <Text style={display(32)}>Bounce Buddy</Text>
+        {challenge.level ? (
+          <ChallengeGoal level={challenge.level} n={challenge.n} />
+        ) : (
+          <>
+            <Text className="mt-1 text-center font-body-semi text-sm leading-5 text-ink-soft">
+              Tap to hop onto the sliding platform.{"\n"}Land dead centre for a PERFECT.
+            </Text>
+            <View className="mt-4 w-full flex-row justify-between">
+              {LEGEND.map(({ type, text }) => (
+                <View key={type} className="items-center" style={{ width: "32%" }}>
+                  <PlatformBody type={type} width={58} />
+                  <Text className="mt-1 font-body-bold text-[13px] text-ink">{text}</Text>
+                </View>
+              ))}
+            </View>
+          </>
+        )}
+        <PrimaryButton
+          title="Start climbing"
+          icon="arrow-up"
+          onPress={onStart}
+          style={{ marginTop: 18 }}
+        />
+        {!challenge.level && (
+          <LevelsButton
+            gameId={GAME.id}
+            count={challenge.count}
+            onPress={challenge.openLevels}
+            style={{ marginTop: 10 }}
+          />
+        )}
+      </View>
     </Animated.View>
   );
 }
@@ -223,6 +357,10 @@ function BounceBuddy() {
   const handlers = useRef(null);
   const timeLimit = useRef(null);
   const [secondsLeft, setSecondsLeft] = useState(null);
+  const deadline = useRef(0);
+  const clockLeft = useRef(null); // ms left on a paused level clock
+  const pausedRef = useRef(false);
+  const [paused, setPaused] = useState(false);
   const emit = useCallback((type, a, b) => handlers.current?.(type, a, b), []);
 
   const loop = useFrameCallback((frame) => {
@@ -326,7 +464,7 @@ function BounceBuddy() {
         } else if (landedType === "star") {
           haptic.success();
           sfx("star");
-          popup("+5 ⭐", "#FFC300");
+          popup("+5", "#FFC300");
         } else if (landedType === "spring") {
           haptic.medium();
           sfx("jump");
@@ -398,7 +536,7 @@ function BounceBuddy() {
   useEffect(() => () => clearTimeout(timeLimit.current), []);
 
   // Visible countdown for timed levels.
-  const timed = cfg.timeLimit > 0 && phase === "playing";
+  const timed = cfg.timeLimit > 0 && phase === "playing" && !paused;
   useEffect(() => {
     if (!timed) return undefined;
     const id = setInterval(() => setSecondsLeft((t) => Math.max(0, (t ?? 0) - 1)), 1000);
@@ -417,6 +555,44 @@ function BounceBuddy() {
     haptic.select();
     sfx("jump");
   };
+
+  // A timed level ends the climb when its clock runs out.
+  const endByClock = useCallback(() => {
+    sim.modify((v) => {
+      "worklet";
+      v.running = false;
+      return v;
+    });
+    handlers.current?.("over");
+  }, [sim]);
+
+  // "Leave the game?" freezes the climb, and a timed level's clock, until you stay.
+  const onExitAsk = useCallback(
+    (asking) => {
+      if (asking) {
+        if (phase !== "playing") return;
+        pausedRef.current = true;
+        setPaused(true);
+        loop.setActive(false);
+        if (cfg.timeLimit > 0) {
+          clearTimeout(timeLimit.current);
+          clockLeft.current = Math.max(0, deadline.current - Date.now());
+        }
+        return;
+      }
+      if (!pausedRef.current) return;
+      pausedRef.current = false;
+      setPaused(false);
+      loop.setActive(true);
+      if (clockLeft.current != null) {
+        const left = clockLeft.current;
+        clockLeft.current = null;
+        deadline.current = Date.now() + left;
+        timeLimit.current = setTimeout(endByClock, left);
+      }
+    },
+    [cfg.timeLimit, endByClock, loop, phase],
+  );
 
   const start = () => {
     run.current = { score: 0, perfects: 0, bestPerfects: 0, streak: 0, level: 0 };
@@ -439,42 +615,44 @@ function BounceBuddy() {
     clearTimeout(timeLimit.current);
     setSecondsLeft(cfg.timeLimit > 0 ? cfg.timeLimit : null);
     if (cfg.timeLimit > 0) {
-      timeLimit.current = setTimeout(() => {
-        sim.modify((v) => {
-          "worklet";
-          v.running = false;
-          return v;
-        });
-        handlers.current?.("over");
-      }, cfg.timeLimit * 1000);
+      deadline.current = Date.now() + cfg.timeLimit * 1000;
+      timeLimit.current = setTimeout(endByClock, cfg.timeLimit * 1000);
     }
   };
 
   const worldStyle = useAnimatedStyle(() => ({ transform: [{ translateY: cam.value }] }));
-  const duskStyle = useAnimatedStyle(() => ({ opacity: dusk.value }));
-  const nightStyle = useAnimatedStyle(() => ({ opacity: night.value }));
+  const clock = useSharedValue(1);
+  useEffect(() => {
+    if (cfg.timeLimit > 0 && secondsLeft != null) {
+      clock.set(settle(secondsLeft / cfg.timeLimit, MOTION.slow));
+    }
+  }, [secondsLeft, cfg.timeLimit, clock]);
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
-        title={challenge.level ? `Level ${challenge.n}` : "Bounce"}
-        score={score}
+    <GameStage theme={GAME.id} onExitAsk={onExitAsk} backdrop={<Sky dusk={dusk} night={night} />}>
+      <StageHeader
+        title={challenge.level ? `Level ${challenge.n}` : GAME.title}
+        value={score}
         best={challenge.level ? challenge.bestLabel : best}
       />
-      {cfg.timeLimit > 0 && phase === "playing" && secondsLeft != null && (
-        <View className="mt-2 items-center">
-          <View className="rounded-full bg-ink px-4 py-1">
-            <Text
-              className={`font-body-black text-sm ${secondsLeft <= 5 ? "text-[#FF8A8F]" : "text-white"}`}
-            >
-              ⏱ {secondsLeft}s
-            </Text>
-          </View>
-        </View>
+      {cfg.timeLimit > 0 && (
+        <StageBar
+          icon="time"
+          text={`${secondsLeft ?? cfg.timeLimit}s`}
+          warn={phase === "playing" && secondsLeft != null && secondsLeft <= 5}
+          progress={clock}
+          colors={["#FFE08A", "#FF9A3D"]}
+          right={
+            <View className="flex-row items-center">
+              <Ionicons name="arrow-up" size={14} color="#FFFFFF" />
+              <Text className="ml-0.5 font-body-black text-sm text-white">{height}</Text>
+            </View>
+          }
+        />
       )}
 
       <View
-        style={{ flex: 1, margin: 20, marginTop: 14, borderRadius: 32, overflow: "hidden" }}
+        style={{ flex: 1 }}
         onLayout={(e) => {
           const { width, height: h } = e.nativeEvent.layout;
           setField({ w: width, h });
@@ -488,47 +666,25 @@ function BounceBuddy() {
         onStartShouldSetResponder={() => phase === "playing"}
         onResponderGrant={jump}
       >
-        {/* Sky: day → sunset → night as you climb */}
-        <LinearGradient
-          colors={["#8FD3FF", "#FFE3F1"]}
-          style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
-        />
-        <Animated.View
-          pointerEvents="none"
-          style={[{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }, duskStyle]}
-        >
-          <LinearGradient colors={["#FF8A65", "#FFC6A8"]} style={{ flex: 1 }} />
-        </Animated.View>
-        <Animated.View
-          pointerEvents="none"
-          style={[{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }, nightStyle]}
-        >
-          <LinearGradient colors={["#1C1A4A", "#5B3E9E"]} style={{ flex: 1 }} />
-        </Animated.View>
+        {/* Clouds drift inside the play area only, so they never cross the HUD. */}
+        <View pointerEvents="none" style={[StyleSheet.absoluteFill, { overflow: "hidden" }]}>
+          {CLOUDS.map(([x, y, sc], i) => (
+            <ParallaxCloud key={i} cam={cam} x={x} y={y} scale={sc} height={field.h} fade={night} />
+          ))}
+        </View>
 
-        {[
-          [20, 60, 1],
-          [220, 200, 0.8],
-          [80, 380, 1.1],
-          [250, 520, 0.9],
-        ].map(([x, y, sc], i) => (
-          <ParallaxCloud key={i} cam={cam} x={x} y={y} scale={sc} height={field.h} />
-        ))}
-
+        {/* How high you are, written large into the sky. */}
         <Text
           pointerEvents="none"
           style={[
             display(120),
-            { position: "absolute", top: 10, alignSelf: "center", color: "rgba(255,255,255,0.55)" },
+            { position: "absolute", top: 0, alignSelf: "center", color: "rgba(255,255,255,0.4)" },
           ]}
         >
           {height}
         </Text>
 
-        <Animated.View
-          pointerEvents="none"
-          style={[{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }, worldStyle]}
-        >
+        <Animated.View pointerEvents="none" style={[StyleSheet.absoluteFill, worldStyle]}>
           {platforms.map((p) => (
             <Animated.View
               key={p.level}
@@ -543,7 +699,7 @@ function BounceBuddy() {
         </Animated.View>
 
         {popups.map((p) => (
-          <ScorePopup key={p.id} {...p} />
+          <ScorePopup key={p.id} {...p} textColor="#FFFFFF" />
         ))}
 
         {phase === "playing" && height === 0 && (
@@ -553,54 +709,25 @@ function BounceBuddy() {
             pointerEvents="none"
             style={{ position: "absolute", bottom: 24, alignSelf: "center" }}
           >
-            <View className="rounded-full bg-white px-4 py-2">
-              <Text className="font-body-bold text-sm text-ink">👆 Tap anywhere to hop!</Text>
+            <View
+              style={cardShadow}
+              className="flex-row items-center rounded-full bg-white px-4 py-2"
+            >
+              <Ionicons name="hand-left" size={15} color="#1A1A40" />
+              <Text className="ml-1.5 font-body-bold text-sm text-ink">Tap anywhere to hop!</Text>
             </View>
           </Animated.View>
         )}
 
         {phase === "ready" && (
           <Animated.View
-            entering={FadeIn}
-            exiting={FadeOut}
-            style={{
-              position: "absolute",
-              top: 0,
-              left: 0,
-              right: 0,
-              bottom: 0,
-              alignItems: "center",
-              justifyContent: "center",
-              padding: 24,
-              backgroundColor: "rgba(255,242,248,0.85)",
-            }}
+            exiting={FadeOut.duration(MOTION.base)}
+            style={[
+              StyleSheet.absoluteFill,
+              { alignItems: "center", justifyContent: "center", padding: 24 },
+            ]}
           >
-            <Animated.View entering={ZoomIn}>
-              <Mascot variant={GAME.mascot} size={130} mood="cheer" />
-            </Animated.View>
-            <Text style={[display(44), { marginTop: 6 }]}>Bounce Buddy</Text>
-            {challenge.level ? (
-              <ChallengeGoal level={challenge.level} n={challenge.n} />
-            ) : (
-              <Text className="mt-2 text-center font-body-semi text-sm leading-5 text-ink-soft">
-                Tap to hop onto the sliding platform above.{"\n"}Land dead-centre for a PERFECT.
-                {"\n"}⭐ +5 · springs +3 · clouds melt fast!
-              </Text>
-            )}
-            <PrimaryButton
-              title="Start climbing"
-              icon="arrow-up"
-              onPress={start}
-              style={{ marginTop: 18 }}
-            />
-            {!challenge.level && (
-              <LevelsButton
-                gameId={GAME.id}
-                count={challenge.count}
-                onPress={challenge.openLevels}
-                style={{ marginTop: 10 }}
-              />
-            )}
+            <StartCard challenge={challenge} onStart={start} />
           </Animated.View>
         )}
       </View>
@@ -629,6 +756,6 @@ function BounceBuddy() {
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }
