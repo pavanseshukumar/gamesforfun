@@ -69,7 +69,6 @@ describe("hidden games", () => {
     const { ALL_GAMES, GAMES, getGame } = require("../src/games/registry");
     const { ACHIEVEMENTS } = require("../src/games/achievements");
     const hidden = ALL_GAMES.filter((g) => g.hidden).map((g) => g.id);
-    expect(hidden).toContain("balance");
     for (const id of hidden) {
       expect(GAMES.some((g) => g.id === id)).toBe(false);
       expect(ARCADE.some((g) => g.id === id)).toBe(false);

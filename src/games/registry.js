@@ -189,21 +189,6 @@ export const ALL_GAMES = [
     lowerIsBetter: false,
   },
   {
-    id: "balance",
-    // Hidden for now: the code and route stay, but it isn't listed anywhere.
-    hidden: true,
-    category: "action",
-    route: "/games/balance",
-    title: "Balance Buddy",
-    tagline: "Tip the seesaw, keep Koko on",
-    emoji: "⚖️",
-    mascot: "koko",
-    colors: ["#9EE6C9", "#2FB8A0"],
-    accent: "#1E9E89",
-    unit: "pts",
-    lowerIsBetter: false,
-  },
-  {
     id: "odd",
     category: "brain",
     route: "/games/odd",

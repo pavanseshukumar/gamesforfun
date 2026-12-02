@@ -5,7 +5,6 @@ import { BURROW_DEFAULTS } from "../src/games/burrow/levels";
 import { COLOR_CATCH_DEFAULTS } from "../src/games/colorCatch/levels";
 import { FEED_DEFAULTS } from "../src/games/feed/levels";
 import { FUSION_DEFAULTS } from "../src/games/fusion/levels";
-import { BALANCE_DEFAULTS } from "../src/games/balance/levels";
 import { MATH_DEFAULTS } from "../src/games/math/levels";
 import { MEMORY_DEFAULTS } from "../src/games/memory/levels";
 import { ODD_DEFAULTS } from "../src/games/odd/levels";
@@ -28,7 +27,6 @@ const DEFAULTS = {
   "word-pop": WORD_POP_DEFAULTS,
   fusion: FUSION_DEFAULTS,
   memory: MEMORY_DEFAULTS,
-  balance: BALANCE_DEFAULTS,
   odd: ODD_DEFAULTS,
   feed: FEED_DEFAULTS,
   parade: PARADE_DEFAULTS,

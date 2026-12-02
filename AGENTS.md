@@ -76,11 +76,6 @@ Docs: https://docs.expo.dev/eas/index.md
   React-free rules with a test player (`autoHop`, `makeWaiter`) that checks every challenge level earns a
   star. Hop Across is endless (registry `endless: true`, no level list): its rows mix pads, logs, diving
   turtles and islands, and in-run missions replace levels. The screen keeps the live game in a ref and draws from poses / a snapshot, never from the ref in render.
-- **Physics games** (Balance Buddy — `src/games/balance/world.js`, whose tests drive it with
-  `autoBalance` and check every challenge level is clearable): simulation lives in a React-free module
-  (matter-js) so the app and the tests share it. The screen steps it at a fixed 60 Hz in a
-  `requestAnimationFrame` loop and writes poses into one shared value for the sprites. Create bodies
-  dynamic and _then_ `Body.setStatic(true)`: a body created static has infinite mass once released.
 - **Worklets never call plain JS functions.** Anything run on the UI thread (`sim.modify`, frame
   callbacks, `useAnimatedStyle`, gesture callbacks without `runOnJS`) may only call functions marked
   `"worklet"`; work out values on the JS side first and pass numbers in. Calling a JS helper there

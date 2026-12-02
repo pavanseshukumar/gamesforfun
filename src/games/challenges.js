@@ -13,7 +13,6 @@
  * Games register their list here; the shared level select, the useChallenge
  * hook and the tests all read from this one place.
  */
-import { BALANCE_LEVELS } from "./balance/levels";
 import { BOUNCE_LEVELS } from "./bounce/levels";
 import { BURROW_LEVELS } from "./burrow/levels";
 import { COLOR_CATCH_LEVELS } from "./colorCatch/levels";
@@ -40,7 +39,6 @@ export const CHALLENGES = {
   "word-pop": WORD_POP_LEVELS,
   fusion: FUSION_LEVELS,
   memory: MEMORY_LEVELS,
-  balance: BALANCE_LEVELS,
   odd: ODD_LEVELS,
   feed: FEED_LEVELS,
   parade: PARADE_LEVELS,
