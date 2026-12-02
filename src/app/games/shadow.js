@@ -1,23 +1,22 @@
+import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import Animated, {
   Easing,
-  FadeIn,
   FadeInDown,
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
   withSequence,
   withTiming,
-  ZoomIn,
 } from "react-native-reanimated";
 
-import { PrimaryButton } from "../../components/Buttons";
-import { ChallengeGoal, ChallengeResult, LevelsButton } from "../../components/Challenge";
-import GameHeader from "../../components/GameHeader";
+import { ChallengeResult } from "../../components/Challenge";
 import GameOverModal from "../../components/GameOverModal";
-import GradientScreen from "../../components/GradientScreen";
+import GameStage from "../../components/stage/GameStage";
+import { CardText, StartCard } from "../../components/stage/StageCard";
+import { StageBar, StageHeader } from "../../components/stage/StageHud";
 import Mascot from "../../components/Mascot";
 import { getGame } from "../../games/registry";
 import { SHADOW_DEFAULTS } from "../../games/shadow/levels";
@@ -74,14 +73,13 @@ function Choice({ option, size, onTap, reveal, index }) {
       <Animated.View style={style}>
         <View
           style={[
-            cardShadow,
             {
               width: size,
               height: size,
               borderRadius: 24,
-              borderWidth: 4,
-              borderColor: ring,
-              backgroundColor: "#FFFFFF",
+              borderWidth: reveal ? 4 : 1.5,
+              borderColor: reveal ? ring : "rgba(255,211,138,0.18)",
+              backgroundColor: "rgba(255,255,255,0.08)",
               alignItems: "center",
               justifyContent: "center",
             },
@@ -96,53 +94,6 @@ function Choice({ option, size, onTap, reveal, index }) {
           />
         </View>
       </Animated.View>
-    </View>
-  );
-}
-
-function StartPanel({ onPress, challenge }) {
-  const pulse = useSharedValue(1);
-  useEffect(() => {
-    pulse.set(withRepeat(withTiming(1.06, { duration: 650 }), -1, true));
-  }, [pulse]);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
-  return (
-    <View style={{ alignItems: "center", paddingHorizontal: 24 }}>
-      <Animated.View entering={ZoomIn.duration(320)}>
-        <View className="flex-row items-end">
-          <Mascot variant="mochi" size={110} mood="cheer" outfit={{ hat: "wizard" }} />
-          <Mascot
-            variant="mochi"
-            size={110}
-            mood="cheer"
-            outfit={{ hat: "wizard" }}
-            silhouette={INK_SHADOW}
-            animated={false}
-          />
-        </View>
-      </Animated.View>
-      <Text style={[display(40), { marginTop: 6 }]}>Who&apos;s that?</Text>
-      {challenge.level ? (
-        <ChallengeGoal level={challenge.level} n={challenge.n} />
-      ) : (
-        <Text className="mt-2 text-center font-body-semi text-sm leading-5 text-ink-soft">
-          A buddy is hiding in the shadows.{"\n"}Look at the outline (ears, tails, hats and arms)
-          {"\n"}and tap the buddy who cast it!
-        </Text>
-      )}
-      <Animated.View entering={FadeIn.delay(200)}>
-        <Animated.View style={[{ marginTop: 18 }, style]}>
-          <PrimaryButton title="Start" icon="eye" onPress={onPress} />
-        </Animated.View>
-      </Animated.View>
-      {!challenge.level && (
-        <LevelsButton
-          gameId={GAME.id}
-          count={challenge.count}
-          onPress={challenge.openLevels}
-          style={{ marginTop: 10 }}
-        />
-      )}
     </View>
   );
 }
@@ -174,6 +125,9 @@ function ShadowMatch() {
   const endAt = useRef(0);
   const busy = useRef(false);
   const roundNo = useRef(0);
+  const pausedAt = useRef(0); // "Leave the game?" is open
+  const [paused, setPaused] = useState(false);
+  const clock = useSharedValue(1);
 
   const deal = useCallback(() => {
     const s = stats.current;
@@ -199,17 +153,35 @@ function ShadowMatch() {
 
   // Clock: misses take time off by moving the end.
   useEffect(() => {
-    if (phase !== "playing") return undefined;
+    if (phase !== "playing" || paused) return undefined;
     const id = setInterval(() => {
       const left = Math.max(0, (endAt.current - Date.now()) / 1000);
       setTimeLeft(left);
+      clock.set(Math.min(1, left / cfg.duration));
       if (left <= 0) {
         clearInterval(id);
         finish();
       }
     }, 100);
     return () => clearInterval(id);
-  }, [phase, finish]);
+  }, [phase, paused, finish, clock, cfg.duration]);
+
+  // "Leave the game?" stops the clock until you stay.
+  const onExitAsk = useCallback(
+    (asking) => {
+      if (asking) {
+        if (phase !== "playing" || pausedAt.current) return;
+        pausedAt.current = Date.now();
+        setPaused(true);
+        return;
+      }
+      if (!pausedAt.current) return;
+      endAt.current += Date.now() - pausedAt.current;
+      pausedAt.current = 0;
+      setPaused(false);
+    },
+    [phase],
+  );
 
   const start = () => {
     rand.current = createRng(Date.now() % 1000003);
@@ -217,6 +189,7 @@ function ShadowMatch() {
     setHud({ score: 0, streak: 0, correct: 0 });
     endAt.current = Date.now() + cfg.duration * 1000;
     setTimeLeft(cfg.duration);
+    clock.set(1);
     setResult(null);
     setPhase("playing");
     sfx("go");
@@ -272,49 +245,59 @@ function ShadowMatch() {
   const ratio = Math.max(0, Math.min(1, timeLeft / cfg.duration));
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
-        title={challenge.level ? `Level ${challenge.n}` : "Shadows"}
-        score={hud.score}
+    <GameStage theme={GAME.id} confirmExit={phase !== "ready"} onExitAsk={onExitAsk}>
+      <StageHeader
+        title={challenge.level ? `Level ${challenge.n}` : GAME.title}
+        value={hud.score}
         best={challenge.level ? challenge.bestLabel : best}
       />
-
-      <View className="mt-3 px-5">
-        <View className="flex-row items-center justify-between">
-          <Text className="font-body-black text-sm text-ink">⏱ {Math.ceil(timeLeft)}s</Text>
-          <View className="flex-row items-center gap-2">
+      <StageBar
+        icon="time"
+        text={`${Math.ceil(timeLeft)}s`}
+        warn={phase === "playing" && ratio < 0.25}
+        progress={clock}
+        colors={["#FFE9B8", "#FFC266"]}
+        right={
+          <View className="flex-row items-center">
             {hud.streak > 0 && (
-              <Text className="font-body-bold text-xs text-ink-soft">🔥 {hud.streak} in a row</Text>
+              <View className="mr-1 flex-row items-center">
+                <Ionicons name="flame" size={13} color="#FFD38A" />
+                <Text className="ml-0.5 font-body-black text-xs text-white">{hud.streak}</Text>
+              </View>
             )}
-            <View className="rounded-full bg-ink px-3 py-1">
-              <Text className="font-body-black text-xs text-white">×{mult}</Text>
+            <View className="px-1.5" style={{ backgroundColor: "#FFD38A", borderRadius: 999 }}>
+              <Text className="font-body-black text-xs text-ink">×{mult}</Text>
             </View>
           </View>
-        </View>
-        <View className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/70">
-          <View
-            style={{
-              width: `${ratio * 100}%`,
-              height: "100%",
-              borderRadius: 99,
-              backgroundColor: ratio < 0.25 ? BAD : GAME.accent,
-            }}
-          />
-        </View>
-      </View>
+        }
+      />
 
       <View
         style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
         onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       >
-        {phase === "ready" && <StartPanel onPress={start} challenge={challenge} />}
         {phase !== "ready" && round && (
           <>
             <Animated.View key={`s${round.id}`} entering={FadeInDown.duration(220)}>
               <View
-                style={[cardShadow, { width: width - 40, height: cardH, marginBottom: 16 }]}
-                className="flex-row items-center rounded-3xl bg-[#FFF8E8] px-3"
+                style={[
+                  cardShadow,
+                  {
+                    width: width - 40,
+                    height: cardH,
+                    marginBottom: 16,
+                    borderRadius: 24,
+                    overflow: "hidden",
+                  },
+                ]}
+                className="flex-row items-center px-3"
               >
+                <LinearGradient
+                  colors={["#FFF3D6", "#F7CE85"]}
+                  start={{ x: 0, y: 0 }}
+                  end={{ x: 1, y: 1 }}
+                  style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+                />
                 <View
                   style={{
                     width: shadowSize,
@@ -329,7 +312,7 @@ function ShadowMatch() {
                       width: shadowSize * 0.88,
                       height: shadowSize * 0.88,
                       borderRadius: shadowSize,
-                      backgroundColor: "#FFE7A8",
+                      backgroundColor: "rgba(255,255,255,0.55)",
                     }}
                   />
                   <Mascot
@@ -381,6 +364,22 @@ function ShadowMatch() {
         )}
       </View>
 
+      {phase === "ready" && (
+        <StartCard
+          theme={GAME.id}
+          gameId={GAME.id}
+          mascot={GAME.mascot}
+          title="Who's that?"
+          challenge={challenge}
+          onStart={start}
+          startIcon="eye"
+        >
+          <CardText>
+            A buddy is hiding in the shadows. Look at the outline (ears, tails, hats and arms) and
+            tap the buddy who cast it!
+          </CardText>
+        </StartCard>
+      )}
       {phase === "over" && result?.challenge && (
         <ChallengeResult
           game={GAME}
@@ -404,6 +403,6 @@ function ShadowMatch() {
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }
