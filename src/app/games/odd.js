@@ -1,23 +1,21 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import Animated, {
-  FadeIn,
   FadeInDown,
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
   withSequence,
   withTiming,
-  ZoomIn,
 } from "react-native-reanimated";
 
-import { PrimaryButton } from "../../components/Buttons";
-import { ChallengeGoal, ChallengeResult, LevelsButton } from "../../components/Challenge";
-import GameHeader from "../../components/GameHeader";
+import { ChallengeResult } from "../../components/Challenge";
 import GameOverModal from "../../components/GameOverModal";
-import GradientScreen from "../../components/GradientScreen";
 import Mascot from "../../components/Mascot";
+import GameStage from "../../components/stage/GameStage";
+import { CardText, StartCard } from "../../components/stage/StageCard";
+import { StageBar, StageHeader } from "../../components/stage/StageHud";
 import { ODD_DEFAULTS } from "../../games/odd/levels";
 import { makeRound, multiplierFor, tierFor, TIER_AT } from "../../games/odd/logic";
 import { getGame } from "../../games/registry";
@@ -109,43 +107,6 @@ function Card({ card, size, onTap, reveal, index }) {
   );
 }
 
-function StartPanel({ onPress, challenge }) {
-  const pulse = useSharedValue(1);
-  useEffect(() => {
-    pulse.set(withRepeat(withTiming(1.06, { duration: 650 }), -1, true));
-  }, [pulse]);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
-  return (
-    <View style={{ alignItems: "center", paddingHorizontal: 24 }}>
-      <Animated.View entering={ZoomIn}>
-        <Mascot variant={GAME.mascot} size={140} mood="wow" />
-      </Animated.View>
-      <Text style={[display(44), { marginTop: 6 }]}>Ready?</Text>
-      {challenge.level ? (
-        <ChallengeGoal level={challenge.level} n={challenge.n} />
-      ) : (
-        <Text className="mt-2 text-center font-body-semi text-sm leading-5 text-ink-soft">
-          Four cards, one is different. Read the question{"\n"}each round: colour words love to
-          trick you!{"\n"}Get 5 in a row to raise your multiplier.
-        </Text>
-      )}
-      <Animated.View entering={FadeIn.delay(200)}>
-        <Animated.View style={[{ marginTop: 18 }, style]}>
-          <PrimaryButton title="Start" icon="eye" onPress={onPress} />
-        </Animated.View>
-      </Animated.View>
-      {!challenge.level && (
-        <LevelsButton
-          gameId={GAME.id}
-          count={challenge.count}
-          onPress={challenge.openLevels}
-          style={{ marginTop: 10 }}
-        />
-      )}
-    </View>
-  );
-}
-
 // Remount per level so every level starts from a clean slate.
 export default function OddScreen() {
   const { level } = useLocalSearchParams();
@@ -172,6 +133,9 @@ function OddOneOut() {
   const endAt = useRef(0);
   const busy = useRef(false);
   const roundNo = useRef(0);
+  const pausedAt = useRef(0); // "Leave the game?" is open
+  const [paused, setPaused] = useState(false);
+  const clock = useSharedValue(1);
 
   const deal = useCallback(() => {
     const s = stats.current;
@@ -204,17 +168,35 @@ function OddOneOut() {
 
   // Clock: ticks while playing; misses take time off by moving the end.
   useEffect(() => {
-    if (phase !== "playing") return undefined;
+    if (phase !== "playing" || paused) return undefined;
     const id = setInterval(() => {
       const left = Math.max(0, (endAt.current - Date.now()) / 1000);
       setTimeLeft(left);
+      clock.set(Math.min(1, left / cfg.duration));
       if (left <= 0) {
         clearInterval(id);
         finish();
       }
     }, 100);
     return () => clearInterval(id);
-  }, [phase, finish]);
+  }, [phase, paused, finish, clock, cfg.duration]);
+
+  // "Leave the game?" stops the clock until you stay.
+  const onExitAsk = useCallback(
+    (asking) => {
+      if (asking) {
+        if (phase !== "playing" || pausedAt.current) return;
+        pausedAt.current = Date.now();
+        setPaused(true);
+        return;
+      }
+      if (!pausedAt.current) return;
+      endAt.current += Date.now() - pausedAt.current;
+      pausedAt.current = 0;
+      setPaused(false);
+    },
+    [phase],
+  );
 
   const start = () => {
     rand.current = createRng(Date.now() % 1000003);
@@ -222,6 +204,7 @@ function OddOneOut() {
     setHud({ score: 0, streak: 0, correct: 0 });
     endAt.current = Date.now() + cfg.duration * 1000;
     setTimeLeft(cfg.duration);
+    clock.set(1);
     setResult(null);
     setPhase("playing");
     sfx("go");
@@ -229,7 +212,7 @@ function OddOneOut() {
   };
 
   const tap = (i) => {
-    if (phase !== "playing" || busy.current || !round) return;
+    if (phase !== "playing" || busy.current || pausedAt.current || !round) return;
     busy.current = true;
     const s = stats.current;
     if (i === round.answer) {
@@ -265,44 +248,42 @@ function OddOneOut() {
   const ratio = Math.max(0, Math.min(1, timeLeft / cfg.duration));
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
+    <GameStage theme={GAME.id} confirmExit={phase !== "ready"} onExitAsk={onExitAsk}>
+      <StageHeader
         title={challenge.level ? `Level ${challenge.n}` : GAME.title}
-        score={hud.score}
+        value={hud.score}
         best={challenge.level ? challenge.bestLabel : best}
       />
-
-      <View className="mt-3 px-5">
-        <View className="flex-row items-center justify-between">
-          <Text className="font-body-black text-sm text-ink">⏱ {Math.ceil(timeLeft)}s</Text>
-          <View className="flex-row items-center gap-2">
+      <StageBar
+        icon="time"
+        text={`${Math.ceil(timeLeft)}s`}
+        warn={phase === "playing" && ratio < 0.25}
+        progress={clock}
+        colors={["#F2EE9A", "#C9C23A"]}
+        right={
+          <View className="flex-row items-center">
             {hud.streak > 0 && (
-              <Text className="font-body-bold text-xs text-ink-soft">🔥 {hud.streak} in a row</Text>
+              <View className="mr-1 flex-row items-center">
+                <Ionicons name="flame" size={13} color="#E8E36A" />
+                <Text className="ml-0.5 font-body-black text-xs text-white">{hud.streak}</Text>
+              </View>
             )}
-            <View className="rounded-full bg-ink px-3 py-1">
-              <Text className="font-body-black text-xs text-white">×{mult}</Text>
+            <View
+              className="rounded-full px-1.5"
+              style={{ backgroundColor: "#E8E36A", borderRadius: 999 }}
+            >
+              <Text className="font-body-black text-xs text-ink">×{mult}</Text>
             </View>
           </View>
-        </View>
-        <View className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/70">
-          <View
-            style={{
-              width: `${ratio * 100}%`,
-              height: "100%",
-              borderRadius: 99,
-              backgroundColor: ratio < 0.25 ? BAD : GAME.accent,
-            }}
-          />
-        </View>
-      </View>
+        }
+      />
 
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center" }}>
-        {phase === "ready" && <StartPanel onPress={start} challenge={challenge} />}
         {phase !== "ready" && round && (
           <>
             <Animated.View key={`p${round.id}`} entering={FadeInDown.duration(180)}>
-              <View className="mb-5 rounded-full bg-white px-5 py-2.5" style={cardShadow}>
-                <Text className="text-center font-body-black text-base text-ink">
+              <View className="mb-5 rounded-full bg-white/10 px-5 py-2.5">
+                <Text className="text-center font-body-black text-base text-white">
                   {round.prompt}
                 </Text>
               </View>
@@ -333,6 +314,22 @@ function OddOneOut() {
         )}
       </View>
 
+      {phase === "ready" && (
+        <StartCard
+          theme={GAME.id}
+          gameId={GAME.id}
+          mascot={GAME.mascot}
+          title="Odd One Out"
+          challenge={challenge}
+          onStart={start}
+          startIcon="eye"
+        >
+          <CardText>
+            Four cards, one is different. Read the question each round: colour words love to trick
+            you! Get 5 in a row to raise your multiplier.
+          </CardText>
+        </StartCard>
+      )}
       {phase === "over" && result?.challenge && (
         <ChallengeResult
           game={GAME}
@@ -356,6 +353,6 @@ function OddOneOut() {
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }
