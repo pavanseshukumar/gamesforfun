@@ -2,6 +2,7 @@ import { usePreventRemove, useNavigation } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { Modal, Text, View } from "react-native";
 
+import { getGame } from "../games/registry";
 import useOutfit from "../games/useOutfit";
 import { haptic } from "../lib/haptics";
 import { useGameStore } from "../store/useGameStore";
@@ -98,8 +99,8 @@ function ExitPrompt({ visible, onStay, onLeave, theme }) {
         }}
       >
         {theme ? (
-          // Redesigned games: the card wears the game's own colours.
-          <ThemedCard theme={theme} mascot={avatar} mood="wow" outfit={outfit}>
+          // Redesigned games: the game's colours and its own buddy (as on its other cards).
+          <ThemedCard theme={theme} mascot={getGame(theme)?.mascot ?? avatar} mood="wow">
             <Text style={[display(30), { color: "#FFFFFF", textAlign: "center" }]}>
               Leave the game?
             </Text>
