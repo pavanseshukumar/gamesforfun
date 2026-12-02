@@ -60,7 +60,8 @@ const HIGHLIGHTS = [
   "#B5E06A",
 ];
 const GOLD = "#FFD23F";
-const DIRT = "#FFF6EA";
+// The letter board: dark earth to match the stage, with cream letters.
+const DIRT = "#33251A";
 const EASE = Easing.inOut(Easing.cubic);
 /** Bonus points for clearing a Dig Deeper burrow, per depth. */
 const CLEAR_BONUS = 50;
@@ -129,7 +130,7 @@ function Letter({ ch, cell, x, y, pop, picked }) {
           style={{
             fontFamily: "Baloo2_800ExtraBold",
             fontSize: cell * 0.46,
-            color: picked ? "#4B1FA8" : "#3B2A22",
+            color: picked ? "#FFFFFF" : "#FFE6C4",
           }}
         >
           {ch}
