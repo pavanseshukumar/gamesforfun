@@ -4,22 +4,22 @@
  * row, earns a Peek (a one-second look at every face-down card).
  */
 
-/** Card symbols and the pastel each one's face is printed on. */
+/** Card symbols: an Ionicons glyph, a name for screen readers, and its tile gradient. */
 export const SYMBOLS = [
-  { emoji: "🍕", tint: "#FFE1C7" },
-  { emoji: "🚀", tint: "#D9E4FF" },
-  { emoji: "🎸", tint: "#FFD6E0" },
-  { emoji: "🦊", tint: "#FFE4CC" },
-  { emoji: "🌈", tint: "#E9DDFF" },
-  { emoji: "🍩", tint: "#FFDDEE" },
-  { emoji: "⚽", tint: "#DDF5E4" },
-  { emoji: "🐙", tint: "#FFD9D3" },
-  { emoji: "🌵", tint: "#DDF7D2" },
-  { emoji: "🎈", tint: "#FFD8D8" },
-  { emoji: "🍉", tint: "#D8F5DF" },
-  { emoji: "🦄", tint: "#F2DDFF" },
-  { emoji: "🐢", tint: "#D6F3EC" },
-  { emoji: "🍔", tint: "#FFEBC2" },
+  { icon: "pizza", name: "Pizza", colors: ["#FFB36B", "#FF7A1A"] },
+  { icon: "rocket", name: "Rocket", colors: ["#8FB2FF", "#3F6DFF"] },
+  { icon: "musical-notes", name: "Music", colors: ["#FF9BC4", "#F0437F"] },
+  { icon: "paw", name: "Paw", colors: ["#E0AE88", "#A3622F"] },
+  { icon: "planet", name: "Planet", colors: ["#C9A8FF", "#7E58E0"] },
+  { icon: "ice-cream", name: "Ice cream", colors: ["#FFC2E0", "#FF6FAE"] },
+  { icon: "football", name: "Ball", colors: ["#8FE3A8", "#1FB865"] },
+  { icon: "fish", name: "Fish", colors: ["#7FE0EA", "#1F9FB0"] },
+  { icon: "leaf", name: "Leaf", colors: ["#B8EB7A", "#5FB82A"] },
+  { icon: "balloon", name: "Balloon", colors: ["#FF9A9A", "#E5484D"] },
+  { icon: "heart", name: "Heart", colors: ["#FF8FB0", "#E02D6B"] },
+  { icon: "umbrella", name: "Umbrella", colors: ["#B9B4FF", "#5B52E0"] },
+  { icon: "airplane", name: "Plane", colors: ["#9FD4FF", "#2F8FE0"] },
+  { icon: "diamond", name: "Gem", colors: ["#A8F0E4", "#18B39A"] },
 ];
 
 export const PEEK_EVERY = 3; // matches in a row per earned Peek
@@ -38,7 +38,7 @@ function shuffle(arr, rand) {
 let deckId = 0;
 /**
  * A shuffled deck of `pairs` pairs; one random pair is golden.
- * @returns {{ key: string, symbol: number, emoji: string, tint: string, golden: boolean,
+ * @returns {{ key: string, symbol: number, icon: string, name: string, colors: string[], golden: boolean,
  *            flipped: boolean, matched: boolean }[]}
  */
 export function newDeck(pairs, rand = Math.random) {
@@ -51,8 +51,9 @@ export function newDeck(pairs, rand = Math.random) {
   return shuffle([...picks, ...picks], rand).map((symbol, i) => ({
     key: `${deckId}-${i}`,
     symbol,
-    emoji: SYMBOLS[symbol].emoji,
-    tint: SYMBOLS[symbol].tint,
+    icon: SYMBOLS[symbol].icon,
+    name: SYMBOLS[symbol].name,
+    colors: SYMBOLS[symbol].colors,
     golden: symbol === golden,
     flipped: false,
     matched: false,

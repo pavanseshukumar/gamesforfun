@@ -21,9 +21,17 @@ describe("Memory Flip deck", () => {
     expect(new Set(deck.map((c) => c.key)).size).toBe(deck.length);
   });
 
+  test("every card carries what the screen draws: icon, name and tile colours", () => {
+    for (const card of newDeck(12)) {
+      expect(typeof card.icon).toBe("string");
+      expect(typeof card.name).toBe("string");
+      expect(card.colors).toHaveLength(2);
+    }
+  });
+
   test("there are enough symbols for the biggest deck", () => {
     expect(SYMBOLS.length).toBeGreaterThanOrEqual(12);
-    expect(new Set(SYMBOLS.map((s) => s.emoji)).size).toBe(SYMBOLS.length);
+    expect(new Set(SYMBOLS.map((s) => s.icon)).size).toBe(SYMBOLS.length);
   });
 });
 

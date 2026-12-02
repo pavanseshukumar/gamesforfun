@@ -5,6 +5,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
 import Animated, {
   Easing,
+  FadeIn,
   interpolate,
   useAnimatedStyle,
   useSharedValue,
@@ -13,20 +14,21 @@ import Animated, {
   withTiming,
   ZoomIn,
 } from "react-native-reanimated";
+import Svg, { Defs, Path, Pattern, Rect } from "react-native-svg";
 
-import { IconButton } from "../../components/Buttons";
 import { ChallengeGoal, ChallengeResult, LevelsButton } from "../../components/Challenge";
-import GameHeader from "../../components/GameHeader";
 import GameOverModal from "../../components/GameOverModal";
-import GradientScreen from "../../components/GradientScreen";
 import Mascot from "../../components/Mascot";
 import PressableScale from "../../components/PressableScale";
+import GameStage from "../../components/stage/GameStage";
+import { StageBar, StageButton, StageHeader } from "../../components/stage/StageHud";
 import { MEMORY_DEFAULTS } from "../../games/memory/levels";
 import { MAX_PEEKS, matchReward, newDeck, PEEK_MS, xpFor } from "../../games/memory/logic";
 import { getGame } from "../../games/registry";
 import { fmtTime } from "../../games/timeStars";
 import useChallenge from "../../games/useChallenge";
 import { haptic } from "../../lib/haptics";
+import { DURATION as MOTION, settle } from "../../lib/motion";
 import { popFor, sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
 import { cardShadow, display } from "../../theme";
@@ -36,13 +38,133 @@ const COLS = 4;
 const GAP = 10;
 const METRIC_UNITS = { moves: "moves", seconds: "seconds", pairs: "pairs" };
 const FLIP = { duration: 300, easing: Easing.inOut(Easing.cubic) };
-const GOLD = ["#FFF6BF", "#FFD84D"];
+const GOLD = ["#FFF1A6", "#FFC21A"];
+const BACK = ["#4A6BE8", "#1E2E86"];
+const FILL = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 };
+
+/** The card back: deep blue with a fine diamond lattice, an inset frame and a gold emblem. */
+function CardBack({ size, h, id }) {
+  const r = size * 0.2;
+  const inset = size * 0.08;
+  return (
+    <>
+      <LinearGradient colors={BACK} start={{ x: 0, y: 0 }} end={{ x: 1, y: 1 }} style={FILL} />
+      <Svg width={size} height={h} style={FILL}>
+        <Defs>
+          <Pattern id={`lattice${id}`} width="12" height="12" patternUnits="userSpaceOnUse">
+            <Path
+              d="M6 0 L12 6 L6 12 L0 6 Z"
+              fill="none"
+              stroke="#FFFFFF"
+              strokeOpacity="0.09"
+              strokeWidth="1"
+            />
+          </Pattern>
+        </Defs>
+        <Rect width={size} height={h} fill={`url(#lattice${id})`} />
+        <Rect
+          x={inset}
+          y={inset}
+          width={size - inset * 2}
+          height={h - inset * 2}
+          rx={r - inset * 0.6}
+          fill="none"
+          stroke="#FFFFFF"
+          strokeOpacity="0.28"
+          strokeWidth="1.5"
+        />
+      </Svg>
+      <View
+        style={{
+          width: size * 0.44,
+          height: size * 0.44,
+          borderRadius: size,
+          borderWidth: 1.5,
+          borderColor: "rgba(255,216,77,0.55)",
+          backgroundColor: "rgba(255,255,255,0.08)",
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Ionicons name="sparkles" size={size * 0.22} color="#FFD84D" />
+      </View>
+    </>
+  );
+}
+
+/** The card face: a white card holding the symbol's colour tile. */
+function CardFace({ card, size }) {
+  const pad = size * 0.07;
+  return (
+    <>
+      <LinearGradient
+        colors={card.golden ? GOLD : card.colors}
+        start={{ x: 0.2, y: 0 }}
+        end={{ x: 0.8, y: 1 }}
+        style={{
+          position: "absolute",
+          top: pad,
+          left: pad,
+          right: pad,
+          bottom: pad,
+          borderRadius: size * 0.15,
+        }}
+      />
+      {/* soft sheen across the top of the tile */}
+      <View
+        style={{
+          position: "absolute",
+          top: pad,
+          left: pad,
+          right: pad,
+          height: "38%",
+          borderTopLeftRadius: size * 0.15,
+          borderTopRightRadius: size * 0.15,
+          backgroundColor: "rgba(255,255,255,0.16)",
+        }}
+      />
+      <Ionicons
+        name={card.icon}
+        size={size * 0.46}
+        color="#FFFFFF"
+        style={{
+          textShadowColor: "rgba(0,0,0,0.18)",
+          textShadowRadius: 6,
+          textShadowOffset: { width: 0, height: 2 },
+        }}
+      />
+      {card.golden && (
+        <View style={{ position: "absolute", top: pad + 4, left: pad + 4 }}>
+          <Ionicons name="star" size={size * 0.16} color="#FFFFFF" />
+        </View>
+      )}
+      {card.matched && (
+        <View
+          style={{
+            position: "absolute",
+            right: pad + 3,
+            top: pad + 3,
+            width: size * 0.22,
+            height: size * 0.22,
+            borderRadius: size,
+            backgroundColor: "#FFFFFF",
+            alignItems: "center",
+            justifyContent: "center",
+          }}
+        >
+          <Ionicons name="checkmark" size={size * 0.16} color="#1FB865" />
+        </View>
+      )}
+    </>
+  );
+}
 
 function Card({ card, index, size, onPress, shake }) {
   const rotation = useSharedValue(0);
   const scale = useSharedValue(1);
   const shakeX = useSharedValue(0);
   const burst = useSharedValue(0);
+  const done = useSharedValue(0);
   const h = size * 1.25;
   const up = card.flipped || card.matched;
 
@@ -54,13 +176,15 @@ function Card({ card, index, size, onPress, shake }) {
     if (!card.matched) return;
     scale.set(
       withSequence(
-        withTiming(1.12, { duration: 130, easing: Easing.out(Easing.quad) }),
-        withTiming(0.96, { duration: 260, easing: Easing.inOut(Easing.cubic) }),
+        withTiming(1.1, { duration: 130, easing: Easing.out(Easing.quad) }),
+        withTiming(1, { duration: 260, easing: Easing.inOut(Easing.cubic) }),
       ),
     );
     burst.set(0);
     burst.set(withTiming(1, { duration: 560, easing: Easing.out(Easing.cubic) }));
-  }, [card.matched, scale, burst]);
+    // Found pairs settle back so the cards still in play stand out.
+    done.set(withDelay(500, settle(1, MOTION.slow)));
+  }, [card.matched, scale, burst, done]);
 
   useEffect(() => {
     if (!shake) return;
@@ -77,6 +201,7 @@ function Card({ card, index, size, onPress, shake }) {
   }, [shake, shakeX]);
 
   const wrapperStyle = useAnimatedStyle(() => ({
+    opacity: 1 - done.value * 0.35,
     transform: [{ translateX: shakeX.value }, { scale: scale.value }],
   }));
   const backStyle = useAnimatedStyle(() => ({
@@ -96,15 +221,12 @@ function Card({ card, index, size, onPress, shake }) {
     position: "absolute",
     width: size,
     height: h,
-    borderRadius: size * 0.22,
+    borderRadius: size * 0.2,
     alignItems: "center",
     justifyContent: "center",
     backfaceVisibility: "hidden",
     overflow: "hidden",
-    borderWidth: 3,
-    borderColor: "#FFFFFF",
   };
-  const fill = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 };
 
   return (
     <Animated.View entering={ZoomIn.delay(index * 30).duration(320)}>
@@ -119,9 +241,9 @@ function Card({ card, index, size, onPress, shake }) {
               top: -6,
               width: size + 12,
               height: h + 12,
-              borderRadius: size * 0.28,
-              borderWidth: 4,
-              borderColor: card.golden ? "#FFC400" : "#FFFFFF",
+              borderRadius: size * 0.26,
+              borderWidth: 3,
+              borderColor: card.golden ? "#FFD84D" : "#9FD4FF",
             },
             burstStyle,
           ]}
@@ -130,93 +252,14 @@ function Card({ card, index, size, onPress, shake }) {
           onPress={onPress}
           hapticFeedback={false}
           scaleTo={0.93}
-          style={[cardShadow, { width: size, height: h, borderRadius: size * 0.22 }]}
-          accessibilityLabel={up ? card.emoji : "Hidden card"}
+          style={[cardShadow, { width: size, height: h, borderRadius: size * 0.2 }]}
+          accessibilityLabel={up ? card.name : "Hidden card"}
         >
-          {/* back */}
           <Animated.View style={[face, backStyle]}>
-            <LinearGradient
-              colors={GAME.colors}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 1 }}
-              style={fill}
-            />
-            <View
-              style={{
-                position: "absolute",
-                right: -size * 0.22,
-                top: -size * 0.22,
-                width: size * 0.75,
-                height: size * 0.75,
-                borderRadius: size,
-                backgroundColor: "rgba(255,255,255,0.18)",
-              }}
-            />
-            <View
-              style={{
-                position: "absolute",
-                left: -size * 0.15,
-                bottom: -size * 0.2,
-                width: size * 0.55,
-                height: size * 0.55,
-                borderRadius: size,
-                backgroundColor: "rgba(255,255,255,0.12)",
-              }}
-            />
-            <View
-              style={{
-                width: size * 0.52,
-                height: size * 0.52,
-                borderRadius: size,
-                borderWidth: 2.5,
-                borderColor: "rgba(255,255,255,0.65)",
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Ionicons name="sparkles" size={size * 0.26} color="#FFFFFF" />
-            </View>
+            <CardBack size={size} h={h} id={card.key} />
           </Animated.View>
-
-          {/* face */}
-          <Animated.View
-            style={[
-              face,
-              frontStyle,
-              { backgroundColor: card.tint, borderColor: card.golden ? "#FFC400" : "#FFFFFF" },
-            ]}
-          >
-            {card.golden && (
-              <LinearGradient
-                colors={GOLD}
-                start={{ x: 0, y: 0 }}
-                end={{ x: 1, y: 1 }}
-                style={fill}
-              />
-            )}
-            <Text style={{ fontSize: size * 0.46 }}>{card.emoji}</Text>
-            {card.golden && (
-              <Text style={{ position: "absolute", top: 4, left: 6, fontSize: size * 0.18 }}>
-                ✨
-              </Text>
-            )}
-            {card.matched && (
-              <View
-                style={{
-                  position: "absolute",
-                  right: 5,
-                  top: 5,
-                  width: size * 0.24,
-                  height: size * 0.24,
-                  borderRadius: size,
-                  backgroundColor: "#1FB865",
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                <Ionicons name="checkmark" size={size * 0.17} color="#FFFFFF" />
-              </View>
-            )}
+          <Animated.View style={[face, frontStyle, { backgroundColor: "#FFFFFF" }]}>
+            <CardFace card={card} size={size} />
           </Animated.View>
         </PressableScale>
       </Animated.View>
@@ -224,54 +267,101 @@ function Card({ card, index, size, onPress, shake }) {
   );
 }
 
-/** "Combo ×3", "Golden pair!": pops in over the board, then fades. */
+/** "Combo ×3", "Golden pair!": rises in over the board, then fades. */
 function Banner({ banner }) {
   const s = useSharedValue(0);
   const o = useSharedValue(0);
   useEffect(() => {
     if (!banner) return;
-    s.set(0.5);
+    s.set(0.7);
     o.set(1);
     s.set(withTiming(1, { duration: 280, easing: Easing.out(Easing.cubic) }));
     o.set(withDelay(750, withTiming(0, { duration: 300 })));
   }, [banner, s, o]);
   const style = useAnimatedStyle(() => ({ opacity: o.value, transform: [{ scale: s.value }] }));
   if (!banner) return null;
+  const ink = banner.gold ? "#1A1A40" : "#FFFFFF";
   return (
     <Animated.View
       pointerEvents="none"
-      style={[{ position: "absolute", top: "38%", alignSelf: "center", zIndex: 10 }, style]}
+      style={[{ position: "absolute", top: "40%", alignSelf: "center", zIndex: 10 }, style]}
     >
       <View
-        style={cardShadow}
-        className={`rounded-full px-5 py-2.5 ${banner.gold ? "bg-[#FFD84D]" : "bg-ink"}`}
+        style={[
+          cardShadow,
+          {
+            borderRadius: 999,
+            paddingHorizontal: 22,
+            paddingVertical: 8,
+            backgroundColor: banner.gold ? "#FFD84D" : "#1A1A40",
+            borderWidth: banner.gold ? 0 : 1.5,
+            borderColor: "rgba(159,212,255,0.5)",
+          },
+        ]}
       >
-        <Text
-          style={[display(26), { color: banner.gold ? "#1A1A1A" : "#FFFFFF", textAlign: "center" }]}
-        >
-          {banner.text}
-        </Text>
+        <Text style={[display(26), { color: ink, textAlign: "center" }]}>{banner.text}</Text>
         {banner.peek && (
-          <Text
-            className={`text-center font-body-black text-xs ${banner.gold ? "text-ink" : "text-white"}`}
-          >
-            +1 Peek 👀
-          </Text>
+          <View className="flex-row items-center justify-center">
+            <Ionicons name="eye" size={13} color={ink} />
+            <Text className="ml-1 font-body-black text-xs" style={{ color: ink }}>
+              +1 Peek
+            </Text>
+          </View>
         )}
       </View>
     </Animated.View>
   );
 }
 
+/** Peek power-up: gold while you have some, quiet when you don't. */
+function PeekButton({ peeks, onPress }) {
+  const on = peeks > 0;
+  return (
+    <PressableScale
+      onPress={onPress}
+      accessibilityLabel={`Peek, ${peeks} left`}
+      accessibilityState={{ disabled: !on }}
+    >
+      <View
+        style={{
+          height: 44,
+          borderRadius: 22,
+          overflow: "hidden",
+          flexDirection: "row",
+          alignItems: "center",
+          paddingHorizontal: 14,
+          backgroundColor: on ? undefined : "rgba(255,255,255,0.1)",
+        }}
+      >
+        {on && (
+          <LinearGradient
+            colors={["#FFE58A", "#FFB800"]}
+            start={{ x: 0, y: 0 }}
+            end={{ x: 1, y: 1 }}
+            style={FILL}
+          />
+        )}
+        <Ionicons name="eye" size={18} color={on ? "#1A1A40" : "rgba(255,255,255,0.45)"} />
+        <Text
+          className="ml-1.5 font-body-black text-sm"
+          style={{ color: on ? "#1A1A40" : "rgba(255,255,255,0.45)" }}
+        >
+          {on ? `Peek ×${peeks}` : "Peek"}
+        </Text>
+      </View>
+    </PressableScale>
+  );
+}
+
 /** Things the buddy says as you play. */
 const CHATTER = {
-  start: "Find the matching pairs! Psst… one pair is golden ✨",
+  start: "Find the matching pairs! Psst… one pair is golden.",
   match: ["Nice one!", "You've got it!", "Great memory!", "Sharp!"],
-  combo: ["On a roll! 🔥", "Unstoppable!", "Combo time!"],
+  combo: ["On a roll!", "Unstoppable!", "Combo time!"],
   miss: ["So close!", "Hmm, not those two", "Remember where they were!"],
-  peek: "Quick, look! 👀",
+  peek: "Quick, look!",
   half: "Halfway there!",
-  done: "All done! 🎉",
+  done: "All done!",
 };
 const pick = (list, n) => list[n % list.length];
 
@@ -292,7 +382,7 @@ function Memory() {
   const rows = (PAIRS * 2) / COLS;
   // The board's own measured space (between the status row and the footer).
   const [area, setArea] = useState(null);
-  const boardWidth = Math.min(width - 32, 420);
+  const boardWidth = Math.min(width - 32, 440);
   // Cards are 1.25× taller than wide; bigger decks shrink to fit the height.
   const byWidth = (boardWidth - GAP * (COLS - 1)) / COLS;
   const byHeight = area ? (area.h - 12 - GAP * (rows - 1)) / rows / 1.25 : byWidth;
@@ -318,6 +408,7 @@ function Memory() {
   const [over, setOver] = useState(null);
   const [seconds, setSeconds] = useState(0);
   const [started, setStarted] = useState(false);
+  const [paused, setPaused] = useState(false); // "Leave the game?" is open: the clock stops
   const locked = useRef(false);
   const events = useRef(0); // varies the chatter
 
@@ -339,10 +430,10 @@ function Memory() {
   useEffect(() => beginMemorise(), [beginMemorise]);
 
   useEffect(() => {
-    if (!started || over) return undefined;
+    if (!started || over || paused) return undefined;
     const id = setInterval(() => setSeconds((s) => s + 1), 1000);
     return () => clearInterval(id);
-  }, [started, over]);
+  }, [started, over, paused]);
 
   /** Level end: judged on moves / time / pairs; unfinished decks don't score moves or time. */
   const finishLevel = useCallback(
@@ -494,59 +585,40 @@ function Memory() {
 
   const showAll = memorising || peeking;
   const limit = cfg.timeLimit;
+  const pairsBar = useSharedValue(0);
+  useEffect(() => {
+    pairsBar.set(settle(matchedCount / PAIRS, MOTION.slow));
+  }, [matchedCount, PAIRS, pairsBar]);
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
-        title={challenge.level ? `Level ${challenge.n}` : "Memory"}
-        score={moves}
-        scoreLabel="Moves"
+    <GameStage theme={GAME.id} onExitAsk={setPaused}>
+      <StageHeader
+        title={challenge.level ? `Level ${challenge.n} · moves` : "Moves"}
+        value={moves}
         best={challenge.level ? challenge.bestLabel : best}
-        right={<IconButton icon="shuffle" label="New deck" onPress={restart} />}
       />
-
-      {/* time · pairs found · combo · Peek */}
-      <View className="mt-3 flex-row items-center gap-2 px-5">
-        <View style={cardShadow} className="flex-1 rounded-2xl bg-white px-3 py-2">
-          <View className="flex-row items-center justify-between">
-            <Text
-              className={`font-body-black text-sm ${limit && limit - seconds <= 10 ? "text-[#E5484D]" : "text-ink"}`}
-            >
-              ⏱ {limit ? fmtTime(Math.max(0, limit - seconds)) : fmtTime(seconds)}
+      <StageBar
+        icon="time"
+        text={limit ? fmtTime(Math.max(0, limit - seconds)) : fmtTime(seconds)}
+        warn={!!limit && limit - seconds <= 10}
+        progress={pairsBar}
+        colors={["#9FD4FF", "#5B8CFF"]}
+        right={
+          streak >= 2 ? (
+            <Animated.View key={streak} entering={FadeIn.duration(MOTION.base)}>
+              <View className="flex-row items-center rounded-full bg-[#FFD84D] px-2 py-0.5">
+                <Ionicons name="flame" size={12} color="#1A1A40" />
+                <Text className="ml-0.5 font-body-black text-xs text-ink">×{streak}</Text>
+              </View>
+            </Animated.View>
+          ) : (
+            <Text className="font-body-black text-sm text-white">
+              {matchedCount}
+              <Text className="text-white/50">/{PAIRS}</Text>
             </Text>
-            {streak >= 2 ? (
-              <Text className="font-body-black text-xs text-[#FF6A00]">🔥 ×{streak}</Text>
-            ) : (
-              <Text className="font-body-bold text-xs text-ink-mute">
-                {matchedCount}/{PAIRS} pairs
-              </Text>
-            )}
-          </View>
-          <View className="mt-1.5 h-2 overflow-hidden rounded-full bg-[#EEF3FF]">
-            <View
-              className="h-full rounded-full bg-[#3F6DFF]"
-              style={{ width: `${(matchedCount / PAIRS) * 100}%` }}
-            />
-          </View>
-        </View>
-        <PressableScale
-          onPress={triggerPeek}
-          accessibilityLabel={`Peek, ${peeks} left`}
-          accessibilityState={{ disabled: peeks === 0 }}
-        >
-          <View
-            style={peeks ? cardShadow : null}
-            className={`h-[52px] flex-row items-center rounded-2xl px-3.5 ${peeks ? "bg-ink" : "bg-white/60"}`}
-          >
-            <Ionicons name="eye" size={18} color={peeks ? "#FFFFFF" : "#9A93A8"} />
-            <Text
-              className={`ml-1.5 font-body-black text-sm ${peeks ? "text-white" : "text-ink-mute"}`}
-            >
-              Peek {peeks > 0 ? `×${peeks}` : ""}
-            </Text>
-          </View>
-        </PressableScale>
-      </View>
+          )
+        }
+      />
 
       <View
         className="flex-1 items-center justify-center"
@@ -573,42 +645,47 @@ function Memory() {
         {memorising && (
           <View
             pointerEvents="none"
-            className="absolute top-1 self-center rounded-full bg-ink px-4 py-1.5"
+            className="absolute top-1 flex-row items-center self-center rounded-full bg-white/15 px-4 py-1.5"
           >
-            <Text className="font-body-black text-sm text-white">👀 Memorise!</Text>
+            <Ionicons name="eye" size={15} color="#FFD84D" />
+            <Text className="ml-1.5 font-body-black text-sm text-white">Memorise!</Text>
           </View>
         )}
         <Banner banner={banner} />
       </View>
 
       {/* Footer: fixed height for the whole round, so the board never shifts. */}
-      <View className="items-center px-5 pb-3">
+      <View className="px-4 pb-3">
         {challenge.level ? (
-          <ChallengeGoal level={challenge.level} n={challenge.n} />
+          <View className="items-center">
+            <ChallengeGoal level={challenge.level} n={challenge.n} />
+          </View>
         ) : (
-          <>
-            <View className="mt-2 flex-row items-center">
-              <Mascot variant={GAME.mascot} size={54} mood={mood} />
-              <View
-                style={cardShadow}
-                className="ml-2 flex-shrink rounded-2xl bg-white px-4 py-2.5"
-              >
-                <Text className="font-body-bold text-sm text-ink">{say}</Text>
-              </View>
+          <View className="flex-row items-center">
+            <Mascot variant={GAME.mascot} size={50} mood={mood} />
+            <View className="ml-2 flex-1 rounded-2xl bg-white px-3.5 py-2">
+              <Text numberOfLines={2} className="font-body-bold text-[13px] leading-4 text-ink">
+                {say}
+              </Text>
             </View>
-            {/* Levels shows before the first flip; its space stays reserved after. */}
-            <View
-              pointerEvents={started ? "none" : "auto"}
-              style={{ opacity: started ? 0 : 1, marginTop: 8 }}
-            >
-              <LevelsButton
-                gameId={GAME.id}
-                count={challenge.count}
-                onPress={challenge.openLevels}
-              />
-            </View>
-          </>
+          </View>
         )}
+        <View className="mt-2.5 flex-row items-center justify-between">
+          <StageButton icon="shuffle" label="New deck" onPress={restart} />
+          {/* Levels shows before the first flip; its space stays reserved after. */}
+          <View
+            pointerEvents={started || challenge.level ? "none" : "auto"}
+            style={{ opacity: started || challenge.level ? 0 : 1 }}
+          >
+            <LevelsButton
+              variant="stage"
+              gameId={GAME.id}
+              count={challenge.count}
+              onPress={challenge.openLevels}
+            />
+          </View>
+          <PeekButton peeks={peeks} onPress={triggerPeek} />
+        </View>
       </View>
 
       {over?.challenge && (
@@ -635,6 +712,6 @@ function Memory() {
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }

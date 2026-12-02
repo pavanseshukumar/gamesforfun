@@ -1,4 +1,5 @@
-import { Text, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
+import { Pressable, Text, View } from "react-native";
 
 import { targetsText } from "../games/challenges";
 import { useGameStore } from "../store/useGameStore";
@@ -22,8 +23,28 @@ export function ChallengeGoal({ level, n }) {
 }
 
 /** "Levels · 12/30 ⭐" button for a game's start panel. */
-export function LevelsButton({ gameId, count, onPress, style }) {
+export function LevelsButton({ gameId, count, onPress, style, variant }) {
   const progress = useGameStore((s) => s.levels?.[gameId] ?? NO_PROGRESS);
+  if (variant === "stage") {
+    // Light-on-dark pill for the night-stage games.
+    return (
+      <Pressable
+        onPress={onPress}
+        accessibilityRole="button"
+        accessibilityLabel={`Levels, ${totalStars(progress)} of ${count * 3} stars`}
+        style={style}
+      >
+        <View className="h-11 flex-row items-center rounded-full bg-white/10 px-4">
+          <Text className="font-body-black text-sm text-white">Levels</Text>
+          <Ionicons name="star" size={14} color="#FFD84D" style={{ marginLeft: 8 }} />
+          <Text className="ml-1 font-body-black text-sm text-white">
+            {totalStars(progress)}
+            <Text className="text-white/50">/{count * 3}</Text>
+          </Text>
+        </View>
+      </Pressable>
+    );
+  }
   return (
     <GhostButton
       title={`Levels · ${totalStars(progress)}/${count * 3} ⭐`}

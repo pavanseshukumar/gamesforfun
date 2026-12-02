@@ -1,14 +1,13 @@
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { Text, View } from "react-native";
 import Animated, { FadeInRight } from "react-native-reanimated";
 
 import { cardShadow, display } from "../theme";
-import Mascot from "./Mascot";
+import GameArt from "./games/GameArt";
 import PressableScale from "./PressableScale";
 
-/** Tall carousel card for the home screen: numbered art tile + info. */
+/** Tall carousel card for the home screen: scene art (shared with the Games tab) + info. */
 export default function GameCard({ game, index, best, width, showIndex = true }) {
   return (
     <Animated.View entering={FadeInRight.delay(200 + index * 120)}>
@@ -16,44 +15,20 @@ export default function GameCard({ game, index, best, width, showIndex = true })
         <View
           style={[{ width, borderRadius: 30, backgroundColor: "#FFFFFF", padding: 10 }, cardShadow]}
         >
-          <LinearGradient
-            colors={game.colors}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={{
-              height: 168,
-              borderRadius: 22,
-              overflow: "hidden",
-              alignItems: "center",
-              justifyContent: "flex-end",
-            }}
-          >
-            <View
-              style={{
-                position: "absolute",
-                right: -30,
-                top: -30,
-                width: 120,
-                height: 120,
-                borderRadius: 60,
-                backgroundColor: "rgba(255,255,255,0.22)",
-              }}
-            />
+          <View>
+            {/* Same scene art as the Games tab, so a game looks the same everywhere. */}
+            <GameArt game={game} width={width - 20} height={168} radius={22} animated={index < 3} />
             {showIndex ? (
               <Text
                 style={[
-                  display(86),
-                  { position: "absolute", left: 12, top: -6, color: "#FFFFFF", opacity: 0.95 },
+                  display(64),
+                  { position: "absolute", left: 12, top: 0, color: "#FFFFFF", opacity: 0.95 },
                 ]}
               >
                 {index + 1}
               </Text>
             ) : null}
-            <View style={{ marginBottom: -6, marginLeft: 36 }}>
-              {/* Only the first cards bob: off-screen ones stay still to keep Home light. */}
-              <Mascot variant={game.mascot} size={124} delay={index * 350} animated={index < 3} />
-            </View>
-          </LinearGradient>
+          </View>
 
           <View className="px-2 pb-1 pt-3">
             <Text className="font-body-black text-xl text-ink">{game.title}</Text>

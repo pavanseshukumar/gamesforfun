@@ -29,12 +29,18 @@ const BACK_ACTIONS = new Set(["GO_BACK", "POP"]);
 
 /**
  * Asks before a game screen is left with back. Returns the prompt to render.
- * Used by GameHeader, so every game screen gets it.
+ * Used by GameHeader, so every game screen gets it. `onAsk(true|false)` fires
+ * when the prompt opens and when the player chooses to stay, so a real-time
+ * game can pause behind it.
  */
-export function useExitConfirm() {
+export function useExitConfirm({ onAsk } = {}) {
   const navigation = useNavigation();
   const pending = useRef(null);
   const [asking, setAsking] = useState(false);
+  const onAskRef = useRef(onAsk);
+  useEffect(() => {
+    onAskRef.current = onAsk;
+  }, [onAsk]);
   // Set once leaving is allowed: the guard switches off, then the held action runs.
   const [leaving, setLeaving] = useState(null);
 
@@ -46,6 +52,7 @@ export function useExitConfirm() {
     pending.current = data.action;
     haptic.select();
     setAsking(true);
+    onAskRef.current?.(true);
   });
 
   useEffect(() => {
@@ -55,6 +62,7 @@ export function useExitConfirm() {
   const stay = useCallback(() => {
     pending.current = null;
     setAsking(false);
+    onAskRef.current?.(false);
   }, []);
 
   const leave = useCallback(() => {

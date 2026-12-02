@@ -115,7 +115,10 @@ export default function GameOverModal({
             />
             <GhostButton
               title={secondaryLabel}
-              onPress={onSecondary ?? (() => router.back())}
+              onPress={
+                onSecondary ??
+                (() => (router.canGoBack() ? router.back() : router.replace("/games")))
+              }
               style={{ alignSelf: "stretch", marginTop: 10 }}
             />
           </View>

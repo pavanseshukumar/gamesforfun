@@ -1,13 +1,14 @@
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
   FadeIn,
+  FadeInDown,
   FadeOut,
+  useAnimatedProps,
   useAnimatedStyle,
   useSharedValue,
   withRepeat,
@@ -16,15 +17,23 @@ import Animated, {
   ZoomIn,
   ZoomOut,
 } from "react-native-reanimated";
+import Svg, {
+  Circle,
+  Defs,
+  Ellipse,
+  LinearGradient as SvgGradient,
+  RadialGradient,
+  Rect,
+  Stop,
+} from "react-native-svg";
 
 import { ChallengeGoal, ChallengeResult, LevelsButton } from "../../components/Challenge";
-import GameHeader from "../../components/GameHeader";
 import GameOverModal from "../../components/GameOverModal";
 import { PrimaryButton } from "../../components/Buttons";
-import GradientScreen from "../../components/GradientScreen";
 import Grump from "../../components/Grump";
 import Mascot from "../../components/Mascot";
-import ScorePopup from "../../components/ScorePopup";
+import GameStage from "../../components/stage/GameStage";
+import { StageBar, StageHeader } from "../../components/stage/StageHud";
 import { getGame } from "../../games/registry";
 import { TAP_RUSH_DEFAULTS } from "../../games/tapRush/levels";
 import {
@@ -39,127 +48,315 @@ import {
 } from "../../games/tapRush/logic";
 import useChallenge from "../../games/useChallenge";
 import { haptic } from "../../lib/haptics";
+import { DURATION as MOTION, settle } from "../../lib/motion";
 import { popFor, sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
-import { display } from "../../theme";
+import { cardShadow, display } from "../../theme";
 
 const GAME = getGame("tap-rush");
 const METRIC_UNITS = { score: "pts", combo: "combo", hits: "hits" };
 const ORB_COLORS = [
-  ["#FF8A5B", "#FF4D4D"],
-  ["#FF8CC6", "#FF3D8B"],
-  ["#7FB2FF", "#3F6DFF"],
-  ["#8BE04E", "#1FBF7A"],
-  ["#C9A8FF", "#8A5CFF"],
+  ["#FFB08A", "#FF4D4D"],
+  ["#FFB3DA", "#FF3D8B"],
+  ["#A9CBFF", "#3F6DFF"],
+  ["#B6F07F", "#1FBF7A"],
+  ["#DCC6FF", "#8A5CFF"],
 ];
-const GOLD = ["#FFF07A", "#FFB800"];
-const CLOCK = ["#9FE7FF", "#2FA8E0"];
+const GOLD = ["#FFF6A8", "#FFB800"];
+const CLOCK = ["#C6F1FF", "#2FA8E0"];
 const RAINBOW = ["#FF8A5B", "#FFD84D", "#5DD39E", "#5B8CFF", "#B26BFF"];
-const RING = { golden: "#FFB800", grump: "#5B3FB5", clock: "#2FA8E0", frenzy: "#B26BFF" };
+// Countdown arc and glow per kind (light enough to read on the night stage).
+const RING = { golden: "#FFD84D", grump: "#FF5C7A", clock: "#7FD8FF", frenzy: "#E3B8FF" };
+const STROKE = 4;
+const SPARKS = [0, 1, 2, 3, 4, 5, 6, 7];
+const ICONS = { golden: "star", clock: "time", frenzy: "sparkles" };
+
+const AnimatedCircle = Animated.createAnimatedComponent(Circle);
 
 let targetId = 0;
 
-function Orb({ target, onHit }) {
-  const ring = useSharedValue(1);
+const fillFor = (kind, colors) =>
+  kind === "golden" ? GOLD : kind === "clock" ? CLOCK : kind === "frenzy" ? RAINBOW : colors;
+
+/** A glossy ball: a gradient body, soft shading and a specular highlight. */
+function Sphere({ size, colors, uid, icon }) {
+  const r = size / 2;
+  const hx = r * 0.66;
+  const hy = r * 0.5;
+  return (
+    <View style={{ width: size, height: size }}>
+      <Svg width={size} height={size}>
+        <Defs>
+          <SvgGradient id={`body${uid}`} x1="0.2" y1="0" x2="0.8" y2="1">
+            {colors.map((c, i) => (
+              <Stop key={c} offset={i / (colors.length - 1)} stopColor={c} />
+            ))}
+          </SvgGradient>
+          <RadialGradient id={`shade${uid}`} cx="38%" cy="32%" r="72%" fx="38%" fy="32%">
+            <Stop offset="0" stopColor="#FFFFFF" stopOpacity="0.5" />
+            <Stop offset="0.45" stopColor="#FFFFFF" stopOpacity="0" />
+            <Stop offset="0.82" stopColor="#1A0B3D" stopOpacity="0.1" />
+            <Stop offset="1" stopColor="#1A0B3D" stopOpacity="0.32" />
+          </RadialGradient>
+        </Defs>
+        <Circle cx={r} cy={r} r={r} fill={`url(#body${uid})`} />
+        <Circle cx={r} cy={r} r={r} fill={`url(#shade${uid})`} />
+        <Ellipse
+          cx={hx}
+          cy={hy}
+          rx={r * 0.3}
+          ry={r * 0.15}
+          fill="#FFFFFF"
+          opacity={0.75}
+          transform={`rotate(-32 ${hx} ${hy})`}
+        />
+      </Svg>
+      {icon && (
+        <View style={[StyleSheet.absoluteFill, { alignItems: "center", justifyContent: "center" }]}>
+          <Ionicons name={icon} size={size * 0.42} color="#FFFFFF" />
+        </View>
+      )}
+    </View>
+  );
+}
+
+/**
+ * A popped orb stays mounted (puffing out, untouchable) until the finger lifts:
+ * unmounting the view that holds the touch makes Android drop the touch's end,
+ * and the responder system then swallows the next tap.
+ */
+function Orb({ target, onHit, onRelease }) {
+  const life = useSharedValue(0);
   const drift = useSharedValue(0);
+  const pop = useSharedValue(0);
 
   useEffect(() => {
-    ring.set(withTiming(0.5, { duration: target.life, easing: Easing.linear }));
+    if (target.popped) pop.set(withTiming(1, { duration: 140, easing: Easing.out(Easing.cubic) }));
+  }, [pop, target.popped]);
+  const popStyle = useAnimatedStyle(() => ({
+    opacity: 1 - pop.value,
+    transform: [{ scale: 1 + pop.value * 0.25 }],
+  }));
+
+  useEffect(() => {
+    life.set(withTiming(1, { duration: target.life, easing: Easing.linear }));
     drift.set(withTiming(1, { duration: target.life, easing: Easing.linear }));
     return () => {
-      cancelAnimation(ring);
+      cancelAnimation(life);
       cancelAnimation(drift);
     };
-  }, [ring, drift, target.life]);
+  }, [life, drift, target.life]);
 
-  const ringStyle = useAnimatedStyle(() => ({
-    transform: [{ scale: ring.value }],
-    opacity: 0.35 + ring.value * 0.5,
-  }));
+  const { id, size, x, y, kind, colors } = target;
+  const c = size / 2;
+  const rr = c - STROKE / 2 - 1;
+  const circ = 2 * Math.PI * rr;
+  // The arc empties as the orb's time runs out.
+  const arcProps = useAnimatedProps(() => ({ strokeDashoffset: circ * life.value }));
   const moveStyle = useAnimatedStyle(() => ({
     transform: [{ translateX: target.dx * drift.value }, { translateY: target.dy * drift.value }],
   }));
 
-  const { size, x, y, kind, colors } = target;
-  const fill =
-    kind === "golden" ? GOLD : kind === "clock" ? CLOCK : kind === "frenzy" ? RAINBOW : colors;
+  const ring = RING[kind] ?? colors[0];
   const inner = size * 0.64;
+  const grump = kind === "grump";
   return (
     <Animated.View
       style={[
-        { position: "absolute", left: x - size / 2, top: y - size / 2, width: size, height: size },
+        { position: "absolute", left: x - c, top: y - c, width: size, height: size },
         moveStyle,
       ]}
     >
-      <Animated.View entering={ZoomIn} exiting={ZoomOut.duration(140)} style={{ flex: 1 }}>
-        <Animated.View
-          pointerEvents="none"
-          style={[
-            {
-              position: "absolute",
-              width: size,
-              height: size,
-              borderRadius: size / 2,
-              borderWidth: 3.5,
-              borderColor: RING[kind] ?? colors[1],
-              borderStyle: kind === "grump" ? "dashed" : "solid",
-            },
-            ringStyle,
-          ]}
-        />
-        {/* Raw responder: registers on touch-down, with no press delay. */}
-        <View
-          onStartShouldSetResponder={() => true}
-          onResponderGrant={() => onHit(target)}
-          hitSlop={10}
-          style={{
-            position: "absolute",
-            left: (size - inner) / 2,
-            top: (size - inner) / 2,
-            width: inner,
-            height: inner,
-          }}
-        >
-          {kind === "grump" ? (
-            <Grump size={inner} />
-          ) : (
-            <LinearGradient
-              colors={fill}
-              start={{ x: 0.2, y: 0 }}
-              end={{ x: 0.8, y: 1 }}
-              style={{
-                flex: 1,
-                borderRadius: size,
-                alignItems: "center",
-                justifyContent: "center",
-                shadowColor: fill[fill.length - 1],
-                shadowOpacity: 0.45,
-                shadowRadius: 10,
-                shadowOffset: { width: 0, height: 6 },
-                elevation: 6,
-              }}
-            >
-              {/* glossy highlight */}
-              <View
-                style={{
-                  position: "absolute",
-                  top: size * 0.08,
-                  left: size * 0.12,
-                  width: size * 0.22,
-                  height: size * 0.12,
-                  borderRadius: size,
-                  backgroundColor: "rgba(255,255,255,0.6)",
-                  transform: [{ rotate: "-30deg" }],
-                }}
+      <Animated.View
+        entering={ZoomIn.duration(180)}
+        exiting={ZoomOut.duration(140)}
+        style={{ flex: 1 }}
+      >
+        <Animated.View style={[{ flex: 1 }, popStyle]}>
+          <Svg width={size} height={size} style={StyleSheet.absoluteFill} pointerEvents="none">
+            <Defs>
+              <RadialGradient id={`glow${id}`} cx="50%" cy="50%" r="50%">
+                <Stop offset="0.35" stopColor={ring} stopOpacity="0.4" />
+                <Stop offset="1" stopColor={ring} stopOpacity="0" />
+              </RadialGradient>
+            </Defs>
+            <Circle cx={c} cy={c} r={c} fill={`url(#glow${id})`} />
+            <Circle
+              cx={c}
+              cy={c}
+              r={rr}
+              fill="none"
+              stroke={grump ? ring : "rgba(255,255,255,0.14)"}
+              strokeWidth={STROKE}
+              strokeDasharray={grump ? "5 7" : undefined}
+              opacity={grump ? 0.8 : 1}
+            />
+            {!grump && (
+              <AnimatedCircle
+                cx={c}
+                cy={c}
+                r={rr}
+                fill="none"
+                stroke={ring}
+                strokeWidth={STROKE}
+                strokeLinecap="round"
+                strokeDasharray={`${circ} ${circ}`}
+                animatedProps={arcProps}
+                transform={`rotate(-90 ${c} ${c})`}
               />
-              {kind === "golden" && <Ionicons name="star" size={size * 0.28} color="#FFFFFF" />}
-              {kind === "clock" && <Ionicons name="time" size={size * 0.3} color="#FFFFFF" />}
-              {kind === "frenzy" && <Ionicons name="sparkles" size={size * 0.3} color="#FFFFFF" />}
-            </LinearGradient>
-          )}
-        </View>
+            )}
+          </Svg>
+          {/* Raw responder: registers on touch-down, with no press delay. */}
+          <View
+            onStartShouldSetResponder={() => !target.popped}
+            onResponderGrant={() => onHit(target)}
+            onResponderRelease={() => onRelease(target.id)}
+            onResponderTerminate={() => onRelease(target.id)}
+            hitSlop={10}
+            style={{
+              position: "absolute",
+              left: (size - inner) / 2,
+              top: (size - inner) / 2,
+              width: inner,
+              height: inner,
+            }}
+          >
+            {grump ? (
+              <Grump size={inner} />
+            ) : (
+              <Sphere size={inner} colors={fillFor(kind, colors)} uid={id} icon={ICONS[kind]} />
+            )}
+          </View>
+        </Animated.View>
       </Animated.View>
     </Animated.View>
+  );
+}
+
+function Spark({ t, angle, color, dist }) {
+  const style = useAnimatedStyle(() => ({
+    opacity: 1 - t.value,
+    transform: [
+      { translateX: Math.cos(angle) * dist * t.value },
+      { translateY: Math.sin(angle) * dist * t.value },
+      { scale: 1 - 0.7 * t.value },
+    ],
+  }));
+  return (
+    <Animated.View
+      style={[
+        {
+          position: "absolute",
+          left: -4,
+          top: -4,
+          width: 8,
+          height: 8,
+          borderRadius: 4,
+          backgroundColor: color,
+        },
+        style,
+      ]}
+    />
+  );
+}
+
+/** Hit feedback: a ring, a spray of sparks and the points rising. Lives ~700ms. */
+function Burst({ x, y, text, color }) {
+  const t = useSharedValue(0);
+  useEffect(() => {
+    t.set(withTiming(1, { duration: 650, easing: Easing.out(Easing.cubic) }));
+  }, [t]);
+  const ringStyle = useAnimatedStyle(() => ({
+    opacity: 0.9 * (1 - t.value),
+    transform: [{ scale: 0.3 + t.value * 1.1 }],
+  }));
+  const textStyle = useAnimatedStyle(() => ({
+    opacity: t.value < 0.55 ? 1 : (1 - t.value) / 0.45,
+    transform: [{ translateY: -54 * t.value }],
+  }));
+  return (
+    <View pointerEvents="none" style={{ position: "absolute", left: x, top: y }}>
+      <Animated.View
+        style={[
+          {
+            position: "absolute",
+            left: -45,
+            top: -45,
+            width: 90,
+            height: 90,
+            borderRadius: 45,
+            borderWidth: 3,
+            borderColor: color,
+          },
+          ringStyle,
+        ]}
+      />
+      {SPARKS.map((i) => (
+        <Spark
+          key={i}
+          t={t}
+          angle={(i / SPARKS.length) * Math.PI * 2 + 0.3}
+          dist={i % 2 ? 46 : 60}
+          color={color}
+        />
+      ))}
+      <Animated.View
+        style={[
+          { position: "absolute", left: -60, top: -30, width: 120, alignItems: "center" },
+          textStyle,
+        ]}
+      >
+        <Text
+          style={[
+            display(text.length > 3 ? 24 : 30),
+            {
+              color: "#FFFFFF",
+              textShadowColor: color,
+              textShadowRadius: 12,
+              textShadowOffset: { width: 0, height: 0 },
+            },
+          ]}
+        >
+          {text}
+        </Text>
+      </Animated.View>
+    </View>
+  );
+}
+
+/** Frenzy: a pink glow rising from the bottom of the stage. */
+function FrenzyGlow({ glow }) {
+  const style = useAnimatedStyle(() => ({ opacity: glow.value }));
+  return (
+    <Animated.View style={[StyleSheet.absoluteFill, style]}>
+      <Svg width="100%" height="100%">
+        <Defs>
+          <RadialGradient id="stageFrenzy" cx="50%" cy="100%" r="90%">
+            <Stop offset="0" stopColor="#FF5CC8" stopOpacity="0.38" />
+            <Stop offset="1" stopColor="#7A5CFF" stopOpacity="0" />
+          </RadialGradient>
+        </Defs>
+        <Rect width="100%" height="100%" fill="url(#stageFrenzy)" />
+      </Svg>
+    </Animated.View>
+  );
+}
+
+/** The combo count, with its multiplier once it climbs. */
+function ComboBadge({ combo }) {
+  const mult = multiplierFor(combo);
+  return (
+    <>
+      <Ionicons name="flash" size={15} color={combo > 0 ? "#FFD84D" : "rgba(255,255,255,0.4)"} />
+      <Text className="ml-0.5 font-body-black text-sm text-white">{combo}</Text>
+      {mult > 1 && (
+        <Animated.View key={mult} entering={FadeIn.duration(MOTION.base)}>
+          <View className="ml-1 rounded-full bg-[#FFD84D] px-1.5">
+            <Text className="font-body-black text-xs text-ink">×{mult}</Text>
+          </View>
+        </Animated.View>
+      )}
+    </>
   );
 }
 
@@ -168,9 +365,17 @@ function Countdown({ value }) {
     <View pointerEvents="none" className="absolute inset-0 items-center justify-center">
       <Animated.Text
         key={value}
-        entering={ZoomIn}
+        entering={ZoomIn.duration(220)}
         exiting={FadeOut.duration(120)}
-        style={display(150)}
+        style={[
+          display(150),
+          {
+            color: "#FFFFFF",
+            textShadowColor: "#FFB347",
+            textShadowRadius: 24,
+            textShadowOffset: { width: 0, height: 0 },
+          },
+        ]}
       >
         {value}
       </Animated.Text>
@@ -178,54 +383,63 @@ function Countdown({ value }) {
   );
 }
 
+const LEGEND = [
+  { kind: "golden", text: "Gold ×5" },
+  { kind: "clock", text: "+3 seconds" },
+  { kind: "frenzy", text: "Frenzy ×2" },
+  { kind: "grump", text: "Skip Grumps" },
+];
+
 function StartPanel({ onPress, challenge, extras }) {
   const pulse = useSharedValue(1);
   useEffect(() => {
-    pulse.set(withRepeat(withTiming(1.06, { duration: 650 }), -1, true));
+    pulse.set(withRepeat(withTiming(1.05, { duration: 700 }), -1, true));
   }, [pulse]);
   const style = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
   return (
-    <View style={{ alignItems: "center" }}>
-      <Animated.View entering={ZoomIn}>
-        <Mascot variant={GAME.mascot} size={130} mood="cheer" />
-      </Animated.View>
-      <Text style={[display(44), { marginTop: 6 }]}>Ready?</Text>
-      {challenge.level ? (
-        <ChallengeGoal level={challenge.level} n={challenge.n} />
-      ) : (
-        <Text className="mt-2 text-center font-body-semi text-sm leading-5 text-ink-soft">
-          Tap orbs before their ring closes.{"\n"}5 hits in a row raise your multiplier.
-        </Text>
-      )}
-      {extras && (
-        <View className="mt-3 flex-row flex-wrap justify-center gap-1.5">
-          {[
-            ["star", "#FFB800", "Gold ×5"],
-            ["time", "#2FA8E0", "+3 s"],
-            ["sparkles", "#B26BFF", "Frenzy ×2"],
-            ["close-circle", "#5B3FB5", "Skip Grumps!"],
-          ].map(([icon, color, label]) => (
-            <View key={label} className="flex-row items-center rounded-full bg-white px-2.5 py-1">
-              <Ionicons name={icon} size={13} color={color} />
-              <Text className="ml-1 font-body-bold text-xs text-ink">{label}</Text>
-            </View>
-          ))}
-        </View>
-      )}
-      <Animated.View entering={FadeIn.delay(200)}>
-        <Animated.View style={[{ marginTop: 16 }, style]}>
+    <Animated.View
+      entering={FadeInDown.duration(MOTION.slow)}
+      style={{ width: "100%", maxWidth: 330 }}
+    >
+      <View style={{ alignItems: "center", zIndex: 1, marginBottom: -34 }}>
+        <Mascot variant={GAME.mascot} size={110} mood="cheer" />
+      </View>
+      <View style={cardShadow} className="items-center rounded-[28px] bg-white px-5 pb-5 pt-9">
+        <Text style={display(34)}>Ready?</Text>
+        {challenge.level ? (
+          <ChallengeGoal level={challenge.level} n={challenge.n} />
+        ) : (
+          <Text className="mt-1 text-center font-body-semi text-sm leading-5 text-ink-soft">
+            Tap each orb before its ring runs out.{"\n"}5 in a row raises your multiplier.
+          </Text>
+        )}
+        {extras && (
+          <View className="mt-4 w-full flex-row flex-wrap" style={{ rowGap: 10 }}>
+            {LEGEND.map(({ kind, text }) => (
+              <View key={kind} className="w-1/2 flex-row items-center">
+                {kind === "grump" ? (
+                  <Grump size={26} />
+                ) : (
+                  <Sphere size={26} colors={fillFor(kind)} uid={`legend-${kind}`} />
+                )}
+                <Text className="ml-2 font-body-bold text-[13px] text-ink">{text}</Text>
+              </View>
+            ))}
+          </View>
+        )}
+        <Animated.View style={[{ marginTop: 18 }, style]}>
           <PrimaryButton title="Tap to start" icon="flash" onPress={onPress} />
         </Animated.View>
-      </Animated.View>
-      {!challenge.level && (
-        <LevelsButton
-          gameId={GAME.id}
-          count={challenge.count}
-          onPress={challenge.openLevels}
-          style={{ marginTop: 10 }}
-        />
-      )}
-    </View>
+        {!challenge.level && (
+          <LevelsButton
+            gameId={GAME.id}
+            count={challenge.count}
+            onPress={challenge.openLevels}
+            style={{ marginTop: 10 }}
+          />
+        )}
+      </View>
+    </Animated.View>
   );
 }
 
@@ -244,7 +458,7 @@ function TapRush() {
   const cfg = useMemo(() => ({ ...TAP_RUSH_DEFAULTS, ...(levelConfig ?? {}) }), [levelConfig]);
   const DURATION = cfg.duration * 1000;
 
-  const [phase, setPhase] = useState("ready"); // ready | countdown | playing | over
+  const [phase, setPhase] = useState("ready"); // ready | countdown | playing | paused | over
   const [count, setCount] = useState(3);
   const [area, setArea] = useState(null);
   const [targets, setTargets] = useState([]);
@@ -423,6 +637,10 @@ function TapRush() {
     setFrenzy(false);
     setTimeLeft(DURATION);
     bar.set(1);
+    countdown();
+  };
+
+  const countdown = useCallback(() => {
     setPhase("countdown");
     [3, 2, 1].forEach((n, i) =>
       later(() => {
@@ -432,11 +650,55 @@ function TapRush() {
       }, i * 600),
     );
     later(startPlaying, 1800);
-  };
+  }, [later, startPlaying]);
+
+  // "Leave the game?" freezes the round: orbs clear, the clock stops, and
+  // staying resumes with the same time left (a countdown starts over).
+  const pausedFrom = useRef(null);
+  const pausedAt = useRef(0);
+  const phaseRef = useRef(phase);
+  useEffect(() => {
+    phaseRef.current = phase;
+  }, [phase]);
+  const onExitAsk = useCallback(
+    (asking) => {
+      if (asking) {
+        const p = phaseRef.current;
+        if (p !== "playing" && p !== "countdown") return;
+        pausedFrom.current = p;
+        pausedAt.current = Date.now();
+        clearTimers();
+        live.current.clear();
+        setTargets([]);
+        setPopups([]);
+        setPhase("paused");
+        return;
+      }
+      const from = pausedFrom.current;
+      if (!from) return;
+      pausedFrom.current = null;
+      if (from === "countdown") {
+        countdown();
+        return;
+      }
+      const away = Date.now() - pausedAt.current;
+      startedAt.current += away;
+      endsAt.current += away;
+      if (frenzyUntil.current) frenzyUntil.current += away;
+      setPhase("playing");
+    },
+    [clearTimers, countdown],
+  );
+
+  const release = useCallback((id) => {
+    setTargets((list) => list.filter((t) => !(t.id === id && t.popped)));
+  }, []);
 
   const hit = (target) => {
     if (!live.current.delete(target.id)) return;
-    setTargets((list) => list.filter((t) => t.id !== target.id));
+    // Keep it mounted until the finger lifts (see Orb); the timer is a fallback.
+    setTargets((list) => list.map((t) => (t.id === target.id ? { ...t, popped: true } : t)));
+    later(() => release(target.id), 1500);
     const s = stats.current;
     const px = target.x + target.dx / 2;
     const py = target.y + target.dy / 2;
@@ -446,7 +708,7 @@ function TapRush() {
       endsAt.current -= GRUMP_PENALTY_MS;
       haptic.error();
       sfx("wrong");
-      addPopup(px, py, "−2s", "#5B3FB5");
+      addPopup(px, py, "−2s", RING.grump);
       s.misses++;
       breakCombo();
       if (cfg.suddenDeath) later(finish, 250);
@@ -466,7 +728,7 @@ function TapRush() {
       endsAt.current += CLOCK_BONUS_MS;
       haptic.success();
       sfx("powerup");
-      addPopup(px, py, "+3s", "#2FA8E0");
+      addPopup(px, py, "+3s", RING.clock);
       return;
     }
     if (target.kind === "frenzy") {
@@ -500,91 +762,71 @@ function TapRush() {
     miss();
   };
 
-  const barStyle = useAnimatedStyle(() => ({ width: `${bar.value * 100}%` }));
+  const glow = useSharedValue(0);
+  useEffect(() => {
+    glow.set(settle(frenzy ? 1 : 0, MOTION.slow));
+  }, [frenzy, glow]);
   const fieldStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
-  const mult = multiplierFor(combo);
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
+    <GameStage theme={GAME.id} onExitAsk={onExitAsk} backdrop={<FrenzyGlow glow={glow} />}>
+      <StageHeader
         title={challenge.level ? `Level ${challenge.n}` : GAME.title}
-        score={score}
+        value={score}
         best={challenge.level ? challenge.bestLabel : best}
       />
+      <StageBar
+        icon="time"
+        text={(timeLeft / 1000).toFixed(1)}
+        warn={phase === "playing" && timeLeft < 5000}
+        progress={bar}
+        colors={
+          frenzy
+            ? RAINBOW
+            : phase === "playing" && timeLeft < 5000
+              ? ["#FF8A5B", "#FF4D6A"]
+              : ["#FFE08A", "#FF9A3D"]
+        }
+        right={<ComboBadge combo={combo} />}
+      />
 
-      <View className="mt-4 px-5">
-        <View className="mb-2 flex-row items-center justify-between">
-          <Text className="font-body-black text-sm text-ink">
-            ⏱ {(timeLeft / 1000).toFixed(1)}s
-          </Text>
-          <View className="flex-row gap-1.5">
-            {frenzy && (
-              <Animated.View entering={ZoomIn} exiting={FadeOut}>
-                <View className="rounded-full bg-[#B26BFF] px-3 py-1">
-                  <Text className="font-body-black text-xs text-white">✨ Frenzy ×2</Text>
-                </View>
-              </Animated.View>
-            )}
-            {combo >= 3 && (
-              <Animated.View key={mult} entering={ZoomIn}>
-                <View className="rounded-full bg-ink px-3 py-1">
-                  <Text className="font-body-black text-xs text-white">
-                    🔥 {combo} combo{mult > 1 ? ` · x${mult}` : ""}
-                  </Text>
-                </View>
-              </Animated.View>
-            )}
-          </View>
-        </View>
-        <View className="h-3 overflow-hidden rounded-full bg-white/70">
-          <Animated.View style={[{ height: "100%" }, barStyle]}>
-            <LinearGradient
-              colors={frenzy ? RAINBOW : GAME.colors}
-              start={{ x: 0, y: 0 }}
-              end={{ x: 1, y: 0 }}
-              style={{ flex: 1, borderRadius: 99 }}
-            />
-          </Animated.View>
-        </View>
-      </View>
-
-      <Animated.View style={[{ flex: 1, margin: 20, marginBottom: 12 }, fieldStyle]}>
+      <Animated.View style={[{ flex: 1 }, fieldStyle]}>
         <View
           onStartShouldSetResponder={() => phase === "playing"}
           onResponderGrant={missTap}
           onLayout={(e) =>
             setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })
           }
-          style={{
-            flex: 1,
-            borderRadius: 32,
-            backgroundColor: frenzy ? "rgba(255,240,255,0.6)" : "rgba(255,255,255,0.45)",
-            borderWidth: 2,
-            borderColor: frenzy ? "#D9B8FF" : "rgba(255,255,255,0.9)",
-            overflow: "hidden",
-          }}
+          style={{ flex: 1 }}
         >
           {targets.map((t) => (
-            <Orb key={t.id} target={t} onHit={hit} />
+            <Orb key={t.id} target={t} onHit={hit} onRelease={release} />
           ))}
           {popups.map((p) => (
-            <ScorePopup key={p.id} {...p} />
+            <Burst key={p.id} {...p} />
           ))}
+
+          {frenzy && (
+            <Animated.View
+              entering={FadeInDown.duration(MOTION.base)}
+              exiting={FadeOut.duration(MOTION.base)}
+              pointerEvents="none"
+              style={{ position: "absolute", top: 10, alignSelf: "center" }}
+            >
+              <View className="flex-row items-center rounded-full bg-white/15 px-3 py-1">
+                <Ionicons name="sparkles" size={14} color="#FFE08A" />
+                <Text className="ml-1 font-body-black text-xs text-white">Frenzy ×2</Text>
+              </View>
+            </Animated.View>
+          )}
 
           {phase === "ready" && (
             <Animated.View
-              entering={FadeIn}
-              exiting={FadeOut}
-              style={{
-                position: "absolute",
-                top: 0,
-                left: 0,
-                right: 0,
-                bottom: 0,
-                alignItems: "center",
-                justifyContent: "center",
-                padding: 24,
-              }}
+              exiting={FadeOut.duration(MOTION.base)}
+              style={[
+                StyleSheet.absoluteFill,
+                { alignItems: "center", justifyContent: "center", padding: 24 },
+              ]}
             >
               <StartPanel onPress={start} challenge={challenge} extras={cfg.extras} />
             </Animated.View>
@@ -616,6 +858,6 @@ function TapRush() {
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }
