@@ -1,22 +1,21 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import Animated, {
   Easing,
-  FadeIn,
   useAnimatedStyle,
   useSharedValue,
-  withRepeat,
   withSequence,
   withTiming,
   ZoomIn,
 } from "react-native-reanimated";
 
-import { PrimaryButton } from "../../components/Buttons";
-import { ChallengeGoal, ChallengeResult, LevelsButton } from "../../components/Challenge";
-import GameHeader from "../../components/GameHeader";
+import { ChallengeResult } from "../../components/Challenge";
 import GameOverModal from "../../components/GameOverModal";
-import GradientScreen from "../../components/GradientScreen";
+import GameStage from "../../components/stage/GameStage";
+import { CardText, StartCard } from "../../components/stage/StageCard";
+import { StageHeader } from "../../components/stage/StageHud";
 import Mascot from "../../components/Mascot";
 import { PARADE_DEFAULTS } from "../../games/parade/levels";
 import { createParade, DANCERS, PAD_COLOURS } from "../../games/parade/logic";
@@ -25,7 +24,7 @@ import useChallenge from "../../games/useChallenge";
 import { haptic } from "../../lib/haptics";
 import { sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
-import { cardShadow, display } from "../../theme";
+import { cardShadow } from "../../theme";
 
 const GAME = getGame("parade");
 const METRIC_UNITS = { rounds: "rounds", longest: "steps", score: "pts" };
@@ -83,8 +82,8 @@ function Pad({ pad, size, lit, dim, shake, onTap, enabled }) {
               height: size,
               borderRadius: size * 0.26,
               backgroundColor: colour,
-              borderWidth: 4,
-              borderColor: "#FFFFFF",
+              borderWidth: 3,
+              borderColor: "rgba(255,255,255,0.55)",
               alignItems: "center",
               justifyContent: "flex-end",
               overflow: "hidden",
@@ -119,47 +118,6 @@ function Pad({ pad, size, lit, dim, shake, onTap, enabled }) {
   );
 }
 
-function StartCard({ onPress, challenge }) {
-  const pulse = useSharedValue(1);
-  useEffect(() => {
-    pulse.set(withRepeat(withTiming(1.06, { duration: 650 }), -1, true));
-  }, [pulse]);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
-  return (
-    <View className="items-center px-6">
-      <Animated.View entering={ZoomIn.duration(320)}>
-        <View className="flex-row items-end">
-          <Mascot variant="kit" size={76} mood="happy" delay={200} />
-          <Mascot variant="bun" size={96} mood="cheer" />
-          <Mascot variant="hop" size={76} mood="happy" delay={500} />
-        </View>
-      </Animated.View>
-      <Text style={[display(40), { marginTop: 6 }]}>Let&apos;s dance!</Text>
-      {challenge.level ? (
-        <ChallengeGoal level={challenge.level} n={challenge.n} />
-      ) : (
-        <Text className="mt-2 text-center font-body-semi text-sm leading-5 text-ink-soft">
-          Watch the buddies dance one after another,{"\n"}then tap them in the same order.
-          {"\n"}Every round the dance gets one step longer!
-        </Text>
-      )}
-      <Animated.View entering={FadeIn.delay(200)}>
-        <Animated.View style={[{ marginTop: 16 }, style]}>
-          <PrimaryButton title="Start the parade" icon="musical-notes" onPress={onPress} />
-        </Animated.View>
-      </Animated.View>
-      {!challenge.level && (
-        <LevelsButton
-          gameId={GAME.id}
-          count={challenge.count}
-          onPress={challenge.openLevels}
-          style={{ marginTop: 10 }}
-        />
-      )}
-    </View>
-  );
-}
-
 // Remount per level so every level starts from a clean slate.
 export default function ParadeScreen() {
   const { level } = useLocalSearchParams();
@@ -189,6 +147,8 @@ function Parade() {
     timers.current = [];
   };
   useEffect(() => clearTimers, []);
+
+  const pausedFrom = useRef(null); // the phase "Leave the game?" interrupted
 
   /** Plays the current dance, then hands over to the player. */
   const playShow = useCallback(() => {
@@ -240,9 +200,23 @@ function Parade() {
     playShow();
   };
 
+  // "Leave the game?" stops a dance mid-show; staying plays it again from the top.
+  const onExitAsk = (asking) => {
+    if (asking) {
+      if (phase !== "watch" && phase !== "play") return;
+      pausedFrom.current = phase;
+      clearTimers();
+      setLit(-1);
+      return;
+    }
+    const from = pausedFrom.current;
+    pausedFrom.current = null;
+    if (from === "watch") playShow();
+  };
+
   const tap = (pad) => {
     const p = parade.current;
-    if (phase !== "play" || !p) return;
+    if (phase !== "play" || !p || pausedFrom.current) return;
     setLit(pad);
     later(() => setLit((l) => (l === pad ? -1 : l)), 180);
     const res = p.tap(pad);
@@ -254,7 +228,7 @@ function Parade() {
       sfx(NOTES[pad]);
       haptic.success();
       setPhase("watch");
-      setMessage(`Round ${p.round} cleared! 🎉`);
+      setMessage(`Round ${p.round} cleared!`);
       later(() => sfx("levelup"), 200);
       later(playShow, 1100);
     } else if (res === "miss") {
@@ -286,32 +260,45 @@ function Parade() {
   const order = hud?.order ?? Array.from({ length: pads }, (_, i) => i);
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
-        title={challenge.level ? `Level ${challenge.n}` : "Parade"}
-        score={hud?.score ?? 0}
+    <GameStage theme={GAME.id} confirmExit={phase !== "ready"} onExitAsk={onExitAsk}>
+      <StageHeader
+        title={challenge.level ? `Level ${challenge.n}` : GAME.title}
+        value={hud?.score ?? 0}
         best={challenge.level ? challenge.bestLabel : best}
       />
 
       {phase !== "ready" && hud && (
-        <View className="mt-3 px-5">
-          <View style={cardShadow} className="rounded-3xl bg-white px-4 py-3">
+        <View className="mt-2 px-4">
+          <View className="rounded-3xl bg-white/10 px-4 py-3">
             <View className="flex-row items-center justify-between">
-              <Text className="font-body-black text-base text-ink">{message}</Text>
-              <Text className="font-body-black text-sm text-ink">
-                {"❤️".repeat(Math.max(0, hud.lives))}
-              </Text>
+              <Text className="font-body-black text-base text-white">{message}</Text>
+              <View className="flex-row">
+                {Array.from({ length: Math.max(0, hud.lives) }, (_, i) => (
+                  <Ionicons
+                    key={i}
+                    name="heart"
+                    size={16}
+                    color="#FF4D6D"
+                    style={{ marginLeft: 2 }}
+                  />
+                ))}
+              </View>
             </View>
             <View className="mt-2 flex-row items-center justify-between">
               <View className="flex-row flex-wrap gap-1.5">
                 {Array.from({ length: hud.length }, (_, i) => (
                   <View
                     key={i}
-                    className={`h-2.5 w-2.5 rounded-full ${i < hud.progress ? "bg-[#9C4BFF]" : "bg-[#EADCFB]"}`}
+                    style={{
+                      width: 10,
+                      height: 10,
+                      borderRadius: 5,
+                      backgroundColor: i < hud.progress ? "#FFC266" : "rgba(255,255,255,0.15)",
+                    }}
                   />
                 ))}
               </View>
-              <Text className="font-body-bold text-xs text-ink-soft">
+              <Text className="font-body-bold text-xs text-white/60">
                 Round {hud.round + 1} · {hud.length} steps
               </Text>
             </View>
@@ -323,37 +310,50 @@ function Parade() {
         style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
         onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       >
-        {phase === "ready" ? (
-          <StartCard onPress={start} challenge={challenge} />
-        ) : (
-          area && (
-            <View
-              style={{
-                width: cols * size + (cols - 1) * GAP,
-                flexDirection: "row",
-                flexWrap: "wrap",
-                justifyContent: "center",
-                gap: GAP,
-              }}
-            >
-              {order.map((pad, slot) => (
-                <Animated.View key={pad} entering={ZoomIn.delay(slot * 60).duration(280)}>
-                  <Pad
-                    pad={pad}
-                    size={size}
-                    lit={lit === pad}
-                    dim={phase === "watch"}
-                    shake={shake?.pad === pad ? shake.n : null}
-                    enabled={phase === "play"}
-                    onTap={tap}
-                  />
-                </Animated.View>
-              ))}
-            </View>
-          )
+        {phase !== "ready" && area && (
+          <View
+            style={{
+              width: cols * size + (cols - 1) * GAP,
+              flexDirection: "row",
+              flexWrap: "wrap",
+              justifyContent: "center",
+              gap: GAP,
+            }}
+          >
+            {order.map((pad, slot) => (
+              <Animated.View key={pad} entering={ZoomIn.delay(slot * 60).duration(280)}>
+                <Pad
+                  pad={pad}
+                  size={size}
+                  lit={lit === pad}
+                  dim={phase === "watch"}
+                  shake={shake?.pad === pad ? shake.n : null}
+                  enabled={phase === "play"}
+                  onTap={tap}
+                />
+              </Animated.View>
+            ))}
+          </View>
         )}
       </View>
 
+      {phase === "ready" && (
+        <StartCard
+          theme={GAME.id}
+          gameId={GAME.id}
+          mascot={GAME.mascot}
+          title="Let's dance!"
+          challenge={challenge}
+          onStart={start}
+          startLabel="Start the parade"
+          startIcon="musical-notes"
+        >
+          <CardText>
+            Watch the buddies dance one after another, then tap them in the same order. Every round
+            the dance gets one step longer!
+          </CardText>
+        </StartCard>
+      )}
       {phase === "over" && result?.challenge && (
         <ChallengeResult
           game={GAME}
@@ -377,6 +377,6 @@ function Parade() {
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }
