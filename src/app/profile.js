@@ -1,5 +1,4 @@
 import { Ionicons } from "@expo/vector-icons";
-import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
 import { Text, useWindowDimensions, View } from "react-native";
 import Animated, { FadeIn, FadeInDown } from "react-native-reanimated";
@@ -16,14 +15,14 @@ import BuddyPage, {
   Section,
   useBuddyTone,
 } from "../components/BuddyPage";
+import GameArt from "../components/games/GameArt";
 import Mascot from "../components/Mascot";
 import { auraColour } from "../components/onboarding/BuddyField";
 import { Stand } from "../components/Podium";
 import PressableScale from "../components/PressableScale";
-import { STAGES } from "../components/stage/stages";
 import XpBar from "../components/XpBar";
 import { playRoute } from "../games/playRoute";
-import { GAMES, mascotFor } from "../games/registry";
+import { GAMES } from "../games/registry";
 import useAchievements from "../games/useAchievements";
 import useOutfit from "../games/useOutfit";
 import { fitSize } from "../lib/fitText";
@@ -250,25 +249,17 @@ export default function Profile() {
                     : { borderBottomWidth: 1, borderBottomColor: GLASS_LINE }
                 }
               >
-                <LinearGradient
-                  colors={STAGES[g.id]?.colors?.slice(0, 2) ?? g.colors}
-                  start={{ x: 0, y: 0 }}
-                  end={{ x: 1, y: 1 }}
+                {/* The game's own scene, as on the library cards. */}
+                <View
                   style={{
-                    width: 48,
-                    height: 48,
                     borderRadius: 16,
-                    overflow: "hidden",
-                    alignItems: "center",
-                    justifyContent: "center",
                     borderWidth: 1,
                     borderColor: "rgba(255,255,255,0.14)",
+                    overflow: "hidden",
                   }}
                 >
-                  <View style={{ marginTop: 10 }}>
-                    <Mascot variant={mascotFor(g)} size={44} animated={false} />
-                  </View>
-                </LinearGradient>
+                  <GameArt game={g} width={54} height={54} radius={15} />
+                </View>
                 <View className="ml-3 flex-1">
                   <Text numberOfLines={1} className="font-body-black text-base text-white">
                     {g.title}
