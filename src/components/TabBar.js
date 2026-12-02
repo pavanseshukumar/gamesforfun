@@ -69,31 +69,38 @@ function Tab({ name, focused, onPress, glow }) {
       style={{ flex: 1, height: BAR_H, alignItems: "center", justifyContent: "center" }}
     >
       {/* Icon only: the open tab shows by its colour (the label is still read out by screen readers). */}
-      <View style={{ width: 64, height: 44, alignItems: "center", justifyContent: "center" }}>
+      {/* Icon and dot as one group, centred in the bar, so the dot sits just under the icon. */}
+      <View
+        style={{
+          width: 64,
+          height: 27,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
         <Animated.View style={[{ position: "absolute" }, greyStyle]}>
           <Ionicons name={t.icon} size={27} color={MUTED} />
         </Animated.View>
         <Animated.View style={[{ position: "absolute" }, darkStyle]}>
           <Ionicons name={t.icon} size={27} color={glow} />
         </Animated.View>
-        <Animated.View
-          style={[
-            {
-              position: "absolute",
-              bottom: -4,
-              width: 5,
-              height: 5,
-              borderRadius: 3,
-              backgroundColor: glow,
-              shadowColor: glow,
-              shadowOpacity: 0.9,
-              shadowRadius: 6,
-              shadowOffset: { width: 0, height: 0 },
-            },
-            darkStyle,
-          ]}
-        />
       </View>
+      <Animated.View
+        style={[
+          {
+            marginTop: 4,
+            width: 5,
+            height: 5,
+            borderRadius: 3,
+            backgroundColor: glow,
+            shadowColor: glow,
+            shadowOpacity: 0.9,
+            shadowRadius: 6,
+            shadowOffset: { width: 0, height: 0 },
+          },
+          darkStyle,
+        ]}
+      />
     </Pressable>
   );
 }
@@ -139,8 +146,8 @@ function PlayButton() {
             flex: 1,
             borderRadius: BAR_H / 2,
             overflow: "hidden",
-            borderWidth: 2,
-            borderColor: "rgba(255,255,255,0.45)",
+            borderWidth: 1,
+            borderColor: "rgba(255,255,255,0.12)",
           }}
         >
           <LinearGradient
