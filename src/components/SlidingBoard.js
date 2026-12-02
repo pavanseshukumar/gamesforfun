@@ -1,4 +1,4 @@
-import { useEffect } from "react";
+import { useCallback, useEffect, useRef } from "react";
 import { Text, View } from "react-native";
 import {
   GestureDetector,
@@ -35,34 +35,62 @@ function Tile({ id, index, size, tile, variant, inner, showNumber, onMove, dx, d
   const y = useSharedValue(Math.floor(index / size) * cell);
   const drag = useSharedValue(0); // how far the finger has pulled it toward the gap
   const press = useSharedValue(1);
+  // Where the tile belongs now and which way it may slide. Gestures read these
+  // shared values, never props: a gesture can keep its first callbacks, and a
+  // stale direction let a tile be dragged over its neighbour.
+  const home = useSharedValue({ x: (index % size) * cell, y: Math.floor(index / size) * cell });
+  const dir = useSharedValue({ dx, dy });
+  const moveRef = useRef(onMove);
 
   useEffect(() => {
-    x.set(settle((index % size) * cell));
-    y.set(settle(Math.floor(index / size) * cell));
-  }, [index, size, cell, x, y]);
+    const hx = (index % size) * cell;
+    const hy = Math.floor(index / size) * cell;
+    home.set({ x: hx, y: hy });
+    x.set(settle(hx));
+    y.set(settle(hy));
+  }, [index, size, cell, x, y, home]);
+  useEffect(() => {
+    dir.set({ dx, dy });
+  }, [dx, dy, dir]);
+  useEffect(() => {
+    moveRef.current = onMove;
+  }, [onMove]);
 
-  const movable = dx !== 0 || dy !== 0;
+  // Ask the board to move this tile, then settle onto whichever cell it now
+  // owns: its new one if the move happened, its old one if it was refused.
+  const fire = useCallback(() => {
+    moveRef.current?.();
+    setTimeout(() => {
+      x.set(settle(home.get().x));
+      y.set(settle(home.get().y));
+    }, 0);
+  }, [home, x, y]);
 
   const pan = usePanGesture({
     // Start tracking almost at once, so the tile stays glued to the finger.
     minDistance: 1,
     onUpdate: (e) => {
       "worklet";
-      if (!movable) return;
-      const along = e.translationX * dx + e.translationY * dy;
+      const { dx: ux, dy: uy } = dir.value;
+      if (ux === 0 && uy === 0) return;
+      const along = e.translationX * ux + e.translationY * uy;
       drag.set(Math.max(0, Math.min(cell, along)));
     },
     onDeactivate: (e) => {
       "worklet";
-      if (!movable) return;
-      const speed = e.velocityX * dx + e.velocityY * dy;
+      const { dx: ux, dy: uy } = dir.value;
+      if (ux === 0 && uy === 0) {
+        drag.set(0);
+        return;
+      }
+      const speed = e.velocityX * ux + e.velocityY * uy;
       // A quarter of the way, or a light flick toward the gap, is enough.
       if (drag.value > cell * 0.25 || (speed > 250 && drag.value > 2)) {
         // Keep the tile where the finger left it; the board update springs it home.
-        x.set(x.value + drag.value * dx);
-        y.set(y.value + drag.value * dy);
+        x.set(x.value + drag.value * ux);
+        y.set(y.value + drag.value * uy);
         drag.set(0);
-        scheduleOnRN(onMove);
+        scheduleOnRN(fire);
       } else {
         drag.set(settle(0));
       }
@@ -73,7 +101,7 @@ function Tile({ id, index, size, tile, variant, inner, showNumber, onMove, dx, d
       "worklet";
       // A quick pulse for taps only; drags never change the tile's size.
       press.set(withSequence(withTiming(0.94, { duration: 70 }), withTiming(1, { duration: 120 })));
-      scheduleOnRN(onMove);
+      scheduleOnRN(fire);
     },
   });
   // A drag wins over a tap, so sliding never also counts as a tap.
@@ -81,8 +109,8 @@ function Tile({ id, index, size, tile, variant, inner, showNumber, onMove, dx, d
 
   const style = useAnimatedStyle(() => ({
     transform: [
-      { translateX: x.value + drag.value * dx },
-      { translateY: y.value + drag.value * dy },
+      { translateX: x.value + drag.value * dir.value.dx },
+      { translateY: y.value + drag.value * dir.value.dy },
       { scale: press.value },
     ],
   }));

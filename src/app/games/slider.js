@@ -106,7 +106,12 @@ export default function PictureSlider() {
     return () => clearInterval(id);
   }, [running]);
 
+  // The live board and move count, read by taps: two quick slides must each
+  // see the board the previous one left, not the last render's.
+  const live = useRef({ board: [], moves: 0 });
+
   const startLevel = useCallback((i) => {
+    live.current = { board: LEVELS[i].board, moves: 0 };
     setLevelIdx(i);
     setBoard(LEVELS[i].board);
     setMoves(0);
@@ -117,16 +122,18 @@ export default function PictureSlider() {
   }, []);
 
   const tap = (index) => {
-    if (solved) return;
-    const next = slide(board, index);
+    const { board: current, moves: done } = live.current;
+    if (solved || isSolved(current)) return;
+    const next = slide(current, index);
     if (!next) {
       haptic.select();
       return;
     }
     haptic.tap();
     sfx("slide");
-    if (moves === 0) startedAt.current = Date.now();
-    const nextMoves = moves + 1;
+    if (done === 0) startedAt.current = Date.now();
+    const nextMoves = done + 1;
+    live.current = { board: next, moves: nextMoves };
     setBoard(next);
     setMoves(nextMoves);
     if (!isSolved(next)) return;
@@ -134,7 +141,7 @@ export default function PictureSlider() {
     setSolved(true);
     haptic.success();
     sfx("solved");
-    const time = moves === 0 ? 0 : Math.floor((Date.now() - startedAt.current) / 1000);
+    const time = done === 0 ? 0 : Math.floor((Date.now() - startedAt.current) / 1000);
     setSeconds(time);
     const stars = starsForTime(time, level.goal);
     const score = scoreForTime(time, level.goal);
