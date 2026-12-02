@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { ScrollView, Text, View } from "react-native";
@@ -12,32 +13,33 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Circle, Line } from "react-native-svg";
 
-import { IconButton } from "../../components/Buttons";
 import Confetti from "../../components/Confetti";
-import GameHeader from "../../components/GameHeader";
 import GameOverModal from "../../components/GameOverModal";
-import GradientScreen from "../../components/GradientScreen";
 import LevelGrid, { Stars, totalStars } from "../../components/LevelGrid";
-import LevelsHeader from "../../components/LevelsHeader";
 import Mascot from "../../components/Mascot";
+import GameStage from "../../components/stage/GameStage";
+import { StageBar, StageButton, StageHeader } from "../../components/stage/StageHud";
+import { StageLevelsBar, StageLevelsHeader } from "../../components/stage/StageLevels";
+import { stageFor } from "../../components/stage/stages";
+import useLevelBack from "../../components/stage/useLevelBack";
 import { getLevels, LEVEL_NAMES } from "../../games/paint/levels";
 import { isPainted, starsFor, step } from "../../games/paint/logic";
 import { getGame } from "../../games/registry";
 import { haptic } from "../../lib/haptics";
 import { popFor, sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
-import { cardShadow, display } from "../../theme";
 import { DURATION, settle } from "../../lib/motion";
 
 const GAME = getGame("paint");
+const STAGE = stageFor(GAME.id);
 // Stable fallback: a fresh {} per render would make the store selector loop forever.
 const NO_PROGRESS = {};
 const PAD = 8;
 const AnimatedLine = Animated.createAnimatedComponent(Line);
 
-/** Rainbow colour for the k-th painted cell of n. */
-const paintColour = (k, n, light = false) =>
-  `hsl(${Math.round((k / Math.max(1, n - 1)) * 300)}, 90%, ${light ? 86 : 62}%)`;
+/** Rainbow colour for the k-th painted cell of n (`square`: the deeper tint under the line). */
+const paintColour = (k, n, square = false) =>
+  `hsl(${Math.round((k / Math.max(1, n - 1)) * 300)}, ${square ? "70%, 34%" : "95%, 64%"})`;
 
 export default function PathPainter() {
   const levels = useMemo(() => getLevels(), []);
@@ -51,6 +53,9 @@ export default function PathPainter() {
   const [solved, setSolved] = useState(false);
   const [result, setResult] = useState(null);
   const [area, setArea] = useState(null);
+  // "Leave the game?" is open. A ref, not state: the drag gesture keeps its
+  // first callbacks, so it must read this live.
+  const pausedRef = useRef(false);
 
   const level = levelIdx == null ? null : levels[levelIdx];
   const n = levelIdx == null ? 0 : levelIdx + 1;
@@ -158,7 +163,7 @@ export default function PathPainter() {
   /** Finger down: tapping a painted cell cuts the line back to it. */
   const touchDown = (x, y) => {
     const s = live.current;
-    if (s.solved) return;
+    if (s.solved || pausedRef.current) return;
     const cell = cellAt(x, y);
     const at = s.path.indexOf(cell);
     if (at >= 0 && at < s.path.length - 1) {
@@ -189,8 +194,8 @@ export default function PathPainter() {
   /** Finger moves: walk every square between the last touch sample and this one. */
   const touchMove = (x, y) => {
     const s = live.current;
-    finger.set({ x, y, down: !s.solved });
-    if (s.solved || !s.tile) return;
+    finger.set({ x, y, down: !s.solved && !pausedRef.current });
+    if (s.solved || pausedRef.current || !s.tile) return;
     const from = lastPoint.current ?? { x, y };
     lastPoint.current = { x, y };
     const samples = Math.max(1, Math.ceil(Math.hypot(x - from.x, y - from.y) / (s.tile / 3)));
@@ -227,6 +232,21 @@ export default function PathPainter() {
     },
   });
 
+  // Back inside a level returns to the picker, asking first once you've painted.
+  const levelBack = useLevelBack({
+    theme: GAME.id,
+    inLevel: level != null,
+    inProgress: level != null && moves > 0 && !solved,
+    onLeave: () => setLevelIdx(null),
+    onPause: (asking) => {
+      pausedRef.current = asking;
+    },
+  });
+  const paintedBar = useSharedValue(0);
+  useEffect(() => {
+    paintedBar.set(level ? settle(path.length / level.open, DURATION.slow) : 0);
+  }, [path.length, level, paintedBar]);
+
   // The squares only change with the level, so they aren't rebuilt on every move.
   const board = useMemo(() => {
     if (!level || !tile) return null;
@@ -241,7 +261,9 @@ export default function PathPainter() {
           width: tile - 6,
           height: tile - 6,
           borderRadius: tile * 0.24,
-          backgroundColor: level.walls.has(i) ? "#3B3557" : "#F2EEF8",
+          backgroundColor: level.walls.has(i) ? "rgba(0,0,0,0.45)" : "rgba(255,255,255,0.08)",
+          borderWidth: 1,
+          borderColor: level.walls.has(i) ? "rgba(0,0,0,0.25)" : "rgba(255,255,255,0.06)",
         }}
       />
     ));
@@ -249,27 +271,25 @@ export default function PathPainter() {
 
   if (level == null) {
     return (
-      <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-        <View className="flex-row items-center justify-between px-5 pb-1 pt-2">
-          <IconButton icon="chevron-back" label="Back" onPress={() => router.back()} />
-          <Text style={display(30)}>Levels</Text>
-          <View style={{ width: 48 }} />
-        </View>
-        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-          <LevelsHeader
+      <GameStage theme={GAME.id} confirmExit={false}>
+        <StageLevelsBar onBack={() => router.back()} />
+        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8, paddingBottom: 40 }}>
+          <StageLevelsHeader
             game={GAME}
-            blurb="Drag one line through every square without crossing it. Go back to undo!"
+            stage={STAGE}
             stars={totalStars(progress)}
             max={levels.length * 3}
+            blurb="Drag one line through every square without crossing it. Go back to undo!"
           />
           <LevelGrid
             levels={LEVEL_NAMES}
             progress={progress}
             onPick={startLevel}
-            accent={GAME.accent}
+            accent={STAGE.accent}
+            dark
           />
         </ScrollView>
-      </GradientScreen>
+      </GameStage>
     );
   }
 
@@ -281,23 +301,28 @@ export default function PathPainter() {
   const boardH = tile * level.rows + PAD * 2;
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
-        title={`Level ${n}`}
-        score={moves}
-        scoreLabel="Moves"
-        best={progress[n]?.stars ? "⭐".repeat(progress[n].stars) : undefined}
+    <GameStage theme={GAME.id} confirmExit={false}>
+      {levelBack.prompt}
+      <StageHeader
+        onBack={levelBack.onBack}
+        title={`Level ${n} · moves`}
+        value={moves}
+        best={progress[n]?.stars ? "★".repeat(progress[n].stars) : undefined}
       />
-
-      <View className="mt-4 flex-row items-center justify-between px-5">
-        <View>
-          <Text className="font-body-black text-sm text-ink">
-            🎨 {path.length} / {level.open} painted
+      <StageBar
+        icon="color-palette"
+        text={`${path.length}/${level.open}`}
+        progress={paintedBar}
+        colors={["#FF8A5B", "#FFD84D", "#5DD39E", "#5B8CFF", "#B26BFF"]}
+        right={null}
+      />
+      <View className="mt-2 flex-row items-center justify-between px-4">
+        <Text className="font-body-black text-sm text-white">{level.name}</Text>
+        <View className="flex-row items-center rounded-full bg-white/10 px-3 py-1">
+          <Ionicons name="arrow-undo" size={12} color="#FF9F6B" />
+          <Text className="ml-1.5 font-body-bold text-xs text-white/80">
+            Tap a painted square to go back
           </Text>
-          <Text className="font-body-bold text-xs text-ink-soft">{level.name}</Text>
-        </View>
-        <View className="rounded-full bg-white px-3 py-1.5">
-          <Text className="font-body-bold text-xs text-ink">Tap a painted square to go back</Text>
         </View>
       </View>
 
@@ -315,10 +340,14 @@ export default function PathPainter() {
           <Animated.View entering={ZoomIn} key={levelIdx}>
             <GestureDetector gesture={paint}>
               <View
-                style={[
-                  { width: boardW, height: boardH, borderRadius: 22, backgroundColor: "#FFFFFF" },
-                  cardShadow,
-                ]}
+                style={{
+                  width: boardW,
+                  height: boardH,
+                  borderRadius: 22,
+                  backgroundColor: "rgba(0,0,0,0.35)",
+                  borderWidth: 1.5,
+                  borderColor: "rgba(255,159,107,0.2)",
+                }}
               >
                 {/* the squares, then the painted ones fading in over them */}
                 {board}
@@ -398,9 +427,9 @@ export default function PathPainter() {
         {solved && <Confetti />}
       </View>
 
-      <View className="flex-row justify-center gap-3 pb-4">
-        <IconButton icon="grid-outline" label="All levels" onPress={() => setLevelIdx(null)} />
-        <IconButton icon="refresh" label="Restart level" onPress={() => startLevel(levelIdx)} />
+      <View className="flex-row items-center justify-center gap-4 pb-4">
+        <StageButton icon="grid-outline" label="All levels" onPress={() => setLevelIdx(null)} />
+        <StageButton icon="refresh" label="Restart level" onPress={() => startLevel(levelIdx)} />
       </View>
 
       {result && (
@@ -418,14 +447,14 @@ export default function PathPainter() {
           onSecondary={() => setLevelIdx(null)}
           extra={
             <View className="mt-2 items-center">
-              <Stars count={result.stars} size={26} />
-              <Text className="mt-1 font-body-semi text-sm text-ink-mute">
+              <Stars count={result.stars} size={26} dark />
+              <Text className="mt-1 font-body-semi text-sm text-white/75">
                 {result.moves} moves for {level.open} squares
               </Text>
             </View>
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }
