@@ -244,7 +244,7 @@ export function BuddyButton({ title, icon, onPress, style }) {
 
 /**
  * A glass segmented control. `options` are `{ id, label, icon? }`; the chosen
- * one is a white pill. Inline radii so the pills stay round on every platform.
+ * one is a frosted glass pill (as on Dress up's Hats / Faces / Neck). Inline radii so the pills stay round on every platform.
  */
 export function Segmented({ options, value, onChange, role = "tab" }) {
   return (
@@ -265,21 +265,36 @@ export function Segmented({ options, value, onChange, role = "tab" }) {
                 alignItems: "center",
                 justifyContent: "center",
                 paddingVertical: 10,
-                borderRadius: 999,
-                backgroundColor: on ? "#FFFFFF" : "transparent",
               }}
             >
+              {/* The chosen pill is its own layer, mounted only when chosen: Android
+                  drops the corner radius when a view gains a background later. */}
+              {on && (
+                <View
+                  style={{
+                    position: "absolute",
+                    top: 0,
+                    bottom: 0,
+                    left: 0,
+                    right: 0,
+                    borderRadius: 999,
+                    backgroundColor: "rgba(255,255,255,0.16)",
+                    borderWidth: 1,
+                    borderColor: "rgba(255,255,255,0.3)",
+                  }}
+                />
+              )}
               {o.icon ? (
                 <Ionicons
                   name={o.icon}
                   size={16}
-                  color={on ? INK : "rgba(255,255,255,0.7)"}
+                  color={on ? "#FFFFFF" : "rgba(255,255,255,0.65)"}
                   style={{ marginRight: 6 }}
                 />
               ) : null}
               <Text
                 className="font-body-bold text-sm"
-                style={{ color: on ? INK : "rgba(255,255,255,0.7)" }}
+                style={{ color: on ? "#FFFFFF" : "rgba(255,255,255,0.65)" }}
               >
                 {o.label}
               </Text>
