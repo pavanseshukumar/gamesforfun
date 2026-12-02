@@ -95,9 +95,10 @@ Docs: https://docs.expo.dev/eas/index.md
   colours), glass code boxes, `StageButton` back, gold current step bar, and `BuddyButton buddy={key}` for the
   main action; buddies stand on `Stand` (`components/Podium.js`). The stack dismisses the
   keyboard on every transition.
-- **Splash:** `AnimatedSplash` is a still frame of the picker: Mochi on its podium (`Stand`) with its aura on the night field at
-  `stageLayout(...)` (shared with `onboarding/index.js`), "Welcome to" and PLAYZO where the kicker and the buddy's name appears, then a
-  plain fade. The native splash, root view and onboarding stack background are all `NIGHT.base` (`#151233`) so launch
+- **Splash:** `AnimatedSplash` gathers the whole cast: each buddy joins a gold dotted orbit (like Home's
+  trail) in turn while the ring drifts into place around the PLAYZO wordmark, under faint seeded stars and
+  Mochi's aura; then a plain fade. It ends when the last buddy has landed (`onShown`, after a short hold),
+  not on a clock, because startup work can stall the first frames; `SPLASH_MAX_MS` caps it. The native splash, root view and onboarding stack background are all `NIGHT.base` (`#151233`) so launch
   never flashes another colour. When the splash starts leaving, `lib/launch.js` flips `revealed`;
   first screens key their entrance on it (tapping the splash skips it).
 - **Sign-in:** email one-time codes via `src/lib/auth.js` (`requestCode`, `verifyCode`). It runs in

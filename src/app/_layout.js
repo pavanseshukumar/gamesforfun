@@ -10,11 +10,11 @@ import { useFonts } from "expo-font";
 import { Stack } from "expo-router";
 import * as SplashScreen from "expo-splash-screen";
 import { StatusBar } from "expo-status-bar";
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { SafeAreaProvider } from "react-native-safe-area-context";
 
-import AnimatedSplash, { SPLASH_MS } from "../components/AnimatedSplash";
+import AnimatedSplash, { SPLASH_MAX_MS } from "../components/AnimatedSplash";
 import { markRevealed } from "../lib/launch";
 import { initSound } from "../lib/sound";
 import useHydrated from "../lib/useHydrated";
@@ -47,12 +47,14 @@ export default function RootLayout() {
   // What shows behind screens while they slide (going back, swiping back): the
   // night shell colour, the same as the native splash.
   const backdrop = SPLASH_FIELD;
-  // The animated splash plays once per launch, for at least SPLASH_MS.
+  // The animated splash plays once per launch, until its cast has gathered
+  // (it calls onShown), or SPLASH_MAX_MS at most.
   const [splashDone, setSplashDone] = useState(false);
+  const finishSplash = useCallback(() => setSplashDone(true), []);
   useEffect(() => {
-    const id = setTimeout(() => setSplashDone(true), SPLASH_MS);
+    const id = setTimeout(finishSplash, SPLASH_MAX_MS);
     return () => clearTimeout(id);
-  }, []);
+  }, [finishSplash]);
 
   // The splash leaves once its minimum time is up (or it's tapped) and saved
   // progress has loaded; the first screen then plays its entrance underneath.
@@ -94,7 +96,11 @@ export default function RootLayout() {
             <Stack.Screen name="games/color-catch" options={{ gestureEnabled: false }} />
           </Stack>
         )}
-        <AnimatedSplash done={revealed} onSkip={() => hydrated && setSplashDone(true)} />
+        <AnimatedSplash
+          done={revealed}
+          onShown={finishSplash}
+          onSkip={() => hydrated && setSplashDone(true)}
+        />
       </SafeAreaProvider>
     </GestureHandlerRootView>
   );
