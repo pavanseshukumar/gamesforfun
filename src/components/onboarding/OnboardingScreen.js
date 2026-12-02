@@ -15,8 +15,9 @@ import { display, FONTS, INK } from "../../theme";
 import { GLASS, GOLD, MUTED } from "../BuddyPage";
 import GradientScreen from "../GradientScreen";
 import Mascot from "../Mascot";
+import { Stand } from "../Podium";
 import { StageButton } from "../stage/StageHud";
-import BuddyField, { toneFor } from "./BuddyField";
+import BuddyField, { auraColour, toneFor } from "./BuddyField";
 
 export const ERROR = "#FF8A8D";
 
@@ -134,24 +135,27 @@ export function GrownUpTag() {
 }
 
 /**
- * Glass card for grown-up tasks (email, code). The player's buddy peeks over its
- * top edge, so the card still feels like part of their world.
+ * Glass card for grown-up tasks (email, code). The player's buddy (in their
+ * outfit, when given) stands on a lit podium above it, like the shell's other
+ * open screens, so the card still feels like part of their world.
  */
-export function GrownUpCard({ buddy, children }) {
+export function GrownUpCard({ buddy, outfit, children }) {
   // The buddy grows into the field on tall phones, so the space above the card is theirs.
   const { height } = useWindowDimensions();
   const keyboard = useKeyboardVisible();
   // While typing, the buddy steps back so the field and its button stay in view.
-  const size = keyboard ? 96 : Math.round(Math.max(116, Math.min(200, height * 0.2)));
+  const size = keyboard ? 84 : Math.round(Math.max(104, Math.min(170, height * 0.17)));
   return (
     <View style={{ width: "100%", maxWidth: 440, alignSelf: "center" }}>
-      <View style={{ alignItems: "center", marginBottom: -Math.round(size * 0.25), zIndex: 2 }}>
-        <Mascot variant={buddy} size={size} mood="happy" />
+      <View style={{ alignItems: "center", marginBottom: 10 }}>
+        <Stand size={size} colour={auraColour(buddy)} id="grown-up">
+          <Mascot variant={buddy} size={size} mood="happy" outfit={outfit} />
+        </Stand>
       </View>
       <View
         style={[
           GLASS,
-          { borderRadius: 32, paddingHorizontal: 22, paddingBottom: 22, paddingTop: 34 },
+          { borderRadius: 32, paddingHorizontal: 22, paddingBottom: 22, paddingTop: 20 },
         ]}
       >
         <GrownUpTag />

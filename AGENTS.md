@@ -91,7 +91,7 @@ Docs: https://docs.expo.dev/eas/index.md
   text on it is white, `toneFor` returns white) via
   `components/onboarding/OnboardingScreen.js` (a `KeyboardAvoidingView behavior="padding"` with the
   action pinned at the bottom); grown-up content goes in `GrownUpCard`
-  (a glass card with a gold "For a grown-up" tag). Steps use the shell glass kit: glass `Field`s (`INPUT`
+  (a glass card with a gold "For a grown-up" tag, the buddy on a lit `Stand` above it; pass `outfit` outside onboarding). Steps use the shell glass kit: glass `Field`s (`INPUT`
   colours), glass code boxes, `StageButton` back, gold current step bar, and `BuddyButton buddy={key}` for the
   main action; buddies stand on `Stand` (`components/Podium.js`). The stack dismisses the
   keyboard on every transition.
