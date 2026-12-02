@@ -120,7 +120,21 @@ function Action({ state, accent, label = "Claim" }) {
 }
 
 /** A glass row: icon, title, goal and progress, then the action. Done rows sit back. */
-function Row({ icon, title, goal, meta, ratio, state, accent, onPress, label, a11y, index }) {
+function Row({
+  icon,
+  title,
+  goal,
+  meta,
+  ratio,
+  state,
+  accent,
+  onPress,
+  label,
+  a11y,
+  index,
+  current, // the buddy's next stop: brighter, ringed in its colour
+  glow,
+}) {
   const done = state === "claimed";
   return (
     <Animated.View entering={FadeInDown.duration(320).delay(120 + index * 60)}>
@@ -140,7 +154,14 @@ function Row({ icon, title, goal, meta, ratio, state, accent, onPress, label, a1
             flexDirection: "row",
             alignItems: "center",
             opacity: done ? 0.62 : 1,
-            borderColor: state === "ready" ? "rgba(255,216,77,0.4)" : GLASS.borderColor,
+            borderColor:
+              state === "ready" ? "rgba(255,216,77,0.4)" : current ? glow : GLASS.borderColor,
+            borderWidth: current ? 1.5 : 1,
+            backgroundColor: current ? "rgba(255,255,255,0.11)" : GLASS.backgroundColor,
+            shadowColor: glow,
+            shadowOpacity: current ? 0.45 : 0,
+            shadowRadius: 14,
+            shadowOffset: { width: 0, height: 0 },
           }}
         >
           {icon}
@@ -288,7 +309,7 @@ function Node({ state, index, accent, gift }) {
  * quest to the bonus gift, with the cards beside it. The player's buddy stands
  * on the next unfinished node and walks the path when one is finished.
  */
-export default function QuestList({ quests, gift, buddy, outfit }) {
+export default function QuestList({ quests, gift, buddy, outfit, glow = "#FFFFFF" }) {
   const count = quests.length + 1;
   // Each row's centre, measured: the trail runs through them.
   const [ys, setYs] = useState(() => Array(count).fill(null));
@@ -400,6 +421,8 @@ export default function QuestList({ quests, gift, buddy, outfit }) {
               <View style={{ flex: 1 }}>
                 <Row
                   index={i}
+                  current={i === target && q.state !== "claimed"}
+                  glow={glow}
                   icon={<QuestIcon quest={q} />}
                   title={q.title}
                   goal={q.goal}
@@ -425,6 +448,8 @@ export default function QuestList({ quests, gift, buddy, outfit }) {
           <View style={{ flex: 1 }}>
             <Row
               index={quests.length}
+              current={target === quests.length && gift.state === "ready"}
+              glow={glow}
               icon={
                 <View
                   style={{

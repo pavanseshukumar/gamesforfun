@@ -8,7 +8,6 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { GLASS, GOLD, Kicker, MUTED } from "../../components/BuddyPage";
 import Shelf from "../../components/games/Shelf";
 import QuestList from "../../components/home/QuestList";
-import TodayCard from "../../components/home/TodayCard";
 import useToday from "../../components/home/useToday";
 import Mascot, { MASCOTS } from "../../components/Mascot";
 import BuddyField, { auraColour } from "../../components/onboarding/BuddyField";
@@ -172,14 +171,44 @@ export default function Home() {
             <Streak streak={streak} />
           </Animated.View>
 
-          <Animated.View entering={FadeInDown.duration(400).delay(60)} style={{ marginTop: 18 }}>
-            <TodayCard buddy={buddy} outfit={outfit} aura={aura} today={today} />
+          {/* Today's adventure: progress up top, then the quest trail. */}
+          <Animated.View entering={FadeInDown.duration(400).delay(60)} style={{ marginTop: 24 }}>
+            <View className="flex-row items-end justify-between">
+              <View>
+                <Kicker style={{ marginLeft: 0, marginBottom: 0 }}>Today&apos;s adventure</Kicker>
+                <Text style={[display(26), { color: "#FFFFFF" }]}>
+                  {today.next ? "Your quests" : "All done today!"}
+                </Text>
+              </View>
+              <Text
+                className="mb-1 font-body-black text-base text-white"
+                accessibilityLabel={`${today.done} of ${today.total} quests done`}
+              >
+                {today.done}
+                <Text style={{ color: MUTED }}> of {today.total} done</Text>
+              </Text>
+            </View>
+            <View style={{ flexDirection: "row", gap: 5, marginTop: 10, marginBottom: 18 }}>
+              {Array.from({ length: today.total }, (_, i) => (
+                <View
+                  key={i}
+                  style={{
+                    flex: 1,
+                    height: 6,
+                    borderRadius: 3,
+                    backgroundColor: i < today.done ? GOLD : "rgba(255,255,255,0.14)",
+                  }}
+                />
+              ))}
+            </View>
+            <QuestList
+              quests={today.quests}
+              gift={today.gift}
+              buddy={buddy}
+              outfit={outfit}
+              glow={aura}
+            />
           </Animated.View>
-
-          <View style={{ marginTop: 26 }}>
-            <Kicker>Today&apos;s quests</Kicker>
-            <QuestList quests={today.quests} gift={today.gift} buddy={buddy} outfit={outfit} />
-          </View>
         </View>
 
         <Shelf
