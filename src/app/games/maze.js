@@ -14,16 +14,17 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Circle, Defs, Path, RadialGradient, Stop } from "react-native-svg";
 
-import { IconButton } from "../../components/Buttons";
 import Confetti from "../../components/Confetti";
-import GameHeader from "../../components/GameHeader";
 import GameOverModal from "../../components/GameOverModal";
-import GradientScreen from "../../components/GradientScreen";
-import LevelsHeader from "../../components/LevelsHeader";
 import LevelGrid, { Stars, totalStars } from "../../components/LevelGrid";
 import Mascot from "../../components/Mascot";
 import PopNumber from "../../components/PopNumber";
 import StarTimer from "../../components/StarTimer";
+import GameStage from "../../components/stage/GameStage";
+import { StageButton, StageHeader } from "../../components/stage/StageHud";
+import { StageLevelsBar, StageLevelsHeader } from "../../components/stage/StageLevels";
+import { stageFor } from "../../components/stage/stages";
+import useLevelBack from "../../components/stage/useLevelBack";
 import { getLevels, LEVEL_NAMES } from "../../games/maze/levels";
 import {
   DIRS,
@@ -42,12 +43,13 @@ import { fmtTime, scoreForTime, starsForTime } from "../../games/timeStars";
 import { haptic } from "../../lib/haptics";
 import { popFor, sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
-import { cardShadow, display } from "../../theme";
+import { cardShadow } from "../../theme";
 
 const GAME = getGame("maze");
+const STAGE = stageFor(GAME.id);
 const NO_PROGRESS = {};
 const CELL_MS = 55; // time to cross one cell
-const WALL = "#1F6F66";
+const WALL = "#8FF5DC";
 
 /** All walls of a maze as one SVG path. */
 function wallPath(maze, cell) {
@@ -226,8 +228,20 @@ export default function MazeDash() {
   const warp = useSharedValue(1); // Pengu's scale while teleporting
   // Lets a queued swipe replay through the latest `move` without self-reference.
   const moveRef = useRef(null);
-  const started = swipes > 0 && !done;
+  const [paused, setPaused] = useState(false); // "Leave the game?" is open
+  const started = swipes > 0 && !done && !paused;
   const startedAt = useRef(0); // the clock starts on the first swipe
+  const pausedAt = useRef(0);
+  const onPause = useCallback((asking) => {
+    if (asking) {
+      pausedAt.current = Date.now();
+      setPaused(true);
+      return;
+    }
+    if (pausedAt.current) startedAt.current += Date.now() - pausedAt.current;
+    pausedAt.current = 0;
+    setPaused(false);
+  }, []);
   // Seconds on the clock: time since the first swipe, minus the gem bonus.
   const clock = useCallback(
     () =>
@@ -300,7 +314,7 @@ export default function MazeDash() {
   const move = useCallback(
     (dirName) => {
       const g = game.current;
-      if (!level || g.done) return;
+      if (!level || g.done || pausedAt.current) return;
       if (busy.current) {
         queued.current = dirName; // remember one swipe made mid-run
         return;
@@ -405,6 +419,15 @@ export default function MazeDash() {
     moveRef.current = move;
   }, [move]);
 
+  // Back inside a level returns to the picker, asking first once you've swiped.
+  const levelBack = useLevelBack({
+    theme: GAME.id,
+    inLevel: level != null,
+    inProgress: level != null && swipes > 0 && !done,
+    onLeave: () => setLevelIdx(null),
+    onPause,
+  });
+
   // Arrow keys on web.
   useEffect(() => {
     if (Platform.OS !== "web" || level == null) return undefined;
@@ -440,27 +463,25 @@ export default function MazeDash() {
 
   if (level == null) {
     return (
-      <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-        <View className="flex-row items-center justify-between px-5 pb-1 pt-2">
-          <IconButton icon="chevron-back" label="Back" onPress={() => router.back()} />
-          <Text style={display(30)}>Levels</Text>
-          <View style={{ width: 48 }} />
-        </View>
-        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-          <LevelsHeader
+      <GameStage theme={GAME.id} confirmExit={false}>
+        <StageLevelsBar onBack={() => router.back()} />
+        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8, paddingBottom: 40 }}>
+          <StageLevelsHeader
             game={GAME}
-            blurb="Swipe to run. Grab gems for −3 s each and reach the portal before the clock runs down!"
+            stage={STAGE}
             stars={totalStars(progress)}
             max={levels.length * 3}
+            blurb="Swipe to run. Gems take 3 s off the clock. Reach the portal in time!"
           />
           <LevelGrid
             levels={LEVEL_NAMES}
             progress={progress}
             onPick={startLevel}
-            accent={GAME.accent}
+            accent={STAGE.accent}
+            dark
           />
         </ScrollView>
-      </GradientScreen>
+      </GameStage>
     );
   }
 
@@ -471,42 +492,40 @@ export default function MazeDash() {
   const stroke = Math.max(3, cell * 0.16);
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
+    <GameStage theme={GAME.id} confirmExit={swipes > 0 && !done} onExitAsk={onPause}>
+      {levelBack.prompt}
+      <StageHeader
+        onBack={levelBack.onBack}
         title={`Level ${n}`}
-        score={fmtTime(seconds)}
-        scoreLabel="Time"
-        popScore={false}
-        best={progress[n]?.stars ? "⭐".repeat(progress[n].stars) : undefined}
-        right={
-          <IconButton icon="refresh" label="Restart level" onPress={() => startLevel(levelIdx)} />
-        }
+        value={fmtTime(seconds)}
+        popValue={false}
+        best={progress[n]?.stars ? "★".repeat(progress[n].stars) : undefined}
       />
-      <View className="mt-3 px-5">
-        <StarTimer seconds={seconds} goal={level.goal} running={started} />
+      <View className="mt-2 px-4">
+        <StarTimer seconds={seconds} goal={level.goal} running={started} dark />
       </View>
-      <View className="mt-3 flex-row items-center justify-between px-5">
-        <View>
-          <Text className="font-body-black text-sm text-ink">{level.name}</Text>
-          <Text className="font-body-bold text-xs text-ink-soft">
+      <View className="mt-3 flex-row items-center justify-between px-4">
+        <View className="flex-1">
+          <Text className="font-body-black text-sm text-white">{level.name}</Text>
+          <Text className="font-body-bold text-xs text-white/60">
             {swipes === 0 ? "Clock starts on your first swipe" : `${swipes} swipes`}
-            {level.dark ? " · 🔦 dark" : ""}
+            {level.dark ? " · lights out" : ""}
           </Text>
         </View>
         <View className="flex-row items-center gap-2">
           {level.gems.length > 0 && (
-            <View className="flex-row items-center rounded-full bg-white px-3 py-1.5">
+            <View className="flex-row items-center rounded-full bg-white/10 px-3 py-1.5">
               <Gem size={16} />
               <PopNumber
                 value={`${gems.size}/${level.gems.length}`}
-                className="ml-1 font-body-black text-xs text-ink"
+                className="ml-1 font-body-black text-xs text-white"
               />
             </View>
           )}
           {level.key != null && (
-            <View className="flex-row items-center rounded-full bg-white px-3 py-1.5">
-              <Ionicons name="key" size={16} color={hasKey ? "#FFB800" : "#C9C9D2"} />
-              <Text className="ml-1 font-body-bold text-xs text-ink">
+            <View className="flex-row items-center rounded-full bg-white/10 px-3 py-1.5">
+              <Ionicons name="key" size={16} color={hasKey ? "#FFD84D" : "rgba(255,255,255,0.4)"} />
+              <Text className="ml-1 font-body-bold text-xs text-white">
                 {hasKey ? "Got it!" : "Key"}
               </Text>
             </View>
@@ -529,7 +548,13 @@ export default function MazeDash() {
         >
           <Animated.View entering={ZoomIn} key={levelIdx}>
             <View
-              style={[{ padding: 6, borderRadius: 18, backgroundColor: "#FFFFFF" }, cardShadow]}
+              style={{
+                padding: 6,
+                borderRadius: 18,
+                backgroundColor: "rgba(4,20,30,0.55)",
+                borderWidth: 1.5,
+                borderColor: "rgba(143,245,220,0.25)",
+              }}
             >
               <View
                 style={{
@@ -656,18 +681,21 @@ export default function MazeDash() {
           {swipes === 0 && (
             <View
               pointerEvents="none"
-              className="absolute bottom-0 rounded-full bg-white px-4 py-2"
+              style={cardShadow}
+              className="absolute bottom-0 flex-row items-center rounded-full bg-white px-4 py-2"
             >
-              <Text className="font-body-bold text-sm text-ink">
-                👆 Swipe to run through the maze
+              <Ionicons name="hand-left" size={15} color="#1A1A40" />
+              <Text className="ml-1.5 font-body-bold text-sm text-ink">
+                Swipe to run through the maze
               </Text>
             </View>
           )}
         </View>
       </GestureDetector>
 
-      <View className="flex-row justify-center pb-3">
-        <IconButton icon="grid-outline" label="All levels" onPress={() => setLevelIdx(null)} />
+      <View className="flex-row items-center justify-center gap-4 pb-4">
+        <StageButton icon="grid-outline" label="All levels" onPress={() => setLevelIdx(null)} />
+        <StageButton icon="refresh" label="Restart level" onPress={() => startLevel(levelIdx)} />
       </View>
 
       {result && (
@@ -685,14 +713,14 @@ export default function MazeDash() {
           onSecondary={() => setLevelIdx(null)}
           extra={
             <View className="mt-2 items-center">
-              <Stars count={result.stars} size={26} />
-              <Text className="mt-1 font-body-semi text-sm text-ink-mute">
+              <Stars count={result.stars} size={26} dark />
+              <Text className="mt-1 font-body-semi text-sm text-white/75">
                 {fmtTime(seconds)} (3★ within {fmtTime(level.goal)}) · {swipes} swipes
               </Text>
             </View>
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }

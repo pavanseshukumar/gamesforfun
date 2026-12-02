@@ -1,9 +1,8 @@
 import { router } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { BackHandler, ScrollView, Text, useWindowDimensions, View } from "react-native";
+import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 
 import Confetti from "../../components/Confetti";
-import { ExitPrompt } from "../../components/ExitConfirm";
 import GameOverModal from "../../components/GameOverModal";
 import LevelGrid, { Stars, totalStars } from "../../components/LevelGrid";
 import PuzzleArt from "../../components/PuzzleArt";
@@ -12,6 +11,7 @@ import GameStage from "../../components/stage/GameStage";
 import { StageButton, StageHeader } from "../../components/stage/StageHud";
 import { StageLevelsBar, StageLevelsHeader } from "../../components/stage/StageLevels";
 import { stageFor } from "../../components/stage/stages";
+import useLevelBack from "../../components/stage/useLevelBack";
 import StarTimer from "../../components/StarTimer";
 import { getGame } from "../../games/registry";
 import { isSolved, slide } from "../../games/sliding";
@@ -60,41 +60,13 @@ export default function PictureSlider() {
     setPaused(false);
   }, []);
 
-  // Back inside a level returns to the level picker, asking first once you've
-  // made a move (the clock pauses behind the question).
-  const [askLeave, setAskLeave] = useState(false);
-  const inProgress = level != null && moves > 0 && !solved;
-  const backFromLevel = useCallback(() => {
-    if (!inProgress) {
-      setLevelIdx(null);
-      return;
-    }
-    haptic.select();
-    onExitAsk(true);
-    setAskLeave(true);
-  }, [inProgress, onExitAsk]);
-  const stay = () => {
-    setAskLeave(false);
-    onExitAsk(false);
-  };
-  const leaveLevel = () => {
-    setAskLeave(false);
-    onExitAsk(false);
-    setLevelIdx(null);
-  };
-
-  // Android's back button follows the same path while a level is open.
-  useEffect(() => {
-    if (level == null) return undefined;
-    const sub = BackHandler.addEventListener("hardwareBackPress", () => {
-      if (askLeave) {
-        stay();
-        return true;
-      }
-      backFromLevel();
-      return true;
-    });
-    return () => sub.remove();
+  // Back inside a level returns to the picker, asking first once you've moved.
+  const levelBack = useLevelBack({
+    theme: GAME.id,
+    inLevel: level != null,
+    inProgress: level != null && moves > 0 && !solved,
+    onLeave: () => setLevelIdx(null),
+    onPause: onExitAsk,
   });
 
   useEffect(() => {
@@ -189,9 +161,9 @@ export default function PictureSlider() {
   const levelStars = progress[n]?.stars ?? 0;
   return (
     <GameStage theme={GAME.id} confirmExit={moves > 0 && !solved} onExitAsk={onExitAsk}>
-      <ExitPrompt visible={askLeave} onStay={stay} onLeave={leaveLevel} theme={GAME.id} />
+      {levelBack.prompt}
       <StageHeader
-        onBack={backFromLevel}
+        onBack={levelBack.onBack}
         title={`Level ${n}`}
         value={fmtTime(seconds)}
         popValue={false}
