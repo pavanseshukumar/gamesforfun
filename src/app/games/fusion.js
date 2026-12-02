@@ -1,3 +1,5 @@
+import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, Text, useWindowDimensions, View } from "react-native";
@@ -14,19 +16,19 @@ import Animated, {
 } from "react-native-reanimated";
 
 import { ChallengeGoal, ChallengeResult, LevelsButton } from "../../components/Challenge";
-import GameHeader from "../../components/GameHeader";
 import GameOverModal from "../../components/GameOverModal";
-import { IconButton } from "../../components/Buttons";
-import GradientScreen from "../../components/GradientScreen";
 import Mascot from "../../components/Mascot";
+import GameStage from "../../components/stage/GameStage";
+import { StageBar, StageButton, StageHeader } from "../../components/stage/StageHud";
 import { addRandomTile, canMove, maxTile, move, newBoard, SIZE } from "../../games/fusion/logic";
 import { FUSION_DEFAULTS } from "../../games/fusion/levels";
 import { getGame } from "../../games/registry";
 import useChallenge from "../../games/useChallenge";
 import { haptic } from "../../lib/haptics";
+import { DURATION as MOTION, settle } from "../../lib/motion";
 import { sfx } from "../../lib/sound";
-import { settle } from "../../lib/motion";
 import { useGameStore } from "../../store/useGameStore";
+import { cardShadow, display, INK } from "../../theme";
 
 const GAME = getGame("fusion");
 const GAP = 10;
@@ -34,21 +36,22 @@ const SLIDE_MS = 110;
 const GOAL = 2048;
 const METRIC_UNITS = { moves: "moves", score: "pts", maxTile: "biggest tile" };
 
-// [background, text] per value: soft pastels first, then saturated candy.
+// [light, base, text] per value: soft creams first, then jewel tones that glow.
 const TILE_COLORS = {
-  2: ["#FFFFFF", "#141414"],
-  4: ["#FFF3B8", "#141414"],
-  8: ["#FFD43B", "#141414"],
-  16: ["#FF9F1C", "#FFFFFF"],
-  32: ["#FF6B3D", "#FFFFFF"],
-  64: ["#FF3D8B", "#FFFFFF"],
-  128: ["#B15CFF", "#FFFFFF"],
-  256: ["#6B5CFF", "#FFFFFF"],
-  512: ["#3F8CFF", "#FFFFFF"],
-  1024: ["#13B5D6", "#FFFFFF"],
-  2048: ["#1FBF7A", "#FFFFFF"],
+  2: ["#FFFFFF", "#E2F3EC", INK],
+  4: ["#FFF8D6", "#FFE58A", INK],
+  8: ["#FFD978", "#FFAE1A", "#FFFFFF"],
+  16: ["#FFB066", "#FF7A1A", "#FFFFFF"],
+  32: ["#FF9A7A", "#FF4D3D", "#FFFFFF"],
+  64: ["#FF8FC0", "#F0367F", "#FFFFFF"],
+  128: ["#D9A6FF", "#9B4DFF", "#FFFFFF"],
+  256: ["#A8A6FF", "#5B52E0", "#FFFFFF"],
+  512: ["#8FC4FF", "#2F7FE8", "#FFFFFF"],
+  1024: ["#7FE8F2", "#11A9C7", "#FFFFFF"],
+  2048: ["#9FF2C4", "#13B86E", "#FFFFFF"],
 };
-const colorsFor = (v) => TILE_COLORS[v] ?? ["#141414", "#FFD43B"];
+const colorsFor = (v) => TILE_COLORS[v] ?? ["#FFF1A6", "#FFB800", INK];
+const RADIUS = 16;
 
 function Tile({ tile, cell }) {
   const x = useSharedValue(tile.c * (cell + GAP));
@@ -68,7 +71,7 @@ function Tile({ tile, cell }) {
   useEffect(() => {
     if (tile.merged) {
       scale.set(
-        withDelay(SLIDE_MS * 0.6, withSequence(withTiming(1.22, { duration: 90 }), settle(1))),
+        withDelay(SLIDE_MS * 0.6, withSequence(withTiming(1.16, { duration: 90 }), settle(1))),
       );
     }
   }, [tile.value, tile.merged, scale]);
@@ -82,9 +85,10 @@ function Tile({ tile, cell }) {
     transform: [{ translateX: x.value }, { translateY: y.value }, { scale: scale.value }],
   }));
 
-  const [bg, fg] = colorsFor(tile.value);
+  const [light, base, fg] = colorsFor(tile.value);
   const digits = String(tile.value).length;
-  const fontSize = cell * (digits <= 2 ? 0.42 : digits === 3 ? 0.34 : 0.27);
+  const fontSize = cell * (digits <= 2 ? 0.44 : digits === 3 ? 0.36 : 0.28);
+  const glows = tile.value >= 8;
 
   return (
     <Animated.View
@@ -93,30 +97,62 @@ function Tile({ tile, cell }) {
           position: "absolute",
           width: cell,
           height: cell,
-          borderRadius: 18,
-          backgroundColor: bg,
-          alignItems: "center",
-          justifyContent: "center",
           zIndex: tile.dead ? 1 : 2,
-          shadowColor: tile.value >= 16 ? bg : "#1A1A40",
-          shadowOpacity: tile.value >= 16 ? 0.5 : 0.1,
-          shadowRadius: 10,
-          shadowOffset: { width: 0, height: 5 },
-          elevation: 4,
+          borderRadius: RADIUS,
+          backgroundColor: base,
+          shadowColor: glows ? base : "#000000",
+          shadowOpacity: glows ? 0.6 : 0.25,
+          shadowRadius: glows ? 12 : 6,
+          shadowOffset: { width: 0, height: 4 },
+          elevation: glows ? 8 : 4,
         },
         style,
       ]}
     >
-      <Text
-        style={{
-          color: fg,
-          fontSize: fontSize * 1.05,
-          fontFamily: "Baloo2_800ExtraBold",
-          includeFontPadding: false,
-        }}
-      >
-        {tile.value}
-      </Text>
+      {/* Body with a darker lower lip, so each tile reads as a raised gem. */}
+      <View style={{ flex: 1, borderRadius: RADIUS, overflow: "hidden" }}>
+        <LinearGradient
+          colors={[light, base]}
+          start={{ x: 0.3, y: 0 }}
+          end={{ x: 0.7, y: 1 }}
+          style={{ flex: 1, alignItems: "center", justifyContent: "center" }}
+        >
+          <View
+            style={{
+              position: "absolute",
+              top: 0,
+              left: 0,
+              right: 0,
+              height: "45%",
+              backgroundColor: "rgba(255,255,255,0.18)",
+            }}
+          />
+          <View
+            style={{
+              position: "absolute",
+              bottom: 0,
+              left: 0,
+              right: 0,
+              height: 4,
+              backgroundColor: "rgba(0,0,0,0.12)",
+            }}
+          />
+          <Text
+            style={[
+              display(fontSize),
+              {
+                color: fg,
+                lineHeight: Math.round(fontSize * 1.25),
+                textShadowColor: fg === INK ? "transparent" : "rgba(0,0,0,0.18)",
+                textShadowRadius: 4,
+                textShadowOffset: { width: 0, height: 1 },
+              },
+            ]}
+          >
+            {tile.value}
+          </Text>
+        </LinearGradient>
+      </View>
     </Animated.View>
   );
 }
@@ -134,7 +170,7 @@ function Fusion() {
     () => ({ ...FUSION_DEFAULTS, ...(challenge.level?.config ?? {}) }),
     [challenge.level],
   );
-  const boardSize = Math.min(width - 32, 420);
+  const boardSize = Math.min(width - 32, 440);
   const cell = (boardSize - GAP * (SIZE + 1)) / SIZE;
 
   const best = useGameStore((s) => s.best[GAME.id]);
@@ -203,7 +239,7 @@ function Fusion() {
         reachedGoal.current = true;
         haptic.success();
         sfx("levelup");
-        setToast(`${GOAL} fused! Keep going 🚀`);
+        setToast(`${GOAL} fused! Keep going`);
         setTimeout(() => setToast(null), 2200);
       }
 
@@ -269,30 +305,52 @@ function Fusion() {
     setOver(null);
   };
 
+  // The bar climbs tile by tile towards the goal (2048, or the level's goal tile).
+  const top = maxTile(tiles);
+  const target = cfg.goalTile || GOAL;
+  const climb = useSharedValue(0);
+  useEffect(() => {
+    climb.set(settle(Math.min(1, Math.log2(Math.max(2, top)) / Math.log2(target)), MOTION.slow));
+  }, [top, target, climb]);
+
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
+    <GameStage theme={GAME.id}>
+      <StageHeader
         title={challenge.level ? `Level ${challenge.n}` : GAME.title}
-        score={score}
+        value={score}
         best={challenge.level ? challenge.bestLabel : best}
-        right={<IconButton icon="refresh" label="Restart" onPress={restart} />}
+      />
+      <StageBar
+        icon="trending-up"
+        text={top}
+        progress={climb}
+        colors={["#B4F5D8", "#2BD69B"]}
+        right={
+          <View className="flex-row items-center">
+            <Ionicons name="footsteps" size={13} color="rgba(255,255,255,0.7)" />
+            <Text className="ml-1 font-body-black text-sm text-white">
+              {moves}
+              {cfg.moveLimit ? <Text className="text-white/50">/{cfg.moveLimit}</Text> : null}
+            </Text>
+          </View>
+        }
       />
 
       <GestureDetector gesture={swipe}>
         <View className="flex-1 items-center justify-center">
-          <Animated.View entering={ZoomIn}>
+          <Animated.View entering={ZoomIn.duration(MOTION.slow)}>
+            {/* Glass tray */}
             <View
               style={{
                 width: boardSize,
                 height: boardSize,
                 padding: GAP,
-                borderRadius: 30,
-                backgroundColor: "rgba(255,255,255,0.45)",
-                borderWidth: 2,
-                borderColor: "rgba(255,255,255,0.95)",
+                borderRadius: 28,
+                backgroundColor: "rgba(255,255,255,0.07)",
+                borderWidth: 1.5,
+                borderColor: "rgba(255,255,255,0.14)",
               }}
             >
-              {/* Empty cell backdrop */}
               {Array.from({ length: SIZE * SIZE }, (_, i) => (
                 <View
                   key={i}
@@ -302,8 +360,10 @@ function Fusion() {
                     top: GAP + Math.floor(i / SIZE) * (cell + GAP),
                     width: cell,
                     height: cell,
-                    borderRadius: 18,
-                    backgroundColor: "rgba(255,255,255,0.55)",
+                    borderRadius: RADIUS,
+                    backgroundColor: "rgba(0,0,0,0.18)",
+                    borderWidth: 1,
+                    borderColor: "rgba(255,255,255,0.05)",
                   }}
                 />
               ))}
@@ -314,47 +374,51 @@ function Fusion() {
               </View>
             </View>
           </Animated.View>
-
-          {challenge.level ? (
-            <View className="mt-3 w-full items-center px-5">
-              <View className="mb-1 rounded-full bg-ink px-4 py-1">
-                <Text className="font-body-black text-xs text-white">
-                  Moves {moves}
-                  {cfg.moveLimit ? ` / ${cfg.moveLimit}` : ""}
-                  {cfg.goalTile ? ` · goal ${cfg.goalTile}` : ""}
-                </Text>
-              </View>
-              <ChallengeGoal level={challenge.level} n={challenge.n} />
-            </View>
-          ) : (
-            <>
-              <View className="mt-5 flex-row items-center">
-                <Mascot variant={GAME.mascot} size={54} mood="happy" />
-                <View className="ml-2 rounded-2xl bg-white px-4 py-2.5">
-                  <Text className="font-body-bold text-sm text-ink">
-                    Swipe to slide · fuse twins!
-                  </Text>
-                </View>
-              </View>
-              <LevelsButton
-                gameId={GAME.id}
-                count={challenge.count}
-                onPress={challenge.openLevels}
-                style={{ marginTop: 12 }}
-              />
-            </>
-          )}
         </View>
       </GestureDetector>
 
+      <View className="px-4 pb-3">
+        {challenge.level ? (
+          <View className="items-center">
+            <ChallengeGoal level={challenge.level} n={challenge.n} />
+          </View>
+        ) : (
+          <View className="flex-row items-center">
+            <Mascot variant={GAME.mascot} size={50} mood="happy" />
+            <View className="ml-2 flex-1 rounded-2xl bg-white px-3.5 py-2">
+              <Text className="font-body-bold text-[13px] leading-4 text-ink">
+                Swipe to slide all the tiles. Twins fuse into one!
+              </Text>
+            </View>
+          </View>
+        )}
+        <View className="mt-2.5 flex-row items-center justify-between">
+          <StageButton icon="refresh" label="Restart" onPress={restart} />
+          {!challenge.level && (
+            <LevelsButton
+              variant="stage"
+              gameId={GAME.id}
+              count={challenge.count}
+              onPress={challenge.openLevels}
+            />
+          )}
+          <View style={{ width: 44 }} />
+        </View>
+      </View>
+
       {toast && (
         <Animated.View
-          entering={FadeInUp}
-          exiting={FadeOut}
-          style={{ position: "absolute", top: 120, alignSelf: "center", zIndex: 40 }}
+          entering={FadeInUp.duration(MOTION.base)}
+          exiting={FadeOut.duration(MOTION.base)}
+          pointerEvents="none"
+          style={{ position: "absolute", top: "18%", alignSelf: "center", zIndex: 40 }}
         >
-          <View className="rounded-full bg-ink px-5 py-2.5">
-            <Text className="font-body-black text-white">{toast}</Text>
+          <View
+            style={cardShadow}
+            className="flex-row items-center rounded-full bg-[#FFD84D] px-5 py-2.5"
+          >
+            <Ionicons name="sparkles" size={16} color={INK} />
+            <Text className="ml-1.5 font-body-black text-ink">{toast}</Text>
           </View>
         </Animated.View>
       )}
@@ -382,6 +446,6 @@ function Fusion() {
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }

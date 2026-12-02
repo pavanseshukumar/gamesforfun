@@ -13,6 +13,7 @@ import { useExitConfirm } from "../ExitConfirm";
 export const STAGES = {
   "tap-rush": { colors: ["#3B2472", "#1F1245"], light: "#FFB347" },
   memory: { colors: ["#213A8F", "#0F1A4A"], light: "#8FB8FF" },
+  fusion: { colors: ["#0F5A4E", "#062B26"], light: "#6DECB9" },
 };
 const FALLBACK = STAGES["tap-rush"];
 export const stageFor = (theme) => STAGES[theme] ?? FALLBACK;
