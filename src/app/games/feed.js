@@ -1,3 +1,4 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "react-native";
@@ -9,22 +10,20 @@ import {
 } from "react-native-gesture-handler";
 import Animated, {
   Easing,
-  FadeIn,
   FadeOut,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
-  withRepeat,
   withSequence,
   withTiming,
   ZoomIn,
 } from "react-native-reanimated";
 
-import { PrimaryButton } from "../../components/Buttons";
-import { ChallengeGoal, ChallengeResult, LevelsButton } from "../../components/Challenge";
-import GameHeader from "../../components/GameHeader";
+import { ChallengeResult } from "../../components/Challenge";
 import GameOverModal from "../../components/GameOverModal";
-import GradientScreen from "../../components/GradientScreen";
+import GameStage from "../../components/stage/GameStage";
+import { CardText, StartCard } from "../../components/stage/StageCard";
+import { StageBar, StageHeader } from "../../components/stage/StageHud";
 import Mascot from "../../components/Mascot";
 import { FEED_DEFAULTS } from "../../games/feed/levels";
 import { createFeedGame } from "../../games/feed/logic";
@@ -102,7 +101,19 @@ function Floater({ text }) {
   }));
   return (
     <Animated.View pointerEvents="none" style={[{ position: "absolute", top: 0 }, style]}>
-      <Text style={[display(26), { color: "#F0653E" }]}>{text}</Text>
+      <Text
+        style={[
+          display(26),
+          {
+            color: "#FFFFFF",
+            textShadowColor: "#FF9F6B",
+            textShadowRadius: 10,
+            textShadowOffset: { width: 0, height: 0 },
+          },
+        ]}
+      >
+        {text}
+      </Text>
     </Animated.View>
   );
 }
@@ -122,8 +133,7 @@ function Seat({ seat, width, mascot, shake, floater, highlight, onPress }) {
   const f = seat.state === "waiting" ? seat.patience / seat.max : 0;
   const mood =
     seat.state === "happy" ? "cheer" : seat.state === "upset" || f < 0.3 ? "wow" : "happy";
-  const bubble =
-    seat.state === "waiting" ? seat.want.join(" ") : seat.state === "happy" ? "😋" : "💢";
+  const bubble = seat.state === "waiting" ? seat.want.join(" ") : null;
 
   return (
     <View
@@ -154,7 +164,15 @@ function Seat({ seat, width, mascot, shake, floater, highlight, onPress }) {
               ]}
               className="mb-1 items-center rounded-2xl bg-white px-2.5 pb-1.5 pt-1"
             >
-              <Text style={{ fontSize: Math.min(30, width * 0.26) }}>{bubble}</Text>
+              {bubble ? (
+                <Text style={{ fontSize: Math.min(30, width * 0.26) }}>{bubble}</Text>
+              ) : (
+                <Ionicons
+                  name={seat.state === "happy" ? "happy" : "sad"}
+                  size={Math.min(30, width * 0.26)}
+                  color={seat.state === "happy" ? "#1FB865" : "#F0453A"}
+                />
+              )}
               <View
                 className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#F3E9E0]"
                 style={{ width: width * 0.5 }}
@@ -176,7 +194,7 @@ function Seat({ seat, width, mascot, shake, floater, highlight, onPress }) {
       {seat.state === "empty" && (
         <View
           style={{ width: mascot * 0.7, height: mascot * 0.45, marginBottom: 4 }}
-          className="rounded-t-3xl bg-white/50"
+          className="rounded-t-3xl bg-white/10"
         />
       )}
       {floater && <Floater key={floater.n} text={floater.text} />}
@@ -228,47 +246,6 @@ function Plate({ food, size, selected, onDrop, onTap, onDragStart, drag }) {
   );
 }
 
-function StartCard({ onPress, challenge }) {
-  const pulse = useSharedValue(1);
-  useEffect(() => {
-    pulse.set(withRepeat(withTiming(1.06, { duration: 650 }), -1, true));
-  }, [pulse]);
-  const style = useAnimatedStyle(() => ({ transform: [{ scale: pulse.value }] }));
-  return (
-    <View className="items-center px-6">
-      <Animated.View entering={ZoomIn.duration(320)}>
-        <View className="flex-row items-end">
-          <Mascot variant="bun" size={76} mood="happy" delay={300} />
-          <Mascot variant="pom" size={96} mood="cheer" />
-          <Mascot variant="kit" size={86} mood="wow" delay={600} />
-        </View>
-      </Animated.View>
-      <Text style={[display(40), { marginTop: 6 }]}>Snack time!</Text>
-      {challenge.level ? (
-        <ChallengeGoal level={challenge.level} n={challenge.n} />
-      ) : (
-        <Text className="mt-2 text-center font-body-semi text-sm leading-5 text-ink-soft">
-          Drag the snack each buddy asks for onto them,{"\n"}or tap a snack and then the buddy.
-          {"\n"}Don’t keep them waiting: each one that leaves{"\n"}hungry costs a ❤️.
-        </Text>
-      )}
-      <Animated.View entering={FadeIn.delay(200)}>
-        <Animated.View style={[{ marginTop: 16 }, style]}>
-          <PrimaryButton title="Open the café" icon="restaurant" onPress={onPress} />
-        </Animated.View>
-      </Animated.View>
-      {!challenge.level && (
-        <LevelsButton
-          gameId={GAME.id}
-          count={challenge.count}
-          onPress={challenge.openLevels}
-          style={{ marginTop: 10 }}
-        />
-      )}
-    </View>
-  );
-}
-
 // Remount per level so every level starts from a clean slate.
 export default function FeedScreen() {
   const { level } = useLocalSearchParams();
@@ -295,6 +272,8 @@ function Feed() {
   const dragY = useSharedValue(0);
   const drag = useMemo(() => ({ x: dragX, y: dragY }), [dragX, dragY]);
   const events = useRef(0);
+  const [paused, setPaused] = useState(false); // "Leave the game?" is open
+  const clock = useSharedValue(1);
 
   const seats = g?.seats ?? [];
   const menu = g?.menu ?? [];
@@ -366,7 +345,7 @@ function Feed() {
 
   // The café clock.
   useEffect(() => {
-    if (phase !== "playing") return undefined;
+    if (phase !== "playing" || paused) return undefined;
     let last = Date.now();
     const id = setInterval(() => {
       const now = Date.now();
@@ -380,11 +359,21 @@ function Feed() {
       }
     }, TICK_MS);
     return () => clearInterval(id);
-  }, [phase, finish, handle]);
+  }, [phase, paused, finish, handle]);
+
+  // "Leave the game?" freezes the café until you stay.
+  const onExitAsk = useCallback(
+    (asking) => {
+      if (phase !== "playing") return;
+      setPaused(asking);
+      if (asking) setDragging(null);
+    },
+    [phase],
+  );
 
   const serve = (seatIndex, food) => {
     const cafe = game.current;
-    if (!cafe || phase !== "playing") return;
+    if (!cafe || phase !== "playing" || paused) return;
     cafe.serve(seatIndex, food);
     handle(cafe.tick(0));
     setSelected(null);
@@ -414,44 +403,52 @@ function Feed() {
 
   const timeLeft = g && cfg.duration ? g.timeLeft : null;
   const ratio = timeLeft == null ? 1 : timeLeft / cfg.duration;
+  useEffect(() => {
+    clock.set(ratio);
+  }, [ratio, clock]);
+  const lives = Math.max(0, g?.lives ?? cfg.lives);
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
-        title={challenge.level ? `Level ${challenge.n}` : "Feed"}
-        score={g?.score ?? 0}
+    <GameStage theme={GAME.id} confirmExit={phase !== "ready"} onExitAsk={onExitAsk}>
+      <StageHeader
+        title={challenge.level ? `Level ${challenge.n}` : GAME.title}
+        value={g?.score ?? 0}
         best={challenge.level ? challenge.bestLabel : best}
       />
-
-      <View className="mt-3 px-5">
-        <View className="flex-row items-center justify-between">
-          <Text className="font-body-black text-sm text-ink">
-            {"❤️".repeat(Math.max(0, g?.lives ?? cfg.lives))}
-            <Text className="text-ink-mute">
-              {"🤍".repeat(Math.max(0, cfg.lives - (g?.lives ?? cfg.lives)))}
-            </Text>
-          </Text>
-          <View className="flex-row items-center gap-2">
-            {(g?.streak ?? 0) >= 2 && (
-              <Text className="font-body-black text-xs text-[#F0653E]">🔥 ×{g.streak}</Text>
-            )}
-            <View className="rounded-full bg-white px-3 py-1">
-              <Text className="font-body-black text-xs text-ink">😋 {g?.served ?? 0} fed</Text>
+      {timeLeft != null && (
+        <StageBar
+          icon="time"
+          text={`${Math.ceil(timeLeft)}s`}
+          warn={ratio < 0.2}
+          progress={clock}
+          colors={["#FFD3A8", "#FF9F6B"]}
+          right={null}
+        />
+      )}
+      <View className="mt-1.5 flex-row items-center justify-between px-4">
+        <View className="flex-row items-center">
+          {Array.from({ length: cfg.lives }, (_, i) => (
+            <Ionicons
+              key={i}
+              name="heart"
+              size={18}
+              color={i < lives ? "#FF4D6D" : "rgba(255,255,255,0.18)"}
+              style={{ marginRight: 2 }}
+            />
+          ))}
+        </View>
+        <View className="flex-row items-center gap-2">
+          {(g?.streak ?? 0) >= 2 && (
+            <View className="flex-row items-center rounded-full bg-white/10 px-2.5 py-1">
+              <Ionicons name="flame" size={12} color="#FF9F6B" />
+              <Text className="ml-0.5 font-body-black text-xs text-white">×{g.streak}</Text>
             </View>
+          )}
+          <View className="flex-row items-center rounded-full bg-white/10 px-3 py-1">
+            <Ionicons name="restaurant" size={12} color="#FFD3A8" />
+            <Text className="ml-1 font-body-black text-xs text-white">{g?.served ?? 0} fed</Text>
           </View>
         </View>
-        {timeLeft != null && (
-          <View className="mt-2 h-2.5 overflow-hidden rounded-full bg-white/70">
-            <View
-              style={{
-                width: `${ratio * 100}%`,
-                height: "100%",
-                borderRadius: 99,
-                backgroundColor: ratio < 0.2 ? "#F0453A" : GAME.accent,
-              }}
-            />
-          </View>
-        )}
       </View>
 
       <View
@@ -460,12 +457,6 @@ function Feed() {
           setStage({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })
         }
       >
-        {phase === "ready" && (
-          <View className="flex-1 items-center justify-center">
-            <StartCard onPress={start} challenge={challenge} />
-          </View>
-        )}
-
         {phase !== "ready" && stage && g && (
           <>
             <CafeFront width={W} height={trayTop} />
@@ -515,7 +506,9 @@ function Feed() {
                 top: trayTop,
                 bottom: 8,
                 borderRadius: 28,
-                backgroundColor: "rgba(255,255,255,0.55)",
+                backgroundColor: "rgba(255,255,255,0.08)",
+                borderWidth: 1,
+                borderColor: "rgba(255,255,255,0.12)",
               }}
             />
             {menu.map((food, i) => {
@@ -581,6 +574,23 @@ function Feed() {
         )}
       </View>
 
+      {phase === "ready" && (
+        <StartCard
+          theme={GAME.id}
+          gameId={GAME.id}
+          mascot={GAME.mascot}
+          title="Snack time!"
+          challenge={challenge}
+          onStart={start}
+          startLabel="Open the café"
+          startIcon="restaurant"
+        >
+          <CardText>
+            Drag the snack each buddy asks for onto them, or tap a snack and then the buddy. Each
+            one that leaves hungry costs a heart.
+          </CardText>
+        </StartCard>
+      )}
       {phase === "over" && result?.challenge && (
         <ChallengeResult
           game={GAME}
@@ -605,6 +615,6 @@ function Feed() {
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }
