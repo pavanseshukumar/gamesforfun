@@ -1,4 +1,5 @@
 import { Ionicons } from "@expo/vector-icons";
+import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, useWindowDimensions, View } from "react-native";
@@ -56,7 +57,11 @@ function Card({ card, size, onTap, reveal, index }) {
     transform: [{ scale: pop.value }, { translateX: shake.value }],
   }));
 
-  const ring = reveal === "right" ? GOOD : reveal === "wrong" ? BAD : "transparent";
+  // Buddy and word cards wear the game's colours in a light form (lime cream with an
+  // olive rim) so every ink and buddy stays easy to read; swatches are their colour.
+  const swatch = card.kind === "swatch";
+  const ring =
+    reveal === "right" ? GOOD : reveal === "wrong" ? BAD : swatch ? "transparent" : "#B8B23A";
   return (
     <View
       onStartShouldSetResponder={() => true}
@@ -71,9 +76,9 @@ function Card({ card, size, onTap, reveal, index }) {
               width: size,
               height: size,
               borderRadius: 26,
-              borderWidth: 5,
+              borderWidth: reveal ? 5 : swatch ? 0 : 2,
               borderColor: ring,
-              backgroundColor: card.kind === "swatch" ? card.colour : "#FFFFFF",
+              backgroundColor: swatch ? card.colour : "#F2EFC4",
               alignItems: "center",
               justifyContent: "center",
               overflow: "hidden",
@@ -81,6 +86,14 @@ function Card({ card, size, onTap, reveal, index }) {
             cardShadow,
           ]}
         >
+          {!swatch && (
+            <LinearGradient
+              colors={["#FBFAE8", "#E4E0A2"]}
+              start={{ x: 0.2, y: 0 }}
+              end={{ x: 0.8, y: 1 }}
+              style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
+            />
+          )}
           {card.kind === "buddy" && (
             <Mascot
               variant={card.variant}
