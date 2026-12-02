@@ -199,15 +199,22 @@ export default function DailyPuzzle() {
           </Animated.View>
 
           <Animated.View entering={FadeInDown.duration(360).delay(220)}>
+            <Glass style={{ marginTop: 22 }}>
+              <View className="mb-3 flex-row items-center justify-between">
+                <Kicker style={{ marginBottom: 0 }}>This week</Kicker>
+                <PuzzleStreak streak={dailyStreak(daily, today)} />
+              </View>
+              <WeekStrip daily={daily} today={today} />
+            </Glass>
             {solved ? (
-              <Glass style={{ marginTop: 22, alignItems: "center" }}>
+              <Glass style={{ marginTop: 12, alignItems: "center" }}>
                 <Kicker style={{ marginLeft: 0, marginBottom: 0 }}>Next puzzle in</Kicker>
                 <Text style={[display(40), { color: "#FFFFFF", fontVariant: ["tabular-nums"] }]}>
                   {countdown}
                 </Text>
               </Glass>
             ) : (
-              <Glass style={{ marginTop: 22 }}>
+              <Glass style={{ marginTop: 12 }}>
                 <Kicker>How to play</Kicker>
                 <Text
                   className="font-body-semi text-sm leading-5"
@@ -218,13 +225,6 @@ export default function DailyPuzzle() {
                 </Text>
               </Glass>
             )}
-            <Glass style={{ marginTop: 12 }}>
-              <View className="mb-3 flex-row items-center justify-between">
-                <Kicker style={{ marginBottom: 0 }}>This week</Kicker>
-                <PuzzleStreak streak={dailyStreak(daily, today)} />
-              </View>
-              <WeekStrip daily={daily} today={today} />
-            </Glass>
           </Animated.View>
         </ScrollView>
         {/* The main action stays in reach while the page scrolls above it. */}
