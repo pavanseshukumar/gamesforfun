@@ -1,27 +1,24 @@
+import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Text, View } from "react-native";
+import { StyleSheet, Text, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
-  FadeIn,
-  FadeOut,
   useAnimatedStyle,
   useFrameCallback,
   useSharedValue,
   withSequence,
   withTiming,
-  ZoomIn,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 
-import { PrimaryButton } from "../../components/Buttons";
-import { ChallengeGoal, ChallengeResult, LevelsButton } from "../../components/Challenge";
-import GameHeader from "../../components/GameHeader";
+import { ChallengeResult } from "../../components/Challenge";
 import GameOverModal from "../../components/GameOverModal";
-import GradientScreen from "../../components/GradientScreen";
 import Grump from "../../components/Grump";
-import Mascot from "../../components/Mascot";
 import ScorePopup from "../../components/ScorePopup";
+import GameStage from "../../components/stage/GameStage";
+import { CardLegend, CardText, StartCard } from "../../components/stage/StageCard";
+import { StageHeader, WARN } from "../../components/stage/StageHud";
 import { getGame } from "../../games/registry";
 import { SLICE_DEFAULTS } from "../../games/slice/levels";
 import useChallenge from "../../games/useChallenge";
@@ -29,7 +26,6 @@ import { comboBonus, GRAVITY, launchVy, segmentDistance, waveFor } from "../../g
 import { haptic } from "../../lib/haptics";
 import { popFor, sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
-import { display } from "../../theme";
 
 const GAME = getGame("slice");
 const POOL = 12;
@@ -220,6 +216,15 @@ function TrailSegment({ j, sim }) {
   );
 }
 
+const LEGEND = [
+  {
+    key: "golden",
+    icon: <View style={{ width: 22, height: 22, borderRadius: 11, backgroundColor: "#FFD43B" }} />,
+    text: "Golden +5",
+  },
+  { key: "grump", icon: <Grump size={24} />, text: "Skip Grumps" },
+];
+
 // Remount per level so every level starts from a clean slate.
 export default function SliceSplashScreen() {
   const { level } = useLocalSearchParams();
@@ -256,6 +261,10 @@ function SliceSplash() {
   const roundTimer = useRef(null);
   const [secondsLeft, setSecondsLeft] = useState(null);
   const popupId = useRef(0);
+  const deadline = useRef(0);
+  const clockLeft = useRef(null); // ms left on a paused round clock
+  const pausedRef = useRef(false);
+  const [paused, setPaused] = useState(false); // "Leave the game?" is open
 
   const handlers = useRef(null);
   const emit = useCallback((type, a, b, c, d) => handlers.current?.(type, a, b, c, d), []);
@@ -396,7 +405,7 @@ function SliceSplash() {
   useEffect(() => () => clearTimeout(roundTimer.current), []);
 
   // Visible countdown for timed levels.
-  const timed = cfg.duration > 0 && phase === "playing";
+  const timed = cfg.duration > 0 && phase === "playing" && !paused;
   useEffect(() => {
     if (!timed) return undefined;
     const id = setInterval(() => setSecondsLeft((t) => Math.max(0, (t ?? 0) - 1)), 1000);
@@ -444,7 +453,7 @@ function SliceSplash() {
         setScore(r.score);
         haptic.tap();
         sfx(kind === GOLDEN ? "star" : popFor(nth));
-        addPopup(b, y, `+${points}`, kind === GOLDEN ? "#FFB800" : "#FF5C8A");
+        addPopup(b, y, `+${points}`, kind === GOLDEN ? "#FFD84D" : "#FF8FC0");
       } else if (type === "combo") {
         const bonus = comboBonus(a);
         r.bestCombo = Math.max(r.bestCombo, a);
@@ -453,7 +462,7 @@ function SliceSplash() {
         setScore(r.score);
         haptic.success();
         sfx("perfect");
-        addPopup(b, c, `COMBO ×${a} +${bonus}`, "#8A5CFF");
+        addPopup(b, c, `COMBO ×${a} +${bonus}`, "#C9A8FF");
       } else if (type === "miss") {
         haptic.medium();
         sfx("land");
@@ -478,38 +487,85 @@ function SliceSplash() {
     // Timed levels end when the clock runs out (hearts still apply).
     clearTimeout(roundTimer.current);
     setSecondsLeft(cfg.duration > 0 ? cfg.duration : null);
-    if (cfg.duration > 0) roundTimer.current = setTimeout(() => endGame(), cfg.duration * 1000);
+    if (cfg.duration > 0) {
+      deadline.current = Date.now() + cfg.duration * 1000;
+      roundTimer.current = setTimeout(endGame, cfg.duration * 1000);
+    }
   };
+
+  // "Leave the game?" freezes the bubbles, and a timed round's clock, until you stay.
+  const onExitAsk = useCallback(
+    (asking) => {
+      if (asking) {
+        if (phase !== "playing") return;
+        pausedRef.current = true;
+        setPaused(true);
+        loop.setActive(false);
+        if (cfg.duration > 0) {
+          clearTimeout(roundTimer.current);
+          clockLeft.current = Math.max(0, deadline.current - Date.now());
+        }
+        return;
+      }
+      if (!pausedRef.current) return;
+      pausedRef.current = false;
+      setPaused(false);
+      loop.setActive(true);
+      if (clockLeft.current != null) {
+        const left = clockLeft.current;
+        clockLeft.current = null;
+        deadline.current = Date.now() + left;
+        roundTimer.current = setTimeout(endGame, left);
+      }
+    },
+    [cfg.duration, endGame, loop, phase],
+  );
 
   const fieldStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
   const flashStyle = useAnimatedStyle(() => ({ opacity: flash.value * 0.35 }));
-  const fill = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 };
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
+    <GameStage theme={GAME.id} confirmExit={phase !== "ready"} onExitAsk={onExitAsk}>
+      <StageHeader
         title={challenge.level ? `Level ${challenge.n}` : GAME.title}
-        score={score}
+        value={score}
         best={challenge.level ? challenge.bestLabel : best}
       />
-      <View className="mt-3 flex-row items-center justify-between px-5">
-        <Text className="font-body-bold text-xs text-ink-soft">
-          Swipe to slice · avoid the Grumps
-        </Text>
-        <View className="flex-row items-center gap-1">
+      <View className="mt-1.5 flex-row items-center justify-between px-4">
+        <View className="flex-row items-center rounded-full bg-white/10 px-3 py-1">
+          <Ionicons name="cut" size={13} color="#FF9CC8" />
+          <Text className="ml-1.5 font-body-bold text-xs text-white">Slice · avoid Grumps</Text>
+        </View>
+        <View className="flex-row items-center">
           {secondsLeft != null && phase === "playing" && (
-            <Text className="mr-2 font-body-black text-sm text-ink">⏱ {secondsLeft}s</Text>
+            <View className="mr-2 flex-row items-center">
+              <Ionicons
+                name="time"
+                size={14}
+                color={secondsLeft <= 5 ? WARN : "rgba(255,255,255,0.7)"}
+              />
+              <Text
+                className="ml-1 font-body-black text-sm"
+                style={{ color: secondsLeft <= 5 ? WARN : "#FFFFFF" }}
+              >
+                {secondsLeft}s
+              </Text>
+            </View>
           )}
           {Array.from({ length: LIVES }, (_, i) => (
-            <Text key={i} style={{ fontSize: 20, opacity: i < lives ? 1 : 0.25 }}>
-              ❤️
-            </Text>
+            <Ionicons
+              key={i}
+              name="heart"
+              size={18}
+              color={i < lives ? "#FF4D6D" : "rgba(255,255,255,0.18)"}
+              style={{ marginLeft: 2 }}
+            />
           ))}
         </View>
       </View>
 
       <GestureDetector gesture={slicePan}>
-        <Animated.View style={[{ flex: 1, margin: 16, marginTop: 10 }, fieldStyle]}>
+        <Animated.View style={[{ flex: 1, marginTop: 8 }, fieldStyle]}>
           <View
             onLayout={(e) => {
               const { width, height } = e.nativeEvent.layout;
@@ -520,14 +576,7 @@ function SliceSplash() {
                 return s;
               });
             }}
-            style={{
-              flex: 1,
-              borderRadius: 32,
-              overflow: "hidden",
-              backgroundColor: "rgba(255,255,255,0.35)",
-              borderWidth: 2,
-              borderColor: "rgba(255,255,255,0.85)",
-            }}
+            style={{ flex: 1, overflow: "hidden" }}
           >
             {Array.from({ length: POOL }, (_, i) => (
               <Item key={i} i={i} sim={sim} />
@@ -536,63 +585,34 @@ function SliceSplash() {
               <TrailSegment key={j} j={j} sim={sim} />
             ))}
             {popups.map((p) => (
-              <ScorePopup key={p.id} {...p} />
+              <ScorePopup key={p.id} {...p} textColor="#FFFFFF" />
             ))}
             <Animated.View
               pointerEvents="none"
-              style={[fill, { backgroundColor: "#FF4D6D" }, flashStyle]}
+              style={[StyleSheet.absoluteFill, { backgroundColor: "#FF4D6D" }, flashStyle]}
             />
-
-            {phase === "ready" && (
-              <Animated.View
-                entering={FadeIn}
-                exiting={FadeOut}
-                style={[
-                  fill,
-                  {
-                    alignItems: "center",
-                    justifyContent: "center",
-                    padding: 24,
-                    backgroundColor: "rgba(255,240,246,0.85)",
-                  },
-                ]}
-              >
-                <Animated.View entering={ZoomIn}>
-                  <Mascot variant={GAME.mascot} size={120} mood="cheer" />
-                </Animated.View>
-                <Text style={[display(44), { marginTop: 6 }]}>Slice Splash</Text>
-                {challenge.level ? (
-                  <ChallengeGoal level={challenge.level} n={challenge.n} />
-                ) : (
-                  <>
-                    <Text className="mt-2 text-center font-body-semi text-sm leading-5 text-ink-soft">
-                      Swipe through the jelly bubbles before they fall.{"\n"}Slice 3+ in one swipe
-                      for a combo · golden = +5{"\n"}Don&apos;t slice the Grumps!
-                    </Text>
-                    <View className="mt-3">
-                      <Grump size={44} />
-                    </View>
-                  </>
-                )}
-                <PrimaryButton
-                  title="Start slicing"
-                  icon="cut"
-                  onPress={start}
-                  style={{ marginTop: 16 }}
-                />
-                {!challenge.level && (
-                  <LevelsButton
-                    gameId={GAME.id}
-                    count={challenge.count}
-                    onPress={challenge.openLevels}
-                    style={{ marginTop: 10 }}
-                  />
-                )}
-              </Animated.View>
-            )}
           </View>
         </Animated.View>
       </GestureDetector>
+
+      {phase === "ready" && (
+        <StartCard
+          theme={GAME.id}
+          gameId={GAME.id}
+          mascot={GAME.mascot}
+          title="Slice Splash"
+          challenge={challenge}
+          onStart={start}
+          startLabel="Start slicing"
+          startIcon="cut"
+        >
+          <CardText>
+            Swipe through the jelly bubbles before they fall.{"\n"}Slice 3+ in one swipe for a
+            combo.
+          </CardText>
+          <CardLegend items={LEGEND} />
+        </StartCard>
+      )}
 
       {phase === "over" && result?.challenge && (
         <ChallengeResult
@@ -619,6 +639,6 @@ function SliceSplash() {
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }
