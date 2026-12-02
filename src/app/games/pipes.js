@@ -1,7 +1,9 @@
+import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { useCallback, useEffect, useMemo, useState } from "react";
-import { Pressable, ScrollView, Text, View } from "react-native";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { ScrollView, Text, View } from "react-native";
 import Animated, {
+  Easing,
   useAnimatedStyle,
   useSharedValue,
   withDelay,
@@ -10,44 +12,73 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, { Circle, G, Path, Rect } from "react-native-svg";
 
-import { IconButton } from "../../components/Buttons";
 import Confetti from "../../components/Confetti";
-import GameHeader from "../../components/GameHeader";
 import GameOverModal from "../../components/GameOverModal";
-import GradientScreen from "../../components/GradientScreen";
-import LevelsHeader from "../../components/LevelsHeader";
 import LevelGrid, { Stars, totalStars } from "../../components/LevelGrid";
+import GameStage from "../../components/stage/GameStage";
+import { StageButton, StageHeader } from "../../components/stage/StageHud";
+import { StageLevelsBar, StageLevelsHeader } from "../../components/stage/StageLevels";
+import { stageFor } from "../../components/stage/stages";
+import useLevelBack from "../../components/stage/useLevelBack";
 import { getLevels, LEVEL_NAMES } from "../../games/pipes/levels";
 import { E, flow, N, rotate, S, starsFor, W } from "../../games/pipes/logic";
 import { getGame } from "../../games/registry";
 import { haptic } from "../../lib/haptics";
+import { settle } from "../../lib/motion";
 import { sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
-import { cardShadow, display } from "../../theme";
-import { settle } from "../../lib/motion";
 
 const GAME = getGame("pipes");
+const STAGE = stageFor(GAME.id);
 // Stable fallback: a fresh {} per render would make the store selector loop forever.
 const NO_PROGRESS = {};
-const GAP = 3;
-const DRY = "#B9B3CC";
-const DRY_DARK = "#9B94B3";
-const WATER = "#2F9BFF";
-const WATER_LIGHT = "#8FD0FF";
+const GAP = 4;
+// Pipe metal and water.
+const METAL = "#6A75A3";
+const METAL_WET = "#4E78B8";
+const COLLAR = "#8C97C6";
+const CHANNEL = "#1B2035";
+const WATER = "#3FB8FF";
+const WATER_CORE = "#C8EEFF";
+const FLOW_STEP_MS = 45; // water reaches each next pipe this much later
 
-/** Pipe arms for a mask, drawn in a 100×100 tile. */
-function PipeShape({ mask, color, inner }) {
-  const arm = { [N]: "M50 50 V0", [E]: "M50 50 H100", [S]: "M50 50 V100", [W]: "M50 50 H0" };
-  const d = [N, E, S, W]
-    .filter((dir) => mask & dir)
-    .map((dir) => arm[dir])
+const ARM = { [N]: "M50 50 V0", [E]: "M50 50 H100", [S]: "M50 50 V100", [W]: "M50 50 H0" };
+// A collar where each arm meets the tile edge, so neighbouring pipes look joined.
+const COLLARS = {
+  [N]: { x: 30, y: 0, width: 40, height: 9 },
+  [E]: { x: 91, y: 30, width: 9, height: 40 },
+  [S]: { x: 30, y: 91, width: 40, height: 9 },
+  [W]: { x: 0, y: 30, width: 9, height: 40 },
+};
+const armsOf = (mask) => [N, E, S, W].filter((dir) => mask & dir);
+
+/** A hollow metal pipe: body, dark channel, collars at the edges and a hub. */
+function PipeBody({ mask, metal }) {
+  const arms = armsOf(mask);
+  const d = arms.map((dir) => ARM[dir]).join(" ");
+  return (
+    <G>
+      <Path d={d} stroke={metal} strokeWidth={34} strokeLinecap="butt" fill="none" />
+      <Circle cx={50} cy={50} r={17} fill={metal} />
+      {arms.map((dir) => (
+        <Rect key={dir} {...COLLARS[dir]} rx={2} fill={COLLAR} />
+      ))}
+      <Path d={d} stroke={CHANNEL} strokeWidth={10} strokeLinecap="butt" fill="none" />
+      <Circle cx={50} cy={50} r={5} fill={CHANNEL} />
+    </G>
+  );
+}
+
+/** The water inside the channel: a bright stream with a lighter core. */
+function WaterStream({ mask }) {
+  const d = armsOf(mask)
+    .map((dir) => ARM[dir])
     .join(" ");
   return (
     <G>
-      <Path d={d} stroke={color} strokeWidth={30} strokeLinecap="butt" fill="none" />
-      <Circle cx={50} cy={50} r={15} fill={color} />
-      <Path d={d} stroke={inner} strokeWidth={10} strokeLinecap="butt" fill="none" opacity={0.7} />
-      <Circle cx={50} cy={50} r={5} fill={inner} opacity={0.7} />
+      <Path d={d} stroke={WATER} strokeWidth={12} strokeLinecap="butt" fill="none" />
+      <Circle cx={50} cy={50} r={6} fill={WATER} />
+      <Path d={d} stroke={WATER_CORE} strokeWidth={4} strokeLinecap="round" fill="none" />
     </G>
   );
 }
@@ -55,19 +86,21 @@ function PipeShape({ mask, color, inner }) {
 function Tap() {
   return (
     <G>
-      <Rect x={26} y={30} width={48} height={40} rx={12} fill="#3F6DFF" />
+      <Rect x={24} y={30} width={52} height={42} rx={13} fill="#3F6DFF" />
+      <Rect x={30} y={34} width={40} height={10} rx={5} fill="#6E94FF" />
       <Rect x={40} y={16} width={20} height={16} rx={4} fill="#2557D6" />
-      <Rect x={28} y={10} width={44} height={10} rx={5} fill="#FF5C8A" />
-      <Path d="M50 52 Q42 62 50 68 Q58 62 50 52 Z" fill="#BFE6FF" />
+      <Rect x={26} y={9} width={48} height={11} rx={5.5} fill="#FFB347" />
+      <Path d="M50 54 Q42 63 50 70 Q58 63 50 54 Z" fill="#C8EEFF" />
     </G>
   );
 }
 
 function Flower({ wet }) {
-  const petal = wet ? "#FF6FB1" : "#D9D3E6";
+  const petal = wet ? "#FF6FB1" : "#5D6585";
   return (
     <G>
-      <Path d="M50 50 L50 80" stroke={wet ? "#2BC46E" : "#B5C9B9"} strokeWidth={6} />
+      {wet && <Circle cx={50} cy={44} r={34} fill="#FF6FB1" opacity={0.18} />}
+      <Path d="M50 50 L50 82" stroke={wet ? "#2BC46E" : "#4A6B58"} strokeWidth={6} />
       {[0, 72, 144, 216, 288].map((a) => (
         <Circle
           key={a}
@@ -77,31 +110,50 @@ function Flower({ wet }) {
           fill={petal}
         />
       ))}
-      <Circle cx={50} cy={42} r={wet ? 10 : 7} fill={wet ? "#FFD43B" : "#E9E4F2"} />
+      <Circle cx={50} cy={42} r={wet ? 10 : 7} fill={wet ? "#FFD43B" : "#7A82A2"} />
     </G>
   );
 }
 
-function Tile({ base, turns, size, wetOrder, kind, locked, onPress }) {
+/**
+ * One board tile. Memoised and driven by a stable `onTap(index)`, so a tap
+ * re-renders only the tile it turns (and the ones the water reaches), and taps
+ * register on touch-down.
+ */
+const Tile = memo(function Tile({ index, base, turns, size, wetOrder, kind, locked, onTap }) {
   const angle = useSharedValue(turns * 90);
   const wet = useSharedValue(wetOrder >= 0 ? 1 : 0);
+  const bloom = useSharedValue(1);
 
   useEffect(() => {
-    angle.set(settle(turns * 90));
+    angle.set(settle(turns * 90, 200));
   }, [turns, angle]);
   useEffect(() => {
     // Water runs outward from the tap: each pipe fills a beat after the one before.
     wet.set(
-      wetOrder >= 0 ? withDelay(wetOrder * 28, withTiming(1, { duration: 140 })) : withTiming(0),
+      wetOrder >= 0
+        ? withDelay(
+            wetOrder * FLOW_STEP_MS,
+            withTiming(1, { duration: 200, easing: Easing.out(Easing.quad) }),
+          )
+        : withTiming(0, { duration: 160 }),
     );
   }, [wetOrder, wet]);
+  useEffect(() => {
+    if (kind !== "flower" || wetOrder < 0) return;
+    bloom.set(0.6);
+    bloom.set(withDelay(wetOrder * FLOW_STEP_MS, settle(1, 420)));
+  }, [kind, wetOrder, bloom]);
 
   const spin = useAnimatedStyle(() => ({ transform: [{ rotate: `${angle.value}deg` }] }));
   const water = useAnimatedStyle(() => ({ opacity: wet.value }));
+  const bloomStyle = useAnimatedStyle(() => ({ transform: [{ scale: bloom.value }] }));
+  const special = kind !== "pipe";
 
   return (
-    <Pressable
-      onPress={onPress}
+    <View
+      onStartShouldSetResponder={() => true}
+      onResponderGrant={() => onTap(index)}
       accessibilityRole="button"
       accessibilityLabel={
         kind === "tap"
@@ -112,50 +164,61 @@ function Tile({ base, turns, size, wetOrder, kind, locked, onPress }) {
               ? "Bolted pipe"
               : "Pipe"
       }
-      style={{ width: size, height: size }}
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size * 0.2,
+        overflow: "hidden",
+        backgroundColor: special
+          ? "rgba(127,208,255,0.12)"
+          : locked
+            ? "rgba(255,255,255,0.03)"
+            : "rgba(255,255,255,0.07)",
+        borderWidth: 1,
+        borderColor: special ? "rgba(127,208,255,0.25)" : "rgba(255,255,255,0.08)",
+      }}
     >
-      <View
-        style={{
-          width: size,
-          height: size,
-          borderRadius: size * 0.22,
-          backgroundColor: locked ? "#E4DEF0" : kind === "pipe" ? "#F4F1FA" : "#E3F4FF",
-          overflow: "hidden",
-        }}
-      >
-        <Animated.View style={[{ position: "absolute", width: size, height: size }, spin]}>
+      <Animated.View style={[{ position: "absolute", width: size, height: size }, spin]}>
+        <Svg width={size} height={size} viewBox="0 0 100 100">
+          <PipeBody mask={base} metal={wetOrder >= 0 ? METAL_WET : METAL} />
+        </Svg>
+        <Animated.View style={[{ position: "absolute", width: size, height: size }, water]}>
           <Svg width={size} height={size} viewBox="0 0 100 100">
-            <PipeShape mask={base} color={DRY} inner={DRY_DARK} />
+            <WaterStream mask={base} />
           </Svg>
-          <Animated.View style={[{ position: "absolute", width: size, height: size }, water]}>
-            <Svg width={size} height={size} viewBox="0 0 100 100">
-              <PipeShape mask={base} color={WATER} inner={WATER_LIGHT} />
-            </Svg>
-          </Animated.View>
         </Animated.View>
-        {(kind !== "pipe" || locked) && (
-          <Svg
-            width={size}
-            height={size}
-            viewBox="0 0 100 100"
-            style={{ position: "absolute" }}
-            pointerEvents="none"
-          >
+      </Animated.View>
+      {(special || locked) && (
+        <Animated.View
+          pointerEvents="none"
+          style={[{ position: "absolute", width: size, height: size }, bloomStyle]}
+        >
+          <Svg width={size} height={size} viewBox="0 0 100 100">
             {kind === "tap" && <Tap />}
             {kind === "flower" && <Flower wet={wetOrder >= 0} />}
             {locked &&
               [
-                [14, 14],
-                [86, 14],
-                [14, 86],
-                [86, 86],
-              ].map(([x, y]) => <Circle key={`${x}${y}`} cx={x} cy={y} r={6} fill="#8A7FA8" />)}
+                [13, 13],
+                [87, 13],
+                [13, 87],
+                [87, 87],
+              ].map(([x, y]) => (
+                <G key={`${x}${y}`}>
+                  <Circle cx={x} cy={y} r={6} fill="#C9A86A" />
+                  <Path
+                    d={`M${x - 3} ${y} H${x + 3}`}
+                    stroke="#8A6E3A"
+                    strokeWidth={1.6}
+                    strokeLinecap="round"
+                  />
+                </G>
+              ))}
           </Svg>
-        )}
-      </View>
-    </Pressable>
+        </Animated.View>
+      )}
+    </View>
   );
-}
+});
 
 export default function PipeFlow() {
   const levels = useMemo(() => getLevels(), []);
@@ -170,11 +233,14 @@ export default function PipeFlow() {
   const [solved, setSolved] = useState(false);
   const [result, setResult] = useState(null);
   const [area, setArea] = useState(null);
+  const [paused, setPaused] = useState(false); // "Leave the game?" is open
 
   const level = levelIdx == null ? null : levels[levelIdx];
   const n = levelIdx == null ? 0 : levelIdx + 1;
   const hasNext = levelIdx != null && levelIdx < levels.length - 1;
-  const running = level != null && !solved && taps > 0;
+  const running = level != null && !solved && taps > 0 && !paused;
+  // The live turns and tap count: quick taps must each build on the last one.
+  const live = useRef({ turns: [], taps: 0, solved: false });
 
   const masks = useMemo(
     () => (level ? level.start.map((m, i) => rotate(m, turns[i] ?? 0)) : []),
@@ -198,8 +264,10 @@ export default function PipeFlow() {
 
   const startLevel = useCallback(
     (i) => {
+      const fresh = new Array(levels[i].start.length).fill(0);
+      live.current = { turns: fresh, taps: 0, solved: false };
       setLevelIdx(i);
-      setTurns(new Array(levels[i].start.length).fill(0));
+      setTurns(fresh);
       setTaps(0);
       setSeconds(0);
       setSolved(false);
@@ -210,24 +278,29 @@ export default function PipeFlow() {
   );
 
   const tap = (i) => {
-    if (solved) return;
+    const cur = live.current;
+    if (cur.solved || paused) return;
     if (i === level.source || i === level.flower || level.locked.has(i)) {
       haptic.select();
       return;
     }
     haptic.tap();
     sfx("flip");
-    const nextTurns = turns.map((t, k) => (k === i ? t + 1 : t));
-    const nextTaps = taps + 1;
+    const nextTurns = cur.turns.map((t, k) => (k === i ? t + 1 : t));
+    const nextTaps = cur.taps + 1;
+    live.current = { ...cur, turns: nextTurns, taps: nextTaps };
     setTurns(nextTurns);
     setTaps(nextTaps);
 
     const nextMasks = level.start.map((m, k) => rotate(m, nextTurns[k]));
-    if (!flow(level.cols, level.rows, nextMasks, level.source).has(level.flower)) return;
+    const wetCells = flow(level.cols, level.rows, nextMasks, level.source);
+    if (!wetCells.has(level.flower)) return;
 
+    live.current.solved = true;
     setSolved(true);
     haptic.success();
-    sfx("solved");
+    // Let the water reach the flower before the fanfare.
+    setTimeout(() => sfx("solved"), Math.min(900, wetCells.size * FLOW_STEP_MS));
     const stars = starsFor(nextTaps, level.par);
     const score = Math.max(1, 1000 * stars - nextTaps * 5 - seconds);
     const { prevStars } = recordLevel(GAME.id, n, stars, score);
@@ -245,30 +318,43 @@ export default function PipeFlow() {
       1500,
     );
   };
+  // Tiles get one stable callback; it always runs the latest `tap`.
+  const tapRef = useRef(tap);
+  useEffect(() => {
+    tapRef.current = tap;
+  });
+  const onTap = useCallback((i) => tapRef.current(i), []);
+
+  // Back inside a level returns to the picker, asking first once you've turned a pipe.
+  const levelBack = useLevelBack({
+    theme: GAME.id,
+    inLevel: level != null,
+    inProgress: level != null && taps > 0 && !solved,
+    onLeave: () => setLevelIdx(null),
+    onPause: setPaused,
+  });
 
   if (level == null) {
     return (
-      <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-        <View className="flex-row items-center justify-between px-5 pb-1 pt-2">
-          <IconButton icon="chevron-back" label="Back" onPress={() => router.back()} />
-          <Text style={display(30)}>Levels</Text>
-          <View style={{ width: 48 }} />
-        </View>
-        <ScrollView contentContainerStyle={{ padding: 20, paddingBottom: 40 }}>
-          <LevelsHeader
+      <GameStage theme={GAME.id} confirmExit={false}>
+        <StageLevelsBar onBack={() => router.back()} />
+        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8, paddingBottom: 40 }}>
+          <StageLevelsHeader
             game={GAME}
-            blurb="Tap pipes to turn them and lead the water from the tap to the flower."
+            stage={STAGE}
             stars={totalStars(progress)}
             max={levels.length * 3}
+            blurb="Tap pipes to turn them and lead the water from the tap to the flower."
           />
           <LevelGrid
             levels={LEVEL_NAMES}
             progress={progress}
             onPick={startLevel}
-            accent={GAME.accent}
+            accent={STAGE.accent}
+            dark
           />
         </ScrollView>
-      </GradientScreen>
+      </GameStage>
     );
   }
 
@@ -277,39 +363,46 @@ export default function PipeFlow() {
   const tile = area
     ? Math.floor(
         Math.min(
-          (area.w - 12 - GAP * (level.cols - 1)) / level.cols,
-          (area.h - 12 - GAP * (level.rows - 1)) / level.rows,
-          84,
+          (area.w - 16 - GAP * (level.cols - 1)) / level.cols,
+          (area.h - 16 - GAP * (level.rows - 1)) / level.rows,
+          88,
         ),
       )
     : 0;
+  const levelStars = progress[n]?.stars ?? 0;
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
-        title={`Level ${n}`}
-        score={taps}
-        scoreLabel="Taps"
-        best={progress[n]?.stars ? "⭐".repeat(progress[n].stars) : undefined}
+    <GameStage theme={GAME.id} confirmExit={false}>
+      {levelBack.prompt}
+      <StageHeader
+        onBack={levelBack.onBack}
+        title={`Level ${n} · taps`}
+        value={taps}
+        best={levelStars ? "★".repeat(levelStars) : undefined}
       />
 
-      <View className="mt-4 flex-row items-center justify-between px-5">
-        <View>
-          <Text className="font-body-black text-sm text-ink">
-            ⏱ {mm}:{ss}
-          </Text>
-          <Text className="font-body-bold text-xs text-ink-soft">
-            {level.name} · par {level.par} taps
+      <View className="mt-2 flex-row items-center justify-between px-4">
+        <View className="flex-1">
+          <Text className="font-body-black text-sm text-white">{level.name}</Text>
+          <Text className="font-body-bold text-xs text-white/60">
+            Par {level.par} taps{taps > level.par ? " · over par" : ""}
           </Text>
         </View>
-        {level.locked.size > 0 && (
-          <View className="rounded-full bg-white px-3 py-1.5">
-            <Text className="font-body-bold text-xs text-ink">
-              🔩 Bolted pipes are already right
-            </Text>
-          </View>
-        )}
+        <View className="flex-row items-center rounded-full bg-white/10 px-3 py-1.5">
+          <Ionicons name="time" size={14} color="rgba(255,255,255,0.7)" />
+          <Text className="ml-1 font-body-black text-xs text-white">
+            {mm}:{ss}
+          </Text>
+        </View>
       </View>
+      {level.locked.size > 0 && (
+        <View className="mt-2 flex-row items-center self-center rounded-full bg-white/10 px-3 py-1">
+          <Ionicons name="construct" size={12} color="#C9A86A" />
+          <Text className="ml-1.5 font-body-bold text-xs text-white/80">
+            Bolted pipes are already right
+          </Text>
+        </View>
+      )}
 
       <View
         style={{
@@ -322,31 +415,32 @@ export default function PipeFlow() {
         onLayout={(e) => setArea({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })}
       >
         {tile > 0 && (
-          <Animated.View entering={ZoomIn} key={levelIdx}>
+          <Animated.View entering={ZoomIn.duration(320)} key={levelIdx}>
             <View
-              style={[
-                {
-                  padding: 6,
-                  borderRadius: 18,
-                  backgroundColor: "#FFFFFF",
-                  width: tile * level.cols + GAP * (level.cols - 1) + 12,
-                  flexDirection: "row",
-                  flexWrap: "wrap",
-                  gap: GAP,
-                },
-                cardShadow,
-              ]}
+              style={{
+                padding: 8,
+                borderRadius: 22,
+                backgroundColor: "rgba(4,8,20,0.45)",
+                borderWidth: 1.5,
+                borderColor: "rgba(127,208,255,0.18)",
+                // padding (2×8) plus the frame border (2×1.5), or the last column wraps
+                width: tile * level.cols + GAP * (level.cols - 1) + 19,
+                flexDirection: "row",
+                flexWrap: "wrap",
+                gap: GAP,
+              }}
             >
               {level.start.map((base, i) => (
                 <Tile
                   key={i}
+                  index={i}
                   base={base}
                   turns={turns[i] ?? 0}
                   size={tile}
                   wetOrder={wetOrder[i]}
                   kind={i === level.source ? "tap" : i === level.flower ? "flower" : "pipe"}
                   locked={level.locked.has(i)}
-                  onPress={() => tap(i)}
+                  onTap={onTap}
                 />
               ))}
             </View>
@@ -355,9 +449,9 @@ export default function PipeFlow() {
         {solved && <Confetti />}
       </View>
 
-      <View className="flex-row justify-center gap-3 pb-4">
-        <IconButton icon="grid-outline" label="All levels" onPress={() => setLevelIdx(null)} />
-        <IconButton icon="refresh" label="Restart level" onPress={() => startLevel(levelIdx)} />
+      <View className="flex-row items-center justify-center gap-4 pb-4">
+        <StageButton icon="grid-outline" label="All levels" onPress={() => setLevelIdx(null)} />
+        <StageButton icon="refresh" label="Restart level" onPress={() => startLevel(levelIdx)} />
       </View>
 
       {result && (
@@ -375,14 +469,14 @@ export default function PipeFlow() {
           onSecondary={() => setLevelIdx(null)}
           extra={
             <View className="mt-2 items-center">
-              <Stars count={result.stars} size={26} />
-              <Text className="mt-1 font-body-semi text-sm text-ink-mute">
+              <Stars count={result.stars} size={26} dark />
+              <Text className="mt-1 font-body-semi text-sm text-white/75">
                 {taps} taps (par {level.par}) · {mm}:{ss}
               </Text>
             </View>
           }
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }
