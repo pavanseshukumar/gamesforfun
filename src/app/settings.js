@@ -4,6 +4,7 @@ import { Alert, Platform, ScrollView, Switch, Text, TextInput, View } from "reac
 
 import BuddyPage, {
   GLASS,
+  GOLD,
   MUTED,
   Row,
   Section,
@@ -11,11 +12,13 @@ import BuddyPage, {
   useBuddyTone,
 } from "../components/BuddyPage";
 import Mascot, { MASCOTS } from "../components/Mascot";
+import { auraColour } from "../components/onboarding/BuddyField";
 import PressableScale from "../components/PressableScale";
 import useOutfit from "../games/useOutfit";
 import { haptic } from "../lib/haptics";
 import { sfx } from "../lib/sound";
 import { useGameStore } from "../store/useGameStore";
+import { FONTS } from "../theme";
 
 function confirm(title, message, onYes, yesLabel = "Reset") {
   if (Platform.OS === "web") {
@@ -55,14 +58,44 @@ export default function Settings() {
   const setControl = useGameStore((s) => s.setControl);
 
   return (
-    <BuddyPage title="Settings">
+    <BuddyPage
+      title="Settings"
+      hero={
+        <Text
+          style={{
+            marginTop: 14,
+            marginBottom: -6,
+            fontFamily: FONTS.black,
+            fontSize: 12,
+            letterSpacing: 1.4,
+            textTransform: "uppercase",
+            color: GOLD,
+          }}
+        >
+          Make it yours
+        </Text>
+      }
+    >
       <Section title="Me" delay={40} padded={false}>
         <View className="flex-row items-center px-4 pb-3 pt-4">
           <View
-            className="h-16 w-16 items-center justify-center overflow-hidden rounded-[22px]"
-            style={{ backgroundColor: `${aura}33` }}
+            style={{
+              width: 66,
+              height: 66,
+              borderRadius: 33,
+              borderWidth: 2,
+              borderColor: aura,
+              backgroundColor: `${aura}2E`,
+              alignItems: "center",
+              justifyContent: "center",
+              overflow: "hidden",
+              shadowColor: aura,
+              shadowOpacity: 0.5,
+              shadowRadius: 10,
+              shadowOffset: { width: 0, height: 0 },
+            }}
           >
-            <View style={{ marginTop: 10 }}>
+            <View style={{ marginTop: 12 }}>
               <Mascot variant={buddy} size={56} animated={false} outfit={outfit} />
             </View>
           </View>
@@ -123,9 +156,13 @@ export default function Settings() {
                       width: 58,
                       height: 58,
                       borderRadius: 29,
-                      borderWidth: selected ? 3 : 1,
-                      borderColor: selected ? "#FFFFFF" : "rgba(255,255,255,0.1)",
-                      backgroundColor: selected ? m.light : "rgba(255,255,255,0.06)",
+                      borderWidth: selected ? 2 : 1,
+                      borderColor: selected ? auraColour(key) : "rgba(255,255,255,0.1)",
+                      backgroundColor: selected ? `${auraColour(key)}33` : "rgba(255,255,255,0.06)",
+                      shadowColor: auraColour(key),
+                      shadowOpacity: selected ? 0.55 : 0,
+                      shadowRadius: 10,
+                      shadowOffset: { width: 0, height: 0 },
                       alignItems: "center",
                       justifyContent: "center",
                     }}
@@ -198,7 +235,7 @@ export default function Settings() {
         </Text>
       </Section>
 
-      <Section title="For grown-ups" delay={220} padded={false}>
+      <Section title="For grown-ups" delay={220} padded={false} gold>
         {account ? (
           <Row
             icon="mail"

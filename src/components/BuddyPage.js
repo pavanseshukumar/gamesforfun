@@ -137,12 +137,17 @@ export function Glass({ children, style, radius = 28, padded = true }) {
   );
 }
 
-/** A titled glass card; `delay` staggers its entrance. */
-export function Section({ title, delay = 0, children, padded = true }) {
+/**
+ * A titled glass card; `delay` staggers its entrance. `gold` marks grown-up
+ * content with a gold kicker and edge, like the onboarding's grown-up card.
+ */
+export function Section({ title, delay = 0, children, padded = true, gold = false }) {
   return (
     <Animated.View entering={FadeInDown.duration(320).delay(delay)} style={{ marginTop: 24 }}>
-      {title ? <Kicker>{title}</Kicker> : null}
-      <Glass padded={padded}>{children}</Glass>
+      {title ? <Kicker style={gold ? { color: GOLD } : null}>{title}</Kicker> : null}
+      <Glass padded={padded} style={gold ? { borderColor: "rgba(255,216,77,0.3)" } : null}>
+        {children}
+      </Glass>
     </Animated.View>
   );
 }
