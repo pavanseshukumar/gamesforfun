@@ -15,10 +15,10 @@ import Animated, {
   ZoomIn,
 } from "react-native-reanimated";
 
-import { IconButton } from "../../components/Buttons";
 import Confetti from "../../components/Confetti";
-import GameHeader from "../../components/GameHeader";
-import GradientScreen from "../../components/GradientScreen";
+import GameStage from "../../components/stage/GameStage";
+import { StageButton, StageHeader } from "../../components/stage/StageHud";
+import useLevelBack from "../../components/stage/useLevelBack";
 import {
   LevelDoneModal,
   LevelSelectScreen,
@@ -46,6 +46,9 @@ import { cardShadow, display } from "../../theme";
 import Svg, { Line } from "react-native-svg";
 
 const GAME = getGame("bridges");
+// Houses are little sand islands on the night lagoon.
+const SAND = "#FBEFD6";
+const SAND_RIM = "#E8CFA0";
 const BUDDIES = Object.keys(MASCOTS);
 const PLANK = "#B5793F";
 const now = () => Date.now();
@@ -100,7 +103,7 @@ function Island({ island, index, cell, have, selected, target, dim, shake }) {
                 width: size,
                 height: size,
                 borderRadius: size,
-                backgroundColor: over ? "#F0453A" : done ? "#1FB865" : "#FFFFFF",
+                backgroundColor: over ? "#F0453A" : done ? "#1FB865" : SAND,
                 borderWidth: target || selected ? 5 : 3,
                 borderColor:
                   ring === "#FFFFFF" ? MASCOTS[BUDDIES[index % BUDDIES.length]].base : ring,
@@ -136,7 +139,7 @@ function Island({ island, index, cell, have, selected, target, dim, shake }) {
               width: size,
               height: size,
               borderRadius: size,
-              backgroundColor: done ? "#E3F9EA" : "#FFFFFF",
+              backgroundColor: done ? "#E3F9EA" : SAND,
               borderWidth: selected || target ? 4 : 3,
               borderColor: selected
                 ? "#2E7FD0"
@@ -146,7 +149,7 @@ function Island({ island, index, cell, have, selected, target, dim, shake }) {
                     ? "#F0453A"
                     : done
                       ? "#1FB865"
-                      : "#FFFFFF",
+                      : SAND_RIM,
               alignItems: "center",
               justifyContent: "flex-end",
               overflow: "hidden",
@@ -246,7 +249,7 @@ function GridDots({ cols, rows, cell }) {
             width: 6,
             height: 6,
             borderRadius: 3,
-            backgroundColor: "rgba(255,255,255,0.55)",
+            backgroundColor: "rgba(255,255,255,0.22)",
           }}
         />,
       );
@@ -289,7 +292,19 @@ export default function BuddyBridges() {
   const level = levelIdx == null ? null : getLevel(levelIdx);
   const n = levelIdx == null ? 0 : levelIdx + 1;
   const hasNext = levelIdx != null && levelIdx < LEVEL_COUNT - 1;
-  const running = started && !solved;
+  const [paused, setPaused] = useState(false); // "Leave the game?" is open
+  const pausedAt = useRef(0);
+  const running = started && !solved && !paused;
+  const onPause = useCallback((asking) => {
+    if (asking) {
+      pausedAt.current = now();
+      setPaused(true);
+      return;
+    }
+    if (pausedAt.current) startedAt.current += now() - pausedAt.current;
+    pausedAt.current = 0;
+    setPaused(false);
+  }, []);
 
   useEffect(() => {
     if (!running) return undefined;
@@ -422,6 +437,15 @@ export default function BuddyBridges() {
   });
   const gesture = useExclusiveGestures(pan, tap);
 
+  // Back inside a level returns to the picker, asking first once you've built.
+  const levelBack = useLevelBack({
+    theme: GAME.id,
+    inLevel: level != null,
+    inProgress: level != null && started && !solved,
+    onLeave: () => setLevelIdx(null),
+    onPause,
+  });
+
   if (level == null) {
     return (
       <LevelSelectScreen
@@ -441,27 +465,28 @@ export default function BuddyBridges() {
   const targetIds = new Set(targets.map((t) => t.to));
 
   return (
-    <GradientScreen theme={GAME.id} edges={["top", "bottom"]}>
-      <GameHeader
+    <GameStage theme={GAME.id} confirmExit={false}>
+      {levelBack.prompt}
+      <StageHeader
+        onBack={levelBack.onBack}
         title={`Level ${n}`}
-        score={fmtTime(seconds)}
-        scoreLabel="Time"
-        popScore={false}
-        best={progress[n]?.stars ? "⭐".repeat(progress[n].stars) : undefined}
+        value={fmtTime(seconds)}
+        popValue={false}
+        best={progress[n]?.stars ? "★".repeat(progress[n].stars) : undefined}
       />
-      <View className="mt-3 px-5">
-        <StarTimer seconds={seconds} goal={level.goal} running={running} />
+      <View className="mt-2 px-4">
+        <StarTimer seconds={seconds} goal={level.goal} running={running} dark />
       </View>
-      <View className="mt-2 px-5">
+      <View className="mt-2 px-4">
         <View className="flex-row items-center">
-          <Text className="font-body-black text-sm text-ink">{level.name}</Text>
-          <View className="ml-2 rounded-full bg-white px-2 py-0.5">
-            <Text className="font-body-black text-[10px] text-ink">
+          <Text className="font-body-black text-sm text-white">{level.name}</Text>
+          <View className="ml-2 rounded-full bg-white/10 px-2 py-0.5">
+            <Text className="font-body-black text-[10px] text-white/80">
               {level.diagonal ? "↔ ↕ ↗ straight + diagonal" : "↔ ↕ straight only"}
             </Text>
           </View>
         </View>
-        <Text className="font-body-bold text-xs text-ink-soft">
+        <Text className="font-body-bold text-xs text-white/60">
           {drag
             ? targets.length
               ? "Let go on a + house to build a bridge"
@@ -494,7 +519,7 @@ export default function BuddyBridges() {
               }}
             >
               <LinearGradient
-                colors={["#7FD3F2", "#4FB0E6"]}
+                colors={["#1F5C8C", "#0F3557"]}
                 style={{ position: "absolute", top: 0, left: 0, right: 0, bottom: 0 }}
               />
               <GestureDetector gesture={gesture}>
@@ -546,9 +571,9 @@ export default function BuddyBridges() {
         {solved && <Confetti />}
       </View>
 
-      <View className="flex-row justify-center gap-3 pb-4">
-        <IconButton icon="grid-outline" label="All levels" onPress={() => setLevelIdx(null)} />
-        <IconButton icon="refresh" label="Restart level" onPress={() => startLevel(levelIdx)} />
+      <View className="flex-row items-center justify-center gap-4 pb-4">
+        <StageButton icon="grid-outline" label="All levels" onPress={() => setLevelIdx(null)} />
+        <StageButton icon="refresh" label="Restart level" onPress={() => startLevel(levelIdx)} />
       </View>
 
       {result && (
@@ -563,6 +588,6 @@ export default function BuddyBridges() {
           detail={`${fmtTime(result.time)} (3★ within ${fmtTime(level.goal)})`}
         />
       )}
-    </GradientScreen>
+    </GameStage>
   );
 }

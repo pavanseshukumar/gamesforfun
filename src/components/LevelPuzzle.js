@@ -1,6 +1,7 @@
 /**
  * Shared pieces for level-based puzzle games: the level select screen, a hook
  * that records a cleared level (stars, best, XP) and the "level done" modal.
+ * Games with a night-stage palette (stage/stages.js) get the stage look.
  */
 import { router } from "expo-router";
 import { useCallback } from "react";
@@ -13,15 +14,41 @@ import GameOverModal from "./GameOverModal";
 import GradientScreen from "./GradientScreen";
 import LevelGrid, { Stars, totalStars } from "./LevelGrid";
 import LevelsHeader from "./LevelsHeader";
+import GameStage from "./stage/GameStage";
+import { StageLevelsBar, StageLevelsHeader } from "./stage/StageLevels";
+import { STAGES } from "./stage/stages";
 
 // Stable fallback: a fresh {} per render would make the store selector loop forever.
 const NO_PROGRESS = {};
 
 /** This game's level progress: { [levelNumber]: { stars, score } }. */
-export const useLevelProgress = (gameId) =>
-  useGameStore((s) => s.levels?.[gameId] ?? NO_PROGRESS);
+export const useLevelProgress = (gameId) => useGameStore((s) => s.levels?.[gameId] ?? NO_PROGRESS);
 
 export function LevelSelectScreen({ game, blurb, levelNames, progress, onPick }) {
+  const stage = STAGES[game.id];
+  if (stage) {
+    return (
+      <GameStage theme={game.id} confirmExit={false}>
+        <StageLevelsBar onBack={() => router.back()} />
+        <ScrollView contentContainerStyle={{ padding: 20, paddingTop: 8, paddingBottom: 40 }}>
+          <StageLevelsHeader
+            game={game}
+            stage={stage}
+            stars={totalStars(progress)}
+            max={levelNames.length * 3}
+            blurb={blurb}
+          />
+          <LevelGrid
+            levels={levelNames}
+            progress={progress}
+            onPick={onPick}
+            accent={stage.accent}
+            dark
+          />
+        </ScrollView>
+      </GameStage>
+    );
+  }
   return (
     <GradientScreen theme={game.id} edges={["top", "bottom"]}>
       <View className="flex-row items-center justify-between px-5 pb-1 pt-2">
@@ -64,6 +91,8 @@ export function useLevelComplete(gameId) {
 }
 
 export function LevelDoneModal({ game, title, result, best, hasNext, onNext, onLevels, detail }) {
+  // Stage games show this on the card's glass panel, so stars and text go light.
+  const dark = STAGES[game.id] != null;
   return (
     <GameOverModal
       title={title}
@@ -79,9 +108,14 @@ export function LevelDoneModal({ game, title, result, best, hasNext, onNext, onL
       onSecondary={onLevels}
       extra={
         <View className="mt-2 items-center">
-          <Stars count={result.stars} size={26} />
+          <Stars count={result.stars} size={26} dark={dark} />
           {detail ? (
-            <Text className="mt-1 font-body-semi text-sm text-ink-mute">{detail}</Text>
+            <Text
+              className="mt-1 font-body-semi text-sm text-ink-mute"
+              style={dark ? { color: "rgba(255,255,255,0.75)" } : null}
+            >
+              {detail}
+            </Text>
           ) : null}
         </View>
       }
