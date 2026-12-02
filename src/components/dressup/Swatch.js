@@ -52,8 +52,13 @@ function Swatch({
           padding: PAD,
           borderWidth: BORDER,
           borderColor: worn ? accent : "rgba(255,255,255,0.08)",
+          // The worn one glows in the buddy's colour, like the next level on a level list.
+          shadowColor: accent,
+          shadowOpacity: worn ? 0.5 : 0,
+          shadowRadius: 12,
+          shadowOffset: { width: 0, height: 0 },
           backgroundColor: worn
-            ? "rgba(255,255,255,0.13)"
+            ? `${accent}22`
             : unlocked
               ? "rgba(255,255,255,0.07)"
               : "rgba(255,255,255,0.03)",

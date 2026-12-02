@@ -28,12 +28,18 @@ import { haptic } from "../../lib/haptics";
 import { DURATION, settle } from "../../lib/motion";
 import { sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
-import { display } from "../../theme";
+import { display, FONTS } from "../../theme";
 
 const GAP = 10;
 const LAST = BUDDY_ORDER.length - 1;
 const TRY_ON_MS = 2600; // how long a locked item stays on for a look
 const GOLD = "#FFD84D";
+const KICKER = {
+  fontFamily: FONTS.black,
+  fontSize: 12,
+  letterSpacing: 1.4,
+  textTransform: "uppercase",
+};
 
 /** A worn item as a glass chip; tapping it takes the item off. */
 function WornChip({ item, onRemove }) {
@@ -213,6 +219,9 @@ function BuddyPager({
 
       <View style={{ alignItems: "center", paddingHorizontal: 24, marginTop: 8 }}>
         <Animated.View key={key} entering={FadeIn.duration(220)} style={{ alignItems: "center" }}>
+          <Text style={[KICKER, { color: auraColour(key) }]}>
+            Buddy {BUDDY_ORDER.indexOf(key) + 1} of {BUDDY_ORDER.length}
+          </Text>
           <Text style={[display(40), { color: "#FFFFFF" }]} accessibilityLiveRegion="polite">
             {MASCOTS[key].name}
           </Text>
@@ -340,11 +349,14 @@ export default function DressUp() {
         showsVerticalScrollIndicator={false}
       >
         <Animated.View entering={FadeInDown.duration(400)}>
-          <View className="flex-row items-center justify-between px-5 pt-2">
-            <Text style={[display(44), { color: "#FFFFFF" }]} accessibilityRole="header">
-              Dress up
-            </Text>
-            <View className="flex-row items-center gap-2">
+          <View className="flex-row items-end justify-between px-5 pt-3">
+            <View>
+              <Text style={[KICKER, { color: GOLD }]}>The fitting room</Text>
+              <Text style={[display(44), { color: "#FFFFFF" }]} accessibilityRole="header">
+                Dress up
+              </Text>
+            </View>
+            <View className="mb-2 flex-row items-center gap-2">
               <View
                 style={{ ...GLASS, borderRadius: 999 }}
                 className="flex-row items-center px-3.5 py-2"
@@ -400,7 +412,12 @@ export default function DressUp() {
           entering={FadeInDown.duration(400).delay(160)}
           style={{ alignItems: "center" }}
         >
-          <View style={{ width: inner, marginTop: 18 }}>
+          <View style={{ width: inner, marginTop: 22 }}>
+            <Text
+              style={[KICKER, { color: "rgba(255,255,255,0.5)", marginLeft: 4, marginBottom: 10 }]}
+            >
+              Wardrobe
+            </Text>
             {/* Inline radii: NativeWind classes that change with state can drop on device. */}
             <View
               style={{
@@ -435,9 +452,9 @@ export default function DressUp() {
                             left: 0,
                             right: 0,
                             borderRadius: 999,
-                            backgroundColor: "rgba(255,255,255,0.16)",
+                            backgroundColor: `${accent}33`,
                             borderWidth: 1,
-                            borderColor: "rgba(255,255,255,0.3)",
+                            borderColor: `${accent}88`,
                           }}
                         />
                       )}
