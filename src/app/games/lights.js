@@ -46,7 +46,8 @@ const GAP = 8;
 const FILL = { position: "absolute", top: 0, left: 0, right: 0, bottom: 0 };
 
 /**
- * One lamp: a dark glass bulb that glows warm amber, with a halo, when lit.
+ * One lamp: a dark glass bulb that glows warm amber when lit (all inside its
+ * own tile, so lit lamps never bleed onto their neighbours).
  * Memoised with a stable `onTap(index)` so a tap only redraws the lamps it
  * flips; taps register on touch-down.
  */
@@ -69,7 +70,6 @@ const Lamp = memo(function Lamp({ index, lit, size, delay, hinted, onTap }) {
 
   const tileStyle = useAnimatedStyle(() => ({ transform: [{ scale: pop.value }] }));
   const glowStyle = useAnimatedStyle(() => ({ opacity: glow.value }));
-  const haloStyle = useAnimatedStyle(() => ({ opacity: glow.value * 0.2 }));
   const ringStyle = useAnimatedStyle(() => ({ opacity: ring.value }));
   const r = size * 0.28;
 
@@ -81,23 +81,6 @@ const Lamp = memo(function Lamp({ index, lit, size, delay, hinted, onTap }) {
       accessibilityLabel={`Lamp ${index + 1}, ${lit ? "on" : "off"}`}
       style={{ width: size, height: size }}
     >
-      {/* halo spilling past the tile when lit */}
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          {
-            position: "absolute",
-            left: -size * 0.08,
-            top: -size * 0.08,
-            width: size * 1.16,
-            height: size * 1.16,
-            borderRadius: size * 0.34,
-            backgroundColor: "#FFC300",
-            opacity: 0,
-          },
-          haloStyle,
-        ]}
-      />
       <Animated.View style={[{ width: size, height: size }, tileStyle]}>
         {/* off: dark glass with a dim filament */}
         <View
