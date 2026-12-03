@@ -96,14 +96,15 @@ export default function DailyPuzzle() {
     setPhase("playing");
   };
 
+  // Returns whether the tile moved (SlidingBoard glides a refused tile back).
   const tap = (index) => {
-    if (phase !== "playing") return;
+    if (phase !== "playing") return false;
     const { board: current, moves: done } = live.current;
-    if (isSolved(current)) return;
+    if (isSolved(current)) return false;
     const next = slide(current, index);
     if (!next) {
       haptic.select();
-      return;
+      return false;
     }
     haptic.tap();
     sfx("slide");

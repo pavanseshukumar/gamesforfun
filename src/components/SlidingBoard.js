@@ -23,11 +23,18 @@ import { settle } from "../lib/motion";
 const GAP = 6;
 const PAD = 8;
 
+// A touch that moves less than this is a tap, even if the drag tracker woke up.
+const TAP_SLOP = 10;
+
 /**
  * One picture tile. Tap it, or drag it toward the gap: it follows the finger
  * along that one direction (never past the gap), and slides in once dragged
- * a quarter of the way or flicked; otherwise it springs back.
+ * a quarter of the way or flicked; otherwise it glides back.
  * `dx`/`dy` point toward the gap when this tile is next to it (else both 0).
+ *
+ * A legal move starts gliding on the UI thread at once, from wherever the tile
+ * is, straight to its new cell; the board update that follows finds it already
+ * on its way and leaves it alone, so there is no stutter or double move.
  */
 function Tile({ id, index, size, tile, variant, inner, showNumber, onMove, dx, dy }) {
   const cell = tile + GAP;
@@ -35,20 +42,24 @@ function Tile({ id, index, size, tile, variant, inner, showNumber, onMove, dx, d
   const y = useSharedValue(Math.floor(index / size) * cell);
   const drag = useSharedValue(0); // how far the finger has pulled it toward the gap
   const press = useSharedValue(1);
-  // Where the tile belongs now and which way it may slide. Gestures read these
-  // shared values, never props: a gesture can keep its first callbacks, and a
-  // stale direction let a tile be dragged over its neighbour.
+  // Where the tile is heading, its board cell, and which way it may slide.
+  // Gestures read these shared values, never props: a gesture can keep its
+  // first callbacks, and a stale direction let a tile be dragged over its neighbour.
   const home = useSharedValue({ x: (index % size) * cell, y: Math.floor(index / size) * cell });
+  const base = useSharedValue({ x: (index % size) * cell, y: Math.floor(index / size) * cell });
   const dir = useSharedValue({ dx, dy });
   const moveRef = useRef(onMove);
 
   useEffect(() => {
     const hx = (index % size) * cell;
     const hy = Math.floor(index / size) * cell;
+    base.set({ x: hx, y: hy });
+    const h = home.get();
+    if (h.x === hx && h.y === hy) return; // already gliding there (moved from a gesture)
     home.set({ x: hx, y: hy });
     x.set(settle(hx));
     y.set(settle(hy));
-  }, [index, size, cell, x, y, home]);
+  }, [index, size, cell, x, y, home, base]);
   useEffect(() => {
     dir.set({ dx, dy });
   }, [dx, dy, dir]);
@@ -56,15 +67,39 @@ function Tile({ id, index, size, tile, variant, inner, showNumber, onMove, dx, d
     moveRef.current = onMove;
   }, [onMove]);
 
-  // Ask the board to move this tile, then settle onto whichever cell it now
-  // owns: its new one if the move happened, its old one if it was refused.
+  // Tell the board. If it refused (the board changed under the finger), glide
+  // back to the cell the tile really owns.
   const fire = useCallback(() => {
-    moveRef.current?.();
-    setTimeout(() => {
-      x.set(settle(home.get().x));
-      y.set(settle(home.get().y));
-    }, 0);
-  }, [home, x, y]);
+    if (moveRef.current?.() !== false) return;
+    const b = base.get();
+    home.set(b);
+    x.set(settle(b.x));
+    y.set(settle(b.y));
+  }, [base, home, x, y]);
+
+  // A legal move, on the UI thread: glide from where the tile is shown now
+  // (including any drag) to the next cell toward the gap, then tell the board.
+  const commit = (ux, uy) => {
+    "worklet";
+    const tx = base.value.x + ux * cell;
+    const ty = base.value.y + uy * cell;
+    x.set(x.value + drag.value * ux);
+    y.set(y.value + drag.value * uy);
+    drag.set(0);
+    home.set({ x: tx, y: ty });
+    x.set(settle(tx));
+    y.set(settle(ty));
+    scheduleOnRN(fire);
+  };
+
+  // A tap: slide in if next to the gap; otherwise ask anyway (the board answers with a nudge).
+  const tapped = () => {
+    "worklet";
+    const { dx: ux, dy: uy } = dir.value;
+    press.set(withSequence(withTiming(0.94, { duration: 70 }), withTiming(1, { duration: 120 })));
+    if (ux === 0 && uy === 0) scheduleOnRN(fire);
+    else commit(ux, uy);
+  };
 
   const pan = usePanGesture({
     // Start tracking almost at once, so the tile stays glued to the finger.
@@ -78,6 +113,12 @@ function Tile({ id, index, size, tile, variant, inner, showNumber, onMove, dx, d
     },
     onDeactivate: (e) => {
       "worklet";
+      // A wobbly tap wakes the drag tracker first: still count it as a tap.
+      if (Math.abs(e.translationX) < TAP_SLOP && Math.abs(e.translationY) < TAP_SLOP) {
+        drag.set(0);
+        tapped();
+        return;
+      }
       const { dx: ux, dy: uy } = dir.value;
       if (ux === 0 && uy === 0) {
         drag.set(0);
@@ -85,23 +126,14 @@ function Tile({ id, index, size, tile, variant, inner, showNumber, onMove, dx, d
       }
       const speed = e.velocityX * ux + e.velocityY * uy;
       // A quarter of the way, or a light flick toward the gap, is enough.
-      if (drag.value > cell * 0.25 || (speed > 250 && drag.value > 2)) {
-        // Keep the tile where the finger left it; the board update springs it home.
-        x.set(x.value + drag.value * ux);
-        y.set(y.value + drag.value * uy);
-        drag.set(0);
-        scheduleOnRN(fire);
-      } else {
-        drag.set(settle(0));
-      }
+      if (drag.value > cell * 0.25 || (speed > 250 && drag.value > 2)) commit(ux, uy);
+      else drag.set(settle(0));
     },
   });
   const tap = useTapGesture({
     onActivate: () => {
       "worklet";
-      // A quick pulse for taps only; drags never change the tile's size.
-      press.set(withSequence(withTiming(0.94, { duration: 70 }), withTiming(1, { duration: 120 })));
-      scheduleOnRN(fire);
+      tapped();
     },
   });
   // A drag wins over a tap, so sliding never also counts as a tap.
@@ -156,7 +188,8 @@ function Tile({ id, index, size, tile, variant, inner, showNumber, onMove, dx, d
 
 /**
  * An N×N sliding picture board (N from the board's length). Tap a tile or drag
- * it into the gap; tiles spring to their cells; when `solved`, the whole picture
+ * it into the gap; tiles glide to their cells. `onTap(index)` returns false when
+ * it refuses a move, so a tile that started sliding glides back; when `solved`, the whole picture
  * fades in with the mascot alive.
  */
 // `dark`: a glass frame for night-stage screens.
@@ -207,7 +240,7 @@ export default function SlidingBoard({
                 variant={variant}
                 inner={inner}
                 showNumber={showNumbers && !solved}
-                onMove={() => onTap(index)}
+                onMove={() => onTap(index) !== false}
                 dx={nextToGap ? gapX - tx : 0}
                 dy={nextToGap ? gapY - ty : 0}
               />

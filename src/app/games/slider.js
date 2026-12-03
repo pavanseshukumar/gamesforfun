@@ -93,13 +93,14 @@ export default function PictureSlider() {
     sfx("go");
   }, []);
 
+  // Returns whether the tile moved (SlidingBoard glides a refused tile back).
   const tap = (index) => {
     const { board: current, moves: done } = live.current;
-    if (solved || isSolved(current)) return;
+    if (solved || isSolved(current)) return false;
     const next = slide(current, index);
     if (!next) {
       haptic.select();
-      return;
+      return false;
     }
     haptic.tap();
     sfx("slide");
@@ -108,7 +109,7 @@ export default function PictureSlider() {
     live.current = { board: next, moves: nextMoves };
     setBoard(next);
     setMoves(nextMoves);
-    if (!isSolved(next)) return;
+    if (!isSolved(next)) return true;
 
     setSolved(true);
     haptic.success();
