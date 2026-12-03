@@ -30,83 +30,107 @@ const TAP_SLOP = 10;
  * One picture tile. Tap it, or drag it toward the gap: it follows the finger
  * along that one direction (never past the gap), and slides in once dragged
  * a quarter of the way or flicked; otherwise it glides back.
- * `dx`/`dy` point toward the gap when this tile is next to it (else both 0).
  *
- * A legal move starts gliding on the UI thread at once, from wherever the tile
- * is, straight to its new cell; the board update that follows finds it already
- * on its way and leaves it alone, so there is no stutter or double move.
+ * The board's live layout is kept on the UI thread: `slot` (this tile's cell)
+ * and the board's shared `gap`. A move swaps them there at once, so the next
+ * touch, however quick, already sees the new gap. React's board catches up a
+ * moment later and agrees. Waiting for React instead let a fast second move aim
+ * at the old gap: it slid onto a neighbour, was refused and bounced back.
  */
-function Tile({ id, index, size, tile, variant, inner, showNumber, onMove, dx, dy }) {
+function Tile({ id, index, size, tile, variant, inner, showNumber, onMove, gap, locked, pending }) {
   const cell = tile + GAP;
   const x = useSharedValue((index % size) * cell);
   const y = useSharedValue(Math.floor(index / size) * cell);
+  const slot = useSharedValue(index); // the cell this tile owns right now
   const drag = useSharedValue(0); // how far the finger has pulled it toward the gap
+  const way = useSharedValue({ dx: 0, dy: 0 }); // the direction this drag may go
   const press = useSharedValue(1);
-  // Where the tile is heading, its board cell, and which way it may slide.
-  // Gestures read these shared values, never props: a gesture can keep its
-  // first callbacks, and a stale direction let a tile be dragged over its neighbour.
-  const home = useSharedValue({ x: (index % size) * cell, y: Math.floor(index / size) * cell });
-  const base = useSharedValue({ x: (index % size) * cell, y: Math.floor(index / size) * cell });
-  const dir = useSharedValue({ dx, dy });
   const moveRef = useRef(onMove);
-
-  useEffect(() => {
-    const hx = (index % size) * cell;
-    const hy = Math.floor(index / size) * cell;
-    base.set({ x: hx, y: hy });
-    const h = home.get();
-    if (h.x === hx && h.y === hy) return; // already gliding there (moved from a gesture)
-    home.set({ x: hx, y: hy });
-    x.set(settle(hx));
-    y.set(settle(hy));
-  }, [index, size, cell, x, y, home, base]);
-  useEffect(() => {
-    dir.set({ dx, dy });
-  }, [dx, dy, dir]);
   useEffect(() => {
     moveRef.current = onMove;
   }, [onMove]);
 
-  // Tell the board. If it refused (the board changed under the finger), glide
-  // back to the cell the tile really owns.
-  const fire = useCallback(() => {
-    if (moveRef.current?.() !== false) return;
-    const b = base.get();
-    home.set(b);
-    x.set(settle(b.x));
-    y.set(settle(b.y));
-  }, [base, home, x, y]);
+  // React's board moved this tile (a new puzzle, a reset, or a move it accepted).
+  // While gesture moves are still on their way to React, the UI thread is ahead:
+  // leave it be, or a tile would glide back and forth.
+  useEffect(() => {
+    if (pending.get() > 0 || slot.get() === index) return;
+    slot.set(index);
+    x.set(settle((index % size) * cell));
+    y.set(settle(Math.floor(index / size) * cell));
+  }, [index, size, cell, slot, x, y, pending]);
 
-  // A legal move, on the UI thread: glide from where the tile is shown now
-  // (including any drag) to the next cell toward the gap, then tell the board.
+  // Which way this tile may slide now: toward the gap if they touch, else nowhere.
+  const dirNow = () => {
+    "worklet";
+    if (locked.value) return { dx: 0, dy: 0 };
+    const s = slot.value;
+    const g = gap.value;
+    const dx = (g % size) - (s % size);
+    const dy = Math.floor(g / size) - Math.floor(s / size);
+    if (Math.abs(dx) + Math.abs(dy) !== 1) return { dx: 0, dy: 0 };
+    return { dx, dy };
+  };
+
+  // React's answer to a move. If it refused, undo the swap and glide back.
+  const report = useCallback(
+    (from, to) => {
+      const ok = moveRef.current?.(from) !== false;
+      pending.set(Math.max(0, pending.get() - 1));
+      if (ok) return;
+      slot.set(from);
+      gap.set(to);
+      x.set(settle((from % size) * cell));
+      y.set(settle(Math.floor(from / size) * cell));
+    },
+    [pending, slot, gap, x, y, size, cell],
+  );
+  // A tap on a tile that can't move: let the board answer (a gentle nudge).
+  const ask = useCallback((from) => {
+    moveRef.current?.(from);
+  }, []);
+
+  // A legal move, on the UI thread: swap tile and gap, then glide from where the
+  // tile is shown now (including any drag) straight into its new cell.
   const commit = (ux, uy) => {
     "worklet";
-    const tx = base.value.x + ux * cell;
-    const ty = base.value.y + uy * cell;
+    const d = dirNow();
+    if (d.dx !== ux || d.dy !== uy) {
+      // The gap moved away mid-drag (another finger): glide back instead.
+      drag.set(settle(0));
+      return;
+    }
+    const from = slot.value;
+    const to = gap.value;
     x.set(x.value + drag.value * ux);
     y.set(y.value + drag.value * uy);
     drag.set(0);
-    home.set({ x: tx, y: ty });
-    x.set(settle(tx));
-    y.set(settle(ty));
-    scheduleOnRN(fire);
+    slot.set(to);
+    gap.set(from);
+    pending.set(pending.value + 1);
+    x.set(settle((to % size) * cell));
+    y.set(settle(Math.floor(to / size) * cell));
+    scheduleOnRN(report, from, to);
   };
 
-  // A tap: slide in if next to the gap; otherwise ask anyway (the board answers with a nudge).
   const tapped = () => {
     "worklet";
-    const { dx: ux, dy: uy } = dir.value;
     press.set(withSequence(withTiming(0.94, { duration: 70 }), withTiming(1, { duration: 120 })));
-    if (ux === 0 && uy === 0) scheduleOnRN(fire);
-    else commit(ux, uy);
+    const d = dirNow();
+    if (d.dx === 0 && d.dy === 0) scheduleOnRN(ask, slot.value);
+    else commit(d.dx, d.dy);
   };
 
   const pan = usePanGesture({
     // Start tracking almost at once, so the tile stays glued to the finger.
     minDistance: 1,
+    onActivate: () => {
+      "worklet";
+      way.set(dirNow());
+    },
     onUpdate: (e) => {
       "worklet";
-      const { dx: ux, dy: uy } = dir.value;
+      const { dx: ux, dy: uy } = way.value;
       if (ux === 0 && uy === 0) return;
       const along = e.translationX * ux + e.translationY * uy;
       drag.set(Math.max(0, Math.min(cell, along)));
@@ -119,7 +143,7 @@ function Tile({ id, index, size, tile, variant, inner, showNumber, onMove, dx, d
         tapped();
         return;
       }
-      const { dx: ux, dy: uy } = dir.value;
+      const { dx: ux, dy: uy } = way.value;
       if (ux === 0 && uy === 0) {
         drag.set(0);
         return;
@@ -141,8 +165,8 @@ function Tile({ id, index, size, tile, variant, inner, showNumber, onMove, dx, d
 
   const style = useAnimatedStyle(() => ({
     transform: [
-      { translateX: x.value + drag.value * dir.value.dx },
-      { translateY: y.value + drag.value * dir.value.dy },
+      { translateX: x.value + drag.value * way.value.dx },
+      { translateY: y.value + drag.value * way.value.dy },
       { scale: press.value },
     ],
   }));
@@ -207,8 +231,17 @@ export default function SlidingBoard({
   const tile = (inner - GAP * (size - 1)) / size;
   const blank = blankOf(size);
   const gapAt = board.indexOf(blank);
-  const gapX = gapAt % size;
-  const gapY = Math.floor(gapAt / size);
+  // The live layout on the UI thread (see Tile): the gap, whether moves are
+  // closed, and how many gesture moves React hasn't answered yet.
+  const gap = useSharedValue(gapAt);
+  const locked = useSharedValue(solved);
+  const pending = useSharedValue(0);
+  useEffect(() => {
+    if (pending.get() === 0) gap.set(gapAt);
+  }, [gapAt, gap, pending]);
+  useEffect(() => {
+    locked.set(solved);
+  }, [solved, locked]);
 
   return (
     <Animated.View entering={ZoomIn}>
@@ -226,10 +259,6 @@ export default function SlidingBoard({
         <View style={{ flex: 1 }}>
           {board.map((id, index) => {
             if (id === blank) return null;
-            // Tiles touching the gap can be dragged toward it (not once solved).
-            const tx = index % size;
-            const ty = Math.floor(index / size);
-            const nextToGap = !solved && Math.abs(tx - gapX) + Math.abs(ty - gapY) === 1;
             return (
               <Tile
                 key={id}
@@ -240,9 +269,10 @@ export default function SlidingBoard({
                 variant={variant}
                 inner={inner}
                 showNumber={showNumbers && !solved}
-                onMove={() => onTap(index) !== false}
-                dx={nextToGap ? gapX - tx : 0}
-                dy={nextToGap ? gapY - ty : 0}
+                onMove={onTap}
+                gap={gap}
+                locked={locked}
+                pending={pending}
               />
             );
           })}
