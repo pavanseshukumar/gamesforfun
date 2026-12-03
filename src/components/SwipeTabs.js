@@ -1,11 +1,26 @@
 import { createStandardRouterNavigator, TabRouter } from "expo-router";
-import { useEffect, useRef } from "react";
+import { createContext, useContext, useEffect, useMemo, useRef } from "react";
 import { View } from "react-native";
 import PagerView from "react-native-pager-view";
 
 import { MASCOTS } from "../games/buddies";
 import { useGameStore } from "../store/useGameStore";
 import TabBar from "./TabBar";
+
+// Lets a sideways scroller inside a tab pause the page swipe while a finger is on it.
+const PagerHold = createContext(null);
+const NO_HOLD = {};
+
+/**
+ * Touch props for a horizontal ScrollView inside a tab (game shelves, carousels,
+ * the buddy picker). On Android the pager claims a sideways drag before a nested
+ * row can, so the row never scrolled; while a finger is down on the row, the
+ * pager's own swipe is paused, and it comes back as soon as the finger lifts.
+ * Outside the tabs this returns no props.
+ */
+export function usePagerHold() {
+  return useContext(PagerHold) ?? NO_HOLD;
+}
 
 /**
  * The three main screens side by side, like WhatsApp: swipe left or right and
@@ -41,44 +56,64 @@ function SwipeTabsContent({ state, descriptors, actions, emitter, preload }) {
     }
   }, [state.index]);
 
+  // See usePagerHold: rows pause the page swipe from touch down to lift.
+  const hold = useMemo(() => {
+    const set = (on) => pager.current?.setScrollEnabled(on);
+    return {
+      onTouchStart: () => set(false),
+      onTouchEnd: () => set(true),
+      onTouchCancel: () => set(true),
+      onScrollEndDrag: () => set(true),
+    };
+  }, []);
+
   const navigateToTab = (key) => {
     const route = state.routes.find((r) => r.key === key);
     if (route) actions.navigate(route.name);
   };
 
   return (
-    <View style={{ flex: 1, backgroundColor: backdrop }}>
-      <PagerView
-        ref={pager}
-        style={{ flex: 1 }}
-        initialPage={state.index}
-        offscreenPageLimit={state.routes.length}
-        // A finished swipe: tell the router which screen is open now.
-        onPageSelected={(e) => {
-          const i = e.nativeEvent.position;
-          page.current = i;
-          if (i !== state.index) actions.navigate(state.routes[i].name);
-        }}
-      >
-        {state.routes.map((route, i) => {
-          const descriptor = descriptors[route.key];
-          const placeholder = descriptor?.route?.key === undefined;
-          return (
-            // Keyed by position: a placeholder page turns into its real screen in place.
-            <View key={i} style={{ flex: 1 }} collapsable={false}>
-              {placeholder ? null : descriptor.render()}
-            </View>
-          );
-        })}
-      </PagerView>
-      <TabBar state={state} emitter={emitter} navigateToTab={navigateToTab} />
-    </View>
+    <PagerHold.Provider value={hold}>
+      <View style={{ flex: 1, backgroundColor: backdrop }}>
+        <PagerView
+          ref={pager}
+          style={{ flex: 1 }}
+          initialPage={state.index}
+          offscreenPageLimit={state.routes.length}
+          // A finished swipe: tell the router which screen is open now.
+          onPageSelected={(e) => {
+            const i = e.nativeEvent.position;
+            page.current = i;
+            if (i !== state.index) actions.navigate(state.routes[i].name);
+          }}
+        >
+          {state.routes.map((route, i) => {
+            const descriptor = descriptors[route.key];
+            const placeholder = descriptor?.route?.key === undefined;
+            return (
+              // Keyed by position: a placeholder page turns into its real screen in place.
+              <View key={i} style={{ flex: 1 }} collapsable={false}>
+                {placeholder ? null : descriptor.render()}
+              </View>
+            );
+          })}
+        </PagerView>
+        <TabBar state={state} emitter={emitter} navigateToTab={navigateToTab} />
+      </View>
+    </PagerHold.Provider>
   );
 }
 
-/** Every declared tab, in order: routes not visited yet stand in as placeholders. */
+/**
+ * Every declared tab, in the declared order: routes not visited yet stand in as
+ * placeholders. Routes join the state in the order they were visited (opening
+ * the app on Games put Games first), so they are always re-sorted here.
+ */
 function withAllTabs(state, descriptors) {
-  if (state.routeNames.every((name) => state.routes.some((r) => r.name === name))) return state;
+  const inOrder =
+    state.routes.length === state.routeNames.length &&
+    state.routeNames.every((name, i) => state.routes[i].name === name);
+  if (inOrder) return state;
   const focusedKey = state.routes[state.index]?.key;
   const routes = state.routeNames.map(
     (name) =>

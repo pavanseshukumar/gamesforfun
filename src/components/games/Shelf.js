@@ -6,6 +6,7 @@ import { playRoute } from "../../games/playRoute";
 import { display } from "../../theme";
 import { GLASS, GOLD } from "../BuddyPage";
 import PressableScale from "../PressableScale";
+import { usePagerHold } from "../SwipeTabs";
 import { stageFor } from "../stage/stages";
 import GameArt from "./GameArt";
 import { ProgressLabel } from "./Spotlight";
@@ -143,6 +144,7 @@ export default function Shelf({
   onSeeAll = null, // shows a "See all" link in place of the game count
 }) {
   const Card = CARDS[shape];
+  const hold = usePagerHold(); // the row scrolls, not the tabs
   return (
     <View style={{ marginTop: 26 }}>
       <View className="flex-row items-center px-5">
@@ -192,6 +194,7 @@ export default function Shelf({
         )}
       </View>
       <ScrollView
+        {...hold}
         horizontal
         showsHorizontalScrollIndicator={false}
         contentContainerStyle={{

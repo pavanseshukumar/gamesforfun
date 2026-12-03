@@ -13,6 +13,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { GLASS, MUTED } from "../../components/BuddyPage";
 import Swatch from "../../components/dressup/Swatch";
+import { usePagerHold } from "../../components/SwipeTabs";
 import Mascot, { MASCOTS } from "../../components/Mascot";
 import BuddyField, {
   auraColour,
@@ -168,11 +169,13 @@ function BuddyPager({
   // The name and tagline follow an arrow straight away; the save follows the glide.
   const key = BUDDY_ORDER[target ?? index];
   const stageH = size * 1.32;
+  const hold = usePagerHold(); // swiping the buddies, not the tabs
 
   return (
     <View>
       <View style={{ height: stageH, justifyContent: "center" }}>
         <Animated.ScrollView
+          {...hold}
           ref={scroller}
           horizontal
           pagingEnabled

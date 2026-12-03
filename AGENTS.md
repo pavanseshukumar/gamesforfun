@@ -131,7 +131,9 @@ Docs: https://docs.expo.dev/eas/index.md
   `components/SwipeTabs.js` (WhatsApp-style swipe between them): a custom navigator from
   `createStandardRouterNavigator(Content, TabRouter)` around `react-native-pager-view`. The router owns
   the open tab and the pager follows it; tabs not visited yet arrive as placeholders and are preloaded so
-  every page is mounted. Horizontal scrollers inside a tab (shelves, carousels) win over the page swipe.
+  every page is mounted (always re-sorted into the declared order: routes join in visit order). Horizontal
+  scrollers inside a tab (shelves, carousels, the buddy picker) must spread `usePagerHold()` from
+  `SwipeTabs.js` onto the ScrollView: on Android the pager otherwise claims every sideways drag first.
   `TabBar` gets `state`, `emitter` and `navigateToTab(routeKey)`, with no `navigation` object.
 - **Buddy pages:** Profile, Trophies and Settings use `components/BuddyPage.js` (Games and Dress up use its `BuddyScreen`) (the night
   `BuddyField` with the player's aura, like Home, back button, title in `useBuddyTone().tone`) with its `Section` cards and
