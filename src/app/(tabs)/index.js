@@ -22,6 +22,7 @@ import { useLaunch } from "../../lib/launch";
 import { levelInfo } from "../../lib/progress";
 import { useGameStore } from "../../store/useGameStore";
 import { display, FONTS, INK } from "../../theme";
+import useScrollTopOnFocus from "../../lib/useScrollTopOnFocus";
 
 const AVATAR = 58;
 
@@ -106,6 +107,7 @@ function Streak({ streak }) {
 export default function Home() {
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const scroller = useScrollTopOnFocus(); // back at the top on every visit
   // Replays the entrance once the splash starts leaving, so Home arrives on cue.
   const revealed = useLaunch((s) => s.revealed);
   const name = useGameStore((s) => s.name);
@@ -146,6 +148,7 @@ export default function Home() {
   return (
     <BuddyField buddy={buddy} lightTop="18%" lightLeft="22%">
       <ScrollView
+        ref={scroller}
         key={revealed ? "shown" : "waiting"}
         contentContainerStyle={{ paddingTop: insets.top + 10, paddingBottom: 150 }}
         showsVerticalScrollIndicator={false}

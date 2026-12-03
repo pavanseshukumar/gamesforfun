@@ -11,6 +11,7 @@ import { MASCOTS } from "./Mascot";
 import BuddyField, { auraColour, toneFor } from "./onboarding/BuddyField";
 import PressableScale from "./PressableScale";
 import { StageButton } from "./stage/StageHud";
+import useScrollTopOnFocus from "../lib/useScrollTopOnFocus";
 
 /** Glass surfaces on the night field (shared by Profile, Trophies and Settings). */
 export const GLASS = {
@@ -70,9 +71,11 @@ export function BuddyScreen({ children, lightTop = "22%" }) {
 export default function BuddyPage({ title, subtitle, right, hero, auraTop = "16%", children }) {
   const insets = useSafeAreaInsets();
   const { buddy } = useBuddyTone();
+  const scroller = useScrollTopOnFocus();
   return (
     <BuddyField buddy={buddy} lightTop={auraTop}>
       <ScrollView
+        ref={scroller}
         contentContainerStyle={{
           paddingTop: insets.top + 8,
           paddingBottom: Math.max(insets.bottom, 16) + 32,

@@ -11,6 +11,7 @@ import { ARCADE } from "../../games/registry";
 import { dayKey } from "../../lib/progress";
 import { useGameStore } from "../../store/useGameStore";
 import { display, FONTS } from "../../theme";
+import useScrollTopOnFocus from "../../lib/useScrollTopOnFocus";
 
 const KICKER = {
   fontFamily: FONTS.black,
@@ -29,6 +30,7 @@ const SHELVES = [
 /** The game library: today's spotlight, then games on themed shelves. */
 export default function Games() {
   const { width } = useWindowDimensions();
+  const scroller = useScrollTopOnFocus(); // back at the top on every visit
   // Text is always white on the night shell; not reading the buddy here means a
   // buddy change (Dress up) does not re-render the whole library behind it.
   const tone = "#FFFFFF";
@@ -60,6 +62,7 @@ export default function Games() {
   return (
     <BuddyScreen>
       <ScrollView
+        ref={scroller}
         contentContainerStyle={{ paddingBottom: 150 }}
         showsVerticalScrollIndicator={false}
       >

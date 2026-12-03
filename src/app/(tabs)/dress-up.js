@@ -29,6 +29,7 @@ import { DURATION, settle } from "../../lib/motion";
 import { sfx } from "../../lib/sound";
 import { useGameStore } from "../../store/useGameStore";
 import { display, FONTS } from "../../theme";
+import useScrollTopOnFocus from "../../lib/useScrollTopOnFocus";
 
 const GAP = 10;
 const LAST = BUDDY_ORDER.length - 1;
@@ -262,6 +263,7 @@ export default function DressUp() {
   const { width } = useWindowDimensions();
   const avatar = useGameStore((s) => s.avatar);
   const insets = useSafeAreaInsets();
+  const scroller = useScrollTopOnFocus(); // back at the top on every visit
   const setAvatar = useGameStore((s) => s.setAvatar);
   const setOutfitItem = useGameStore((s) => s.setOutfitItem);
   const { outfit, stats } = useOutfit();
@@ -343,6 +345,7 @@ export default function DressUp() {
   return (
     <BuddyField progress={progress} around={index} lightTop="24%">
       <ScrollView
+        ref={scroller}
         style={{ paddingTop: insets.top }}
         // Room for the floating tab bar, so the drawer's last row ends clear of it.
         contentContainerStyle={{ paddingBottom: insets.bottom + 150 }}
