@@ -201,7 +201,7 @@ export default function TabBar({ state, emitter, navigateToTab }) {
     // Expo Router 58 hands custom tab bars an `emitter` and `navigateToTab`
     // (not a `navigation` object), mirroring its built-in BottomTabBar.
     const event = emitter.emit({ type: "tabPress", target: route.key, canPreventDefault: true });
-    if (state.index !== index && !event.defaultPrevented) {
+    if (state.index !== index && !event?.defaultPrevented) {
       haptic.select();
       sfx("select");
       navigateToTab(route.key);

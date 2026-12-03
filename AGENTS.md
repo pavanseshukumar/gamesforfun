@@ -127,9 +127,12 @@ Docs: https://docs.expo.dev/eas/index.md
   highlight, no squeeze), plus the round Surprise (random game)
   button. Profile (`/profile`) is a stack screen opened from the player's buddy at the top of Home
   (with the new-trophy badge); Trophies (`/awards`) and Settings (`/settings`) open from Profile. Tab
-  screens stay mounted between visits: never key them on focus. Expo Router 58 passes custom `tabBar`
-  components `state`, `descriptors`, `emitter` and `navigateToTab(routeKey)`, with no `navigation`
-  object. See `components/TabBar.js`.
+  screens stay mounted between visits: never key them on focus. The three tabs sit side by side in
+  `components/SwipeTabs.js` (WhatsApp-style swipe between them): a custom navigator from
+  `createStandardRouterNavigator(Content, TabRouter)` around `react-native-pager-view`. The router owns
+  the open tab and the pager follows it; tabs not visited yet arrive as placeholders and are preloaded so
+  every page is mounted. Horizontal scrollers inside a tab (shelves, carousels) win over the page swipe.
+  `TabBar` gets `state`, `emitter` and `navigateToTab(routeKey)`, with no `navigation` object.
 - **Buddy pages:** Profile, Trophies and Settings use `components/BuddyPage.js` (Games and Dress up use its `BuddyScreen`) (the night
   `BuddyField` with the player's aura, like Home, back button, title in `useBuddyTone().tone`) with its `Section` cards and
   `Row` list rows, all dark glass (`Glass`, `GLASS`, `Kicker`, `IconChip`, `Segmented`, and `BuddyButton`, the primary pill in the buddy's own colours); text is white, muted text `MUTED`, gold `GOLD`. HexBadge takes `dark` on these screens. Segmented selectors use inline `borderRadius` styles, not state-switched classes.
