@@ -13,7 +13,6 @@ import { playRoute } from "../../games/playRoute";
 import { FONTS, INK, display } from "../../theme";
 import { GLASS, GOLD } from "../BuddyPage";
 import PressableScale from "../PressableScale";
-import { usePagerHold } from "../SwipeTabs";
 import { stageFor } from "../stage/stages";
 import GameArt from "./GameArt";
 
@@ -163,7 +162,6 @@ export default function Spotlight({ picks, progressOf, screenWidth }) {
   const twoUp = screenWidth >= 700;
   const width = twoUp ? Math.floor((screenWidth - 40 - GAP * 2 - 40) / 2) : screenWidth - 40 - 28;
   const step = width + GAP;
-  const hold = usePagerHold(); // the carousel scrolls, not the tabs
   const x = useSharedValue(0);
   const onScroll = useAnimatedScrollHandler((e) => {
     x.set(e.contentOffset.x);
@@ -172,7 +170,6 @@ export default function Spotlight({ picks, progressOf, screenWidth }) {
   return (
     <View>
       <Animated.ScrollView
-        {...hold}
         horizontal
         decelerationRate="fast"
         snapToInterval={step}
