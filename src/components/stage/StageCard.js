@@ -77,12 +77,15 @@ export function GlassButton({ title, onPress, style }) {
  * The night layer behind the start, pause and result screens: the board dims
  * and the game's accent glows softly where the buddy stands. Purely visual.
  */
-export function NightScrim({ theme, glowAt = "32%" }) {
+// `dim`: how much of the board it hides (0.86 lets the round show faintly; the
+// Leave prompt uses SOLID so the game behind doesn't compete with the question).
+export const SOLID = 0.97;
+export function NightScrim({ theme, glowAt = "32%", dim = 0.86 }) {
   const { accent } = stageFor(theme);
   return (
     <View
       pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { backgroundColor: "rgba(9,8,28,0.86)" }]}
+      style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(9,8,28,${dim})` }]}
     >
       <Svg width="100%" height="100%">
         <Defs>

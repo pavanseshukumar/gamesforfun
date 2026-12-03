@@ -7,7 +7,14 @@ import useOutfit from "../games/useOutfit";
 import { haptic } from "../lib/haptics";
 import { useGameStore } from "../store/useGameStore";
 import { display } from "../theme";
-import { AccentButton, GlassButton, NightScrim, StageKicker, ThemedCard } from "./stage/StageCard";
+import {
+  AccentButton,
+  GlassButton,
+  NightScrim,
+  SOLID,
+  StageKicker,
+  ThemedCard,
+} from "./stage/StageCard";
 
 // Result sheets currently on screen. Once a round has ended there is nothing
 // to lose, so going back leaves straight away.
@@ -89,7 +96,7 @@ export function ExitPrompt({ visible, onStay, onLeave, theme }) {
       onRequestClose={onStay}
     >
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}>
-        <NightScrim theme={theme} glowAt="38%" />
+        <NightScrim theme={theme} glowAt="38%" dim={SOLID} />
         {/* The game's own buddy (or the player's, outside a stage game) waits for the answer. */}
         <ThemedCard
           theme={theme}
