@@ -4,7 +4,7 @@ import { Text, View } from "react-native";
 import { BuddyButton, MUTED } from "../../components/BuddyPage";
 import { TextButton } from "../../components/Buttons";
 import { MASCOTS } from "../../components/Mascot";
-import { toneFor } from "../../components/onboarding/BuddyField";
+import { introPose, toneFor } from "../../components/onboarding/BuddyField";
 import { EmailBody, useEmailStep } from "../../components/onboarding/authSteps";
 import OnboardingScreen, { GrownUpCard } from "../../components/onboarding/OnboardingScreen";
 import { haptic } from "../../lib/haptics";
@@ -76,7 +76,7 @@ export default function SignIn() {
         </View>
       }
     >
-      <GrownUpCard buddy={avatar}>
+      <GrownUpCard buddy={avatar} bob={false} {...introPose(avatar)}>
         <EmailBody form={form} title={returning ? "Welcome back" : `Save ${who} stars`} />
       </GrownUpCard>
     </OnboardingScreen>

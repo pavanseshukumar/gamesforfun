@@ -89,7 +89,7 @@ function Arrow({ dir, onPress, hidden }) {
   );
 }
 
-/** One buddy on its podium. Memoised so a buddy change redraws only the pages it touches. */
+/** One buddy on its podium (drawn only near the one on show). Memoised so a buddy change redraws only the pages it touches. */
 const StagePage = memo(function StagePage({
   k,
   here,
@@ -106,16 +106,21 @@ const StagePage = memo(function StagePage({
       accessibilityElementsHidden={!here}
       importantForAccessibility={here ? "auto" : "no-hide-descendants"}
     >
-      <Podium size={size} colour={auraColour(k)} id={k} />
-      <View style={{ marginBottom: size * 0.12 }}>
-        <Mascot
-          variant={k}
-          size={size}
-          mood={here && cheering ? "cheer" : "happy"}
-          outfit={outfit}
-          animated={near}
-        />
-      </View>
+      {/* Only the buddy on show and its neighbours (what a swipe can reveal) are drawn. */}
+      {near ? (
+        <>
+          <Podium size={size} colour={auraColour(k)} id={k} />
+          <View style={{ marginBottom: size * 0.12 }}>
+            <Mascot
+              variant={k}
+              size={size}
+              mood={here && cheering ? "cheer" : "happy"}
+              outfit={outfit}
+              animated={here}
+            />
+          </View>
+        </>
+      ) : null}
     </View>
   );
 });

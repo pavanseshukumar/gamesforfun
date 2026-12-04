@@ -62,6 +62,9 @@ Docs: https://docs.expo.dev/eas/index.md
   Motion is calm: no springs, `springify()`, `Easing.back` or other overshoot anywhere. Move things
   with `settle(to, duration?)` from `src/lib/motion.js` (a smooth ease-out, safe in worklets; durations
   in `DURATION`), and use plain timed `entering` animations (`FadeIn`, `FadeInDown`, …).
+  Looping decoration (idle buddies, bubbles, tickers) pauses while its screen is hidden: check
+  `useScreenActive()` from `src/lib/useScreenActive.js` (tab screens stay mounted, games cover Home).
+  Carousels draw only the page on show and its neighbours; long sideways shelves are windowed `FlatList`s.
 - **Gestures:** react-native-gesture-handler v3. Prefer the hook API (`usePanGesture`, …).
   For instant taps (reaction games), use the responder props (`onStartShouldSetResponder` +
   `onResponderGrant`) rather than `Pressable.onPressIn`, which can drop very short taps on web.
@@ -86,7 +89,8 @@ Docs: https://docs.expo.dev/eas/index.md
   `sign-in` (a grown-up saves the stars by email, or "Play as a guest" finishes) → `verify` (6-digit
   code, finishes). `name` finishes directly when an account already exists; "I already have an
   account" (`sign-in?mode=back`) verifies, then `dismissTo("/onboarding")` so the child still picks a
-  buddy. Settings → Replay intro clears `onboarded`. Each step sits on `BuddyField` (the night
+  buddy. Settings → Replay intro clears `onboarded`. Intro buddies stand still and only blink (`bob={false}`), each in its own pose from
+  `INTRO_POSES` in `BuddyField.js` (`<Mascot pose>`: down, up, wave, hi). Each step sits on `BuddyField` (the night
   shell: `NIGHT` gradient from `src/theme.js` with the buddy's colour as a soft aura behind the avatar;
   text on it is white, `toneFor` returns white) via
   `components/onboarding/OnboardingScreen.js` (a `KeyboardAvoidingView behavior="padding"` with the

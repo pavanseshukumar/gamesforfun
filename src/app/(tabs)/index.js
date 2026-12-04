@@ -149,11 +149,12 @@ export default function Home() {
     <BuddyField buddy={buddy} lightTop="18%" lightLeft="22%">
       <ScrollView
         ref={scroller}
-        key={revealed ? "shown" : "waiting"}
         contentContainerStyle={{ paddingTop: insets.top + 10, paddingBottom: 150 }}
         showsVerticalScrollIndicator={false}
       >
-        <View style={{ width: column, alignSelf: "center" }}>
+        {/* Keyed on the splash so the entrance replays as it leaves; only this part
+            remounts, not the scroll view and the game shelf below. */}
+        <View key={revealed ? "shown" : "waiting"} style={{ width: column, alignSelf: "center" }}>
           <Animated.View
             entering={FadeIn.duration(350)}
             style={{ flexDirection: "row", alignItems: "center" }}

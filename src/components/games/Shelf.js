@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
-import { ScrollView, Text, View } from "react-native";
+import { FlatList, Platform, Text, View } from "react-native";
 
 import { playRoute } from "../../games/playRoute";
 import { display } from "../../theme";
@@ -9,6 +9,12 @@ import PressableScale from "../PressableScale";
 import { stageFor } from "../stage/stages";
 import GameArt from "./GameArt";
 import { ProgressLabel } from "./Spotlight";
+
+// Card width and gap per shape, so the list can place cards without measuring them.
+const CARD_W = { tall: 158, wide: 272, mini: 92 };
+const PAD = 20;
+
+const keyOf = (g) => g.id;
 
 function NewTag() {
   return (
@@ -143,6 +149,8 @@ export default function Shelf({
   onSeeAll = null, // shows a "See all" link in place of the game count
 }) {
   const Card = CARDS[shape];
+  const gap = shape === "mini" ? 10 : 14;
+  const step = (CARD_W[shape] ?? CARD_W.tall) + gap;
   return (
     <View style={{ marginTop: 26 }}>
       <View className="flex-row items-center px-5">
@@ -191,19 +199,26 @@ export default function Shelf({
           )
         )}
       </View>
-      <ScrollView
+      {/* A windowed list: a shelf holds every game, and each card is an SVG
+          scene, so only the cards near the screen are drawn. */}
+      <FlatList
         horizontal
+        data={games}
+        keyExtractor={keyOf}
         showsHorizontalScrollIndicator={false}
+        initialNumToRender={shape === "mini" ? 5 : 3}
+        maxToRenderPerBatch={3}
+        windowSize={3}
+        removeClippedSubviews={Platform.OS === "android"}
+        getItemLayout={(_, index) => ({ length: step, offset: PAD + step * index, index })}
         contentContainerStyle={{
-          paddingHorizontal: 20,
+          paddingHorizontal: PAD,
           paddingTop: 12,
           paddingBottom: 16,
-          gap: shape === "mini" ? 10 : 14,
+          gap,
         }}
-      >
-        {games.map((g) => (
+        renderItem={({ item: g }) => (
           <PressableScale
-            key={g.id}
             onPress={() => router.push(playRoute(g))}
             scaleTo={0.95}
             accessibilityRole="button"
@@ -220,8 +235,8 @@ export default function Shelf({
               </Text>
             )}
           </PressableScale>
-        ))}
-      </ScrollView>
+        )}
+      />
     </View>
   );
 }

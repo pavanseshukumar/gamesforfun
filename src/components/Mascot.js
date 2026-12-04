@@ -1,6 +1,7 @@
-import { useEffect, useId } from "react";
+import { memo, useEffect, useId } from "react";
 import { Platform, View } from "react-native";
 import Animated, {
+  cancelAnimation,
   Easing,
   useAnimatedStyle,
   useSharedValue,
@@ -23,6 +24,7 @@ import Svg, {
 } from "react-native-svg";
 
 import { LEGACY_BUDDIES, MASCOTS } from "../games/buddies";
+import useScreenActive from "../lib/useScreenActive";
 
 /**
  * The game's buddy cast: ten round, squishy animals drawn in SVG with soft
@@ -657,6 +659,58 @@ function Mouth({ mood }) {
   );
 }
 
+/** One raised arm, flung up and out, with a little round hand (side -1 left, 1 right). */
+function RaisedArm({ side, c }) {
+  const x = 100 + side * 75;
+  return (
+    <G>
+      <Ellipse
+        cx={x}
+        cy={104}
+        rx={12}
+        ry={24}
+        fill={c.base}
+        rotation={side * 38}
+        origin={`${x},104`}
+      />
+      <Circle cx={100 + side * 86} cy={86} r={11} fill={c.light} />
+    </G>
+  );
+}
+
+/** One arm resting at the buddy's side. */
+function RestingArm({ side, c }) {
+  const x = 100 + side * 70;
+  return (
+    <Ellipse
+      cx={x}
+      cy={140}
+      rx={13}
+      ry={22}
+      fill={c.dark}
+      rotation={-side * 20}
+      origin={`${x},140`}
+    />
+  );
+}
+
+/**
+ * The arm poses: "down" (both resting), "up" (both raised), "wave" (right arm
+ * up) and "hi" (left arm up).
+ */
+export const POSES = ["down", "up", "wave", "hi"];
+
+function Arms({ pose, c }) {
+  const leftUp = pose === "up" || pose === "hi";
+  const rightUp = pose === "up" || pose === "wave";
+  return (
+    <G>
+      {leftUp ? <RaisedArm side={-1} c={c} /> : <RestingArm side={-1} c={c} />}
+      {rightUp ? <RaisedArm side={1} c={c} /> : <RestingArm side={1} c={c} />}
+    </G>
+  );
+}
+
 /** Colour matrix that paints everything one colour, keeping its alpha. */
 function inkMatrix(hex) {
   const n = parseInt(hex.slice(1), 16);
@@ -673,18 +727,22 @@ function inkMatrix(hex) {
  * @param {keyof MASCOTS} props.variant
  * @param {number} props.size   width in px (height is 1.1×)
  * @param {"happy"|"cheer"|"wow"|"cool"} [props.mood]
+ * @param {"down"|"up"|"wave"|"hi"} [props.pose]  arms (see POSES); by default "up" when cheering, else "down"
  * @param {boolean} [props.animated]  idle bob + blink
+ * @param {boolean} [props.bob]       with `animated`: false keeps only the blink (the intro's calm buddies)
  * @param {number} [props.delay]      offsets the idle loop so groups don't move in sync
  * @param {{hat?: string|null, face?: string|null, neck?: string|null}} [props.outfit]
  *        Dress-Up items (see games/wardrobe.js). A hat replaces ears, crests and tufts.
  * @param {string} [props.silhouette] a "#rrggbb" colour: draw the buddy (and outfit) as a
  *        solid shadow of that colour, with no face (Shadow Match).
  */
-export default function Mascot({
+export default memo(function Mascot({
   variant = "mochi",
   size = 120,
   mood = "happy",
+  pose: armPose = null,
   animated = true,
+  bob: bobs = true,
   delay = 0,
   outfit = null,
   silhouette = null,
@@ -694,21 +752,41 @@ export default function Mascot({
   const bird = BIRDS.has(kind);
   const bob = useSharedValue(0);
   const blink = useSharedValue(1);
-  const armsUp = mood === "cheer";
+  const pose = armPose ?? (mood === "cheer" ? "up" : "down");
   const hat = outfit?.hat ?? null;
   const face = outfit?.face ?? null;
   const neck = outfit?.neck ?? null;
   // Eyewear replaces the "cool" mood's built-in shades.
   const eyeMood = face && mood === "cool" ? "happy" : mood;
 
+  // Idle only while its screen is on show: tab screens stay mounted and games
+  // cover Home, and every looping buddy costs work on each frame.
+  const active = useScreenActive();
+  const live = animated && active;
+
   useEffect(() => {
-    if (!animated) return;
-    bob.set(
-      withDelay(
-        delay,
-        withRepeat(withTiming(1, { duration: 1300, easing: Easing.inOut(Easing.quad) }), -1, true),
-      ),
-    );
+    if (!live) {
+      cancelAnimation(bob);
+      cancelAnimation(blink);
+      bob.set(0);
+      blink.set(1);
+      return;
+    }
+    if (bobs) {
+      bob.set(
+        withDelay(
+          delay,
+          withRepeat(
+            withTiming(1, { duration: 1300, easing: Easing.inOut(Easing.quad) }),
+            -1,
+            true,
+          ),
+        ),
+      );
+    } else {
+      cancelAnimation(bob);
+      bob.set(0); // standing still: only the eyes move
+    }
     blink.set(
       withDelay(
         delay + 800,
@@ -721,7 +799,7 @@ export default function Mascot({
         ),
       ),
     );
-  }, [animated, bob, blink, delay]);
+  }, [live, bobs, bob, blink, delay]);
 
   const bodyStyle = useAnimatedStyle(() => ({
     transform: [
@@ -794,52 +872,7 @@ export default function Mascot({
               </G>
             }
             {/* arms */}
-            {armsUp ? (
-              // arms flung up and out to the sides, with little round hands
-              <G>
-                <Ellipse
-                  cx={25}
-                  cy={104}
-                  rx={12}
-                  ry={24}
-                  fill={c.base}
-                  rotation={-38}
-                  origin="25,104"
-                />
-                <Ellipse
-                  cx={175}
-                  cy={104}
-                  rx={12}
-                  ry={24}
-                  fill={c.base}
-                  rotation={38}
-                  origin="175,104"
-                />
-                <Circle cx={14} cy={86} r={11} fill={c.light} />
-                <Circle cx={186} cy={86} r={11} fill={c.light} />
-              </G>
-            ) : (
-              <G>
-                <Ellipse
-                  cx={30}
-                  cy={140}
-                  rx={13}
-                  ry={22}
-                  fill={c.dark}
-                  rotation={20}
-                  origin="30,140"
-                />
-                <Ellipse
-                  cx={170}
-                  cy={140}
-                  rx={13}
-                  ry={22}
-                  fill={c.dark}
-                  rotation={-20}
-                  origin="170,140"
-                />
-              </G>
-            )}
+            <Arms pose={pose} c={c} />
             {/* body */}
             <Path d={BODY} fill={`url(#${gid})`} />
             {/* gloss */}
@@ -888,4 +921,4 @@ export default function Mascot({
       </Animated.View>
     </View>
   );
-}
+});

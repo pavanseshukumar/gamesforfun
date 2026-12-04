@@ -18,6 +18,7 @@ import Mascot, { MASCOTS } from "../../components/Mascot";
 import BuddyField, {
   auraColour,
   BUDDY_ORDER,
+  introPose,
   stageLayout,
   TAGLINES,
   useToneStyle,
@@ -105,7 +106,7 @@ export default function MeetYourBuddy() {
   };
 
   return (
-    <BuddyField progress={progress} lightTop={lightTop}>
+    <BuddyField progress={progress} around={index} lightTop={lightTop}>
       <View style={{ flex: 1, paddingTop: insets.top }}>
         <View className="h-16 flex-row items-center justify-between px-5">
           <Wordmark tone={tone} />
@@ -138,14 +139,19 @@ export default function MeetYourBuddy() {
                 accessibilityElementsHidden={i !== index}
                 importantForAccessibility={i === index ? "auto" : "no-hide-descendants"}
               >
-                <Stand size={stage.size} colour={auraColour(k)} id={`pick-${k}`}>
-                  <Mascot
-                    variant={k}
-                    size={stage.size}
-                    mood={i === index ? "cheer" : "happy"}
-                    animated={Math.abs(i - index) <= 1}
-                  />
-                </Stand>
+                {/* Only the buddy on show and its neighbours (the ones a swipe can
+                    reveal) are drawn: ten SVG buddies on podiums is a lot for small phones. */}
+                {Math.abs(i - index) <= 1 ? (
+                  <Stand size={stage.size} colour={auraColour(k)} id={`pick-${k}`}>
+                    <Mascot
+                      variant={k}
+                      size={stage.size}
+                      {...introPose(k)}
+                      animated={i === index}
+                      bob={false}
+                    />
+                  </Stand>
+                ) : null}
               </View>
             ))}
           </Animated.ScrollView>

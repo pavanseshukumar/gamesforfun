@@ -5,7 +5,7 @@ import Animated, { FadeIn, LinearTransition } from "react-native-reanimated";
 
 import { BuddyButton } from "../../components/BuddyPage";
 import Mascot, { MASCOTS } from "../../components/Mascot";
-import { auraColour, toneFor } from "../../components/onboarding/BuddyField";
+import { auraColour, introPose, toneFor } from "../../components/onboarding/BuddyField";
 import OnboardingScreen, {
   Field,
   Heading,
@@ -65,7 +65,7 @@ export default function YourName() {
       <View style={{ alignItems: "center" }}>
         <Animated.View layout={LinearTransition.duration(220)}>
           <Stand size={keyboard ? 96 : 168} colour={auraColour(buddy)} id="name">
-            <Mascot variant={buddy} size={keyboard ? 96 : 168} mood="cheer" />
+            <Mascot variant={buddy} size={keyboard ? 96 : 168} {...introPose(buddy)} bob={false} />
           </Stand>
         </Animated.View>
         <Animated.View entering={FadeIn.duration(260)} style={{ marginTop: 14 }}>

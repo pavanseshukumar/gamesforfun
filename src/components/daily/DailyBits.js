@@ -3,6 +3,7 @@ import { useEffect, useState } from "react";
 import { Text, View } from "react-native";
 
 import { dayKey } from "../../lib/progress";
+import useScreenActive from "../../lib/useScreenActive";
 import { INK } from "../../theme";
 
 const GOLD = "#FFD84D";
@@ -20,10 +21,18 @@ export function useCountdownToMidnight() {
     return `${hh}:${mm}:${ss}`;
   };
   const [left, setLeft] = useState(calc);
+  // Ticks only while its screen is on show (Home stays mounted under every game).
+  const active = useScreenActive();
   useEffect(() => {
-    const id = setInterval(() => setLeft(calc()), 1000);
-    return () => clearInterval(id);
-  }, []);
+    if (!active) return;
+    const tick = () => setLeft(calc());
+    const now = setTimeout(tick, 0); // catch up straight away on coming back
+    const id = setInterval(tick, 1000);
+    return () => {
+      clearTimeout(now);
+      clearInterval(id);
+    };
+  }, [active]);
   return left;
 }
 

@@ -1,10 +1,10 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { useEffect } from "react";
 import { Pressable, View } from "react-native";
 import Animated, {
   Easing,
+  FadeIn,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
@@ -30,7 +30,7 @@ const GAP = 12;
 const MUTED = "rgba(255,255,255,0.42)"; // closed tabs: soft white on the glass
 // Every tab-bar motion uses one smooth ease-in-out: no springs, no overshoot.
 const EASE = Easing.inOut(Easing.cubic);
-const FADE = { duration: 200, easing: EASE };
+const FADE_IN = FadeIn.duration(200).easing(EASE);
 
 /** Night glass, like the shell's panels: a faint rim and a deep shadow lift it. */
 const surface = {
@@ -46,17 +46,12 @@ const surface = {
 };
 
 /**
- * One icon tab: the soft white icon fades into the player's buddy colour when
- * its screen is open, with a glowing dot beneath it.
+ * One icon tab: soft white, and lit in the player's buddy colour with a glowing
+ * dot beneath when its screen is open. Only the open tab mounts the lit icon and
+ * dot (they fade in), so the bar can never rest with two tabs lit, however busy
+ * the device is; a tab that closes simply drops back to soft white.
  */
 function Tab({ name, focused, onPress, glow }) {
-  // One calm colour fade, timed with the screens' crossfade; no squeeze or pulse.
-  const on = useSharedValue(focused ? 1 : 0);
-  useEffect(() => {
-    on.set(withTiming(focused ? 1 : 0, FADE));
-  }, [focused, on]);
-  const darkStyle = useAnimatedStyle(() => ({ opacity: on.value }));
-  const greyStyle = useAnimatedStyle(() => ({ opacity: 1 - on.value }));
   const t = TABS[name];
   if (!t) return null;
   return (
@@ -69,38 +64,32 @@ function Tab({ name, focused, onPress, glow }) {
       style={{ flex: 1, height: BAR_H, alignItems: "center", justifyContent: "center" }}
     >
       {/* Icon only: the open tab shows by its colour (the label is still read out by screen readers). */}
-      {/* Icon and dot as one group, centred in the bar, so the dot sits just under the icon. */}
-      <View
-        style={{
-          width: 64,
-          height: 27,
-          alignItems: "center",
-          justifyContent: "center",
-        }}
-      >
-        <Animated.View style={[{ position: "absolute" }, greyStyle]}>
+      <View style={{ width: 64, height: 27, alignItems: "center", justifyContent: "center" }}>
+        {focused ? (
+          <Animated.View key="on" entering={FADE_IN}>
+            <Ionicons name={t.icon} size={27} color={glow} />
+          </Animated.View>
+        ) : (
           <Ionicons name={t.icon} size={27} color={MUTED} />
-        </Animated.View>
-        <Animated.View style={[{ position: "absolute" }, darkStyle]}>
-          <Ionicons name={t.icon} size={27} color={glow} />
-        </Animated.View>
+        )}
       </View>
-      <Animated.View
-        style={[
-          {
-            marginTop: 4,
-            width: 5,
-            height: 5,
-            borderRadius: 3,
-            backgroundColor: glow,
-            shadowColor: glow,
-            shadowOpacity: 0.9,
-            shadowRadius: 6,
-            shadowOffset: { width: 0, height: 0 },
-          },
-          darkStyle,
-        ]}
-      />
+      <View style={{ marginTop: 4, width: 5, height: 5 }}>
+        {focused && (
+          <Animated.View
+            entering={FADE_IN}
+            style={{
+              width: 5,
+              height: 5,
+              borderRadius: 3,
+              backgroundColor: glow,
+              shadowColor: glow,
+              shadowOpacity: 0.9,
+              shadowRadius: 6,
+              shadowOffset: { width: 0, height: 0 },
+            }}
+          />
+        )}
+      </View>
     </Pressable>
   );
 }

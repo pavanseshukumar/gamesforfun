@@ -139,7 +139,7 @@ export function GrownUpTag() {
  * outfit, when given) stands on a lit podium above it, like the shell's other
  * open screens, so the card still feels like part of their world.
  */
-export function GrownUpCard({ buddy, outfit, children }) {
+export function GrownUpCard({ buddy, outfit, bob = true, pose, mood = "happy", children }) {
   // The buddy grows into the field on tall phones, so the space above the card is theirs.
   const { height } = useWindowDimensions();
   const keyboard = useKeyboardVisible();
@@ -149,7 +149,7 @@ export function GrownUpCard({ buddy, outfit, children }) {
     <View style={{ width: "100%", maxWidth: 440, alignSelf: "center" }}>
       <View style={{ alignItems: "center", marginBottom: 10 }}>
         <Stand size={size} colour={auraColour(buddy)} id="grown-up">
-          <Mascot variant={buddy} size={size} mood="happy" outfit={outfit} />
+          <Mascot variant={buddy} size={size} mood={mood} pose={pose} outfit={outfit} bob={bob} />
         </Stand>
       </View>
       <View

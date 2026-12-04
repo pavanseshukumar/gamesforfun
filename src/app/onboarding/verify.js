@@ -2,6 +2,7 @@ import { router, useLocalSearchParams } from "expo-router";
 
 import { MASCOTS } from "../../components/Mascot";
 import { CodeBody, useCodeStep } from "../../components/onboarding/authSteps";
+import { introPose } from "../../components/onboarding/BuddyField";
 import OnboardingScreen, { GrownUpCard } from "../../components/onboarding/OnboardingScreen";
 import { haptic } from "../../lib/haptics";
 import { sfx } from "../../lib/sound";
@@ -33,7 +34,7 @@ export default function Verify() {
 
   return (
     <OnboardingScreen buddy={avatar} align="end" onBack={() => router.back()}>
-      <GrownUpCard buddy={avatar}>
+      <GrownUpCard buddy={avatar} bob={false} {...introPose(avatar)}>
         <CodeBody email={email} form={form} onChangeEmail={() => router.back()} />
       </GrownUpCard>
     </OnboardingScreen>

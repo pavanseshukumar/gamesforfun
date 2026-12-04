@@ -26,6 +26,26 @@ export const TAGLINES = {
 };
 
 /**
+ * Each buddy's own pose in the intro, fitting its line above. It stays the same
+ * whether or not the buddy is the one on show, so swiping never moves an arm.
+ */
+export const INTRO_POSES = {
+  mochi: { pose: "wave", mood: "happy" },
+  bun: { pose: "up", mood: "cheer" },
+  rex: { pose: "up", mood: "wow" },
+  pom: { pose: "hi", mood: "cheer" },
+  pengu: { pose: "down", mood: "cool" },
+  kit: { pose: "hi", mood: "happy" },
+  peep: { pose: "up", mood: "cheer" },
+  koko: { pose: "down", mood: "happy" },
+  hop: { pose: "wave", mood: "cheer" },
+  hoot: { pose: "wave", mood: "wow" },
+};
+
+/** A buddy's intro pose (`{ pose, mood }`), for any key. */
+export const introPose = (key) => INTRO_POSES[key] ?? INTRO_POSES.mochi;
+
+/**
  * Text colour on a buddy's background. The shell is always the night field now,
  * so this is white for every buddy; kept as a function so screens stay keyed on it.
  */
