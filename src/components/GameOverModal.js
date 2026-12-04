@@ -4,7 +4,6 @@ import { router } from "expo-router";
 import { cloneElement, isValidElement, useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeOut } from "react-native-reanimated";
-import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 
 import { challengesFor } from "../games/challenges";
 import { sfx, sfxLater } from "../lib/sound";
@@ -15,6 +14,7 @@ import { useRoundOver } from "./ExitConfirm";
 import Mascot from "./Mascot";
 import { Stand } from "./Podium";
 import PressableScale from "./PressableScale";
+import { NightScrim, SOLID } from "./stage/NightScrim";
 import { stageFor } from "./stage/stages";
 
 const BUDDY = 112;
@@ -118,19 +118,11 @@ export default function GameOverModal({
     <Animated.View
       entering={FadeIn.duration(250)}
       exiting={FadeOut.duration(200)}
-      style={[StyleSheet.absoluteFill, { zIndex: 50, backgroundColor: "rgba(9,8,28,0.86)" }]}
+      style={[StyleSheet.absoluteFill, { zIndex: 50 }]}
     >
-      {/* The game's colour as a soft light behind the buddy. */}
-      <Svg width="100%" height="100%" style={StyleSheet.absoluteFill} pointerEvents="none">
-        <Defs>
-          <RadialGradient id="result-glow" cx="50%" cy="30%" rx="70%" ry="34%" fx="50%" fy="30%">
-            <Stop offset="0" stopColor={glow} stopOpacity="0.4" />
-            <Stop offset="0.5" stopColor={glow} stopOpacity="0.12" />
-            <Stop offset="1" stopColor={glow} stopOpacity="0" />
-          </RadialGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#result-glow)" />
-      </Svg>
+      {/* The same near-solid night as the pause screen, so the round behind
+          doesn't show through; the game's colour glows behind the buddy. */}
+      <NightScrim theme={game.id} glowAt="30%" dim={SOLID} />
       {isNewBest && <Confetti />}
 
       <View style={{ flex: 1, alignItems: "center", justifyContent: "center", padding: 24 }}>

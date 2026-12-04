@@ -2,7 +2,6 @@ import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import Animated, { FadeInDown, FadeOut } from "react-native-reanimated";
-import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 
 import { getGame } from "../../games/registry";
 import { DURATION as MOTION } from "../../lib/motion";
@@ -12,7 +11,10 @@ import { ChallengeGoal, LevelsButton } from "../Challenge";
 import Mascot from "../Mascot";
 import { Stand } from "../Podium";
 import PressableScale from "../PressableScale";
+import { NightScrim } from "./NightScrim";
 import { stageFor } from "./stages";
+
+export { NightScrim, SOLID } from "./NightScrim";
 
 /** The game's main button: a pill in its accent colours, glowing a little. */
 export function AccentButton({ theme, title, icon, onPress, style }) {
@@ -70,42 +72,6 @@ export function GlassButton({ title, onPress, style }) {
         <Text className="font-body-black text-base text-white">{title}</Text>
       </View>
     </Pressable>
-  );
-}
-
-/**
- * The night layer behind the start, pause and result screens: the board dims
- * and the game's accent glows softly where the buddy stands. Purely visual.
- */
-// `dim`: how much of the board it hides (0.86 lets the round show faintly; the
-// Leave prompt uses SOLID so the game behind doesn't compete with the question).
-export const SOLID = 0.97;
-export function NightScrim({ theme, glowAt = "32%", dim = 0.86 }) {
-  const { accent } = stageFor(theme);
-  return (
-    <View
-      pointerEvents="none"
-      style={[StyleSheet.absoluteFill, { backgroundColor: `rgba(9,8,28,${dim})` }]}
-    >
-      <Svg width="100%" height="100%">
-        <Defs>
-          <RadialGradient
-            id="night-glow"
-            cx="50%"
-            cy={glowAt}
-            rx="70%"
-            ry="34%"
-            fx="50%"
-            fy={glowAt}
-          >
-            <Stop offset="0" stopColor={accent} stopOpacity="0.4" />
-            <Stop offset="0.5" stopColor={accent} stopOpacity="0.12" />
-            <Stop offset="1" stopColor={accent} stopOpacity="0" />
-          </RadialGradient>
-        </Defs>
-        <Rect x="0" y="0" width="100%" height="100%" fill="url(#night-glow)" />
-      </Svg>
-    </View>
   );
 }
 
