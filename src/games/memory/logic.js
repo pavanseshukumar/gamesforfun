@@ -1,7 +1,6 @@
 /**
  * Memory Flip rules, kept free of React so tests can drive them.
- * Every deck hides one golden pair; matching it, or every third match in a
- * row, earns a Peek (a one-second look at every face-down card).
+ * Every deck hides one golden pair, celebrated when you match it.
  */
 
 /** Card symbols: an Ionicons glyph, a name for screen readers, and its tile gradient. */
@@ -21,10 +20,6 @@ export const SYMBOLS = [
   { icon: "airplane", name: "Plane", colors: ["#9FD4FF", "#2F8FE0"] },
   { icon: "diamond", name: "Gem", colors: ["#A8F0E4", "#18B39A"] },
 ];
-
-export const PEEK_EVERY = 3; // matches in a row per earned Peek
-export const MAX_PEEKS = 3;
-export const PEEK_MS = 1100;
 
 function shuffle(arr, rand) {
   const a = [...arr];
@@ -62,14 +57,13 @@ export function newDeck(pairs, rand = Math.random) {
 
 /**
  * What a match is worth. `streak` is the run of matches including this one.
- * @returns {{ peek: boolean, label: string }}
+ * @returns {{ label: string }}
  */
 export function matchReward(streak, golden) {
-  const peek = golden || streak % PEEK_EVERY === 0;
   let label = streak >= 2 ? `Combo ×${streak}` : "Match!";
   if (streak >= 5) label = `Combo ×${streak} 🔥`;
   if (golden) label = "Golden pair! ✨";
-  return { peek, label };
+  return { label };
 }
 
 /** XP for a cleared endless deck: fewer moves and longer combos earn more. */

@@ -23,7 +23,7 @@ import PressableScale from "../../components/PressableScale";
 import GameStage from "../../components/stage/GameStage";
 import { StageBar, StageButton, StageHeader } from "../../components/stage/StageHud";
 import { MEMORY_DEFAULTS } from "../../games/memory/levels";
-import { MAX_PEEKS, matchReward, newDeck, PEEK_MS, xpFor } from "../../games/memory/logic";
+import { matchReward, newDeck, xpFor } from "../../games/memory/logic";
 import { getGame } from "../../games/registry";
 import { fmtTime } from "../../games/timeStars";
 import useChallenge from "../../games/useChallenge";
@@ -300,56 +300,8 @@ function Banner({ banner }) {
         ]}
       >
         <Text style={[display(26), { color: ink, textAlign: "center" }]}>{banner.text}</Text>
-        {banner.peek && (
-          <View className="flex-row items-center justify-center">
-            <Ionicons name="eye" size={13} color={ink} />
-            <Text className="ml-1 font-body-black text-xs" style={{ color: ink }}>
-              +1 Peek
-            </Text>
-          </View>
-        )}
       </View>
     </Animated.View>
-  );
-}
-
-/** Peek power-up: gold while you have some, quiet when you don't. */
-function PeekButton({ peeks, onPress }) {
-  const on = peeks > 0;
-  return (
-    <PressableScale
-      onPress={onPress}
-      accessibilityLabel={`Peek, ${peeks} left`}
-      accessibilityState={{ disabled: !on }}
-    >
-      <View
-        style={{
-          height: 44,
-          borderRadius: 22,
-          overflow: "hidden",
-          flexDirection: "row",
-          alignItems: "center",
-          paddingHorizontal: 14,
-          backgroundColor: on ? undefined : "rgba(255,255,255,0.1)",
-        }}
-      >
-        {on && (
-          <LinearGradient
-            colors={["#FFE58A", "#FFB800"]}
-            start={{ x: 0, y: 0 }}
-            end={{ x: 1, y: 1 }}
-            style={FILL}
-          />
-        )}
-        <Ionicons name="eye" size={18} color={on ? "#1A1A40" : "rgba(255,255,255,0.45)"} />
-        <Text
-          className="ml-1.5 font-body-black text-sm"
-          style={{ color: on ? "#1A1A40" : "rgba(255,255,255,0.45)" }}
-        >
-          {on ? `Peek ×${peeks}` : "Peek"}
-        </Text>
-      </View>
-    </PressableScale>
   );
 }
 
@@ -359,7 +311,6 @@ const CHATTER = {
   match: ["Nice one!", "You've got it!", "Great memory!", "Sharp!"],
   combo: ["On a roll!", "Unstoppable!", "Combo time!"],
   miss: ["So close!", "Hmm, not those two", "Remember where they were!"],
-  peek: "Quick, look!",
   half: "Halfway there!",
   done: "All done!",
 };
@@ -394,13 +345,11 @@ function Memory() {
 
   const [deck, setDeck] = useState(() => newDeck(cfg.pairs));
   const [memorising, setMemorising] = useState(cfg.peek > 0); // levels with a peek at the start
-  const [peeking, setPeeking] = useState(false); // a Peek power-up in use
   const finished = useRef(false);
   const [open, setOpen] = useState([]); // indexes of face-up unmatched cards
   const [moves, setMoves] = useState(0);
   const [streak, setStreak] = useState(0);
   const [bestStreak, setBestStreak] = useState(0);
-  const [peeks, setPeeks] = useState(0);
   const [banner, setBanner] = useState(null);
   const [say, setSay] = useState(CHATTER.start);
   const [mood, setMood] = useState("happy");
@@ -468,7 +417,7 @@ function Memory() {
 
   const flip = (index) => {
     const card = deck[index];
-    if (locked.current || memorising || peeking || card.flipped || card.matched || over) return;
+    if (locked.current || memorising || card.flipped || card.matched || over) return;
     setStarted(true);
     haptic.tap();
     sfx("flip");
@@ -494,14 +443,11 @@ function Memory() {
       const reward = matchReward(run, golden);
       setStreak(run);
       setBestStreak((s) => Math.max(s, run));
-      if (reward.peek) setPeeks((p) => Math.min(MAX_PEEKS, p + 1));
       haptic.success();
       setTimeout(() => sfx(golden ? "star" : run >= 2 ? popFor(run - 1) : "match"), 120);
-      if (reward.peek && !golden) setTimeout(() => sfx("powerup"), 380);
       setBanner({
         text: reward.label,
         gold: golden,
-        peek: reward.peek && peeks < MAX_PEEKS,
         n: events.current,
       });
 
@@ -547,23 +493,6 @@ function Memory() {
     }
   };
 
-  /** Power-up: every face-down card shows for a moment. Not a move. */
-  const triggerPeek = () => {
-    if (peeks <= 0 || locked.current || memorising || peeking || over) return;
-    setPeeks((p) => p - 1);
-    setStarted(true);
-    setPeeking(true);
-    locked.current = true;
-    haptic.success();
-    sfx("whoosh");
-    talk(CHATTER.peek, "wow");
-    setTimeout(() => {
-      setPeeking(false);
-      sfx("flip");
-      locked.current = false;
-    }, PEEK_MS);
-  };
-
   const restart = () => {
     if (challenge.level) {
       challenge.retry();
@@ -574,7 +503,6 @@ function Memory() {
     setMoves(0);
     setStreak(0);
     setBestStreak(0);
-    setPeeks(0);
     setBanner(null);
     talk(CHATTER.start);
     setSeconds(0);
@@ -583,7 +511,7 @@ function Memory() {
     locked.current = false;
   };
 
-  const showAll = memorising || peeking;
+  const showAll = memorising;
   const limit = cfg.timeLimit;
   const pairsBar = useSharedValue(0);
   useEffect(() => {
@@ -658,13 +586,13 @@ function Memory() {
       <View className="px-4 pb-3">
         {challenge.level ? (
           <View className="items-center">
-            <ChallengeGoal level={challenge.level} n={challenge.n} />
+            <ChallengeGoal variant="stage" level={challenge.level} n={challenge.n} />
           </View>
         ) : (
           <View className="flex-row items-center">
             <Mascot variant={GAME.mascot} size={50} mood={mood} />
-            <View className="ml-2 flex-1 rounded-2xl bg-white px-3.5 py-2">
-              <Text numberOfLines={2} className="font-body-bold text-[13px] leading-4 text-ink">
+            <View className="ml-2 flex-1 rounded-2xl border border-white/15 bg-white/10 px-3.5 py-2">
+              <Text numberOfLines={2} className="font-body-bold text-[13px] leading-4 text-white">
                 {say}
               </Text>
             </View>
@@ -684,7 +612,7 @@ function Memory() {
               onPress={challenge.openLevels}
             />
           </View>
-          <PeekButton peeks={peeks} onPress={triggerPeek} />
+          <View style={{ width: 44 }} />
         </View>
       </View>
 

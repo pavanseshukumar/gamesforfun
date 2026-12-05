@@ -1,11 +1,4 @@
-import {
-  MAX_PEEKS,
-  matchReward,
-  newDeck,
-  PEEK_EVERY,
-  SYMBOLS,
-  xpFor,
-} from "../src/games/memory/logic";
+import { matchReward, newDeck, SYMBOLS, xpFor } from "../src/games/memory/logic";
 import { createRng } from "../src/lib/random";
 
 describe("Memory Flip deck", () => {
@@ -36,15 +29,6 @@ describe("Memory Flip deck", () => {
 });
 
 describe("Memory Flip rewards", () => {
-  test("every third match in a row, and the golden pair, earn a Peek", () => {
-    expect(matchReward(1, false).peek).toBe(false);
-    expect(matchReward(2, false).peek).toBe(false);
-    expect(matchReward(PEEK_EVERY, false).peek).toBe(true);
-    expect(matchReward(PEEK_EVERY * 2, false).peek).toBe(true);
-    expect(matchReward(1, true).peek).toBe(true);
-    expect(MAX_PEEKS).toBeGreaterThan(0);
-  });
-
   test("labels celebrate combos", () => {
     expect(matchReward(1, false).label).toBe("Match!");
     expect(matchReward(3, false).label).toBe("Combo ×3");
