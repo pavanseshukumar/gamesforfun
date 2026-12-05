@@ -10,6 +10,8 @@
  * Pure functions; `rand` is any () => [0, 1) generator.
  */
 
+import { MASCOTS } from "../buddies";
+
 export const COLOURS = [
   { name: "RED", hex: "#F03B3B" },
   { name: "BLUE", hex: "#2F6FF0" },
@@ -54,7 +56,7 @@ function pickMany(rand, list, n) {
   return out;
 }
 
-const VARIANTS = ["mochi", "bun", "rex", "pom", "pengu", "peep", "koko", "hop", "kit", "hoot"];
+const VARIANTS = Object.keys(MASCOTS);
 const HATS = ["party", "cap", "beanie", "crown", "tophat"];
 
 function shadeRound(rand, tier, scale) {

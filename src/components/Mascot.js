@@ -12,6 +12,7 @@ import Animated, {
 } from "react-native-reanimated";
 import Svg, {
   Circle,
+  ClipPath,
   Defs,
   Ellipse,
   FeColorMatrix,
@@ -27,7 +28,7 @@ import { LEGACY_BUDDIES, MASCOTS } from "../games/buddies";
 import useScreenActive from "../lib/useScreenActive";
 
 /**
- * The game's buddy cast: ten round, squishy animals drawn in SVG with soft
+ * The game's buddy cast: fifteen round, squishy animals drawn in SVG with soft
  * 3D shading. Each has its own colour and features (ears, a tail, a beak…).
  */
 
@@ -83,7 +84,7 @@ function HeadParts({ variant, c }) {
         </G>
       );
     case "rex":
-      return <Path d="M64 62 L72 36 L84 56 L96 30 L108 54 L122 34 L134 62 Z" fill="#FFB020" />;
+      return <Path d="M64 62 L72 36 L84 56 L96 30 L108 54 L122 34 L134 62 Z" fill="#FFD23F" />;
     case "pom":
       return (
         <G>
@@ -136,12 +137,75 @@ function HeadParts({ variant, c }) {
           <Path d="M152 84 L164 30 L114 60 Z" fill={c.dark} />
         </G>
       );
+    case "bao":
+      return (
+        <G>
+          <Circle cx={58} cy={64} r={21} fill={PANDA_BLACK} />
+          <Circle cx={142} cy={64} r={21} fill={PANDA_BLACK} />
+          <Circle cx={58} cy={64} r={10} fill="#4A4A55" />
+          <Circle cx={142} cy={64} r={10} fill="#4A4A55" />
+        </G>
+      );
+    case "ziggy":
+      return (
+        <G>
+          <Path d="M54 84 L40 28 L88 58 Z" fill={c.base} />
+          <Path d="M146 84 L160 28 L112 58 Z" fill={c.base} />
+          <Path d="M58 74 L49 42 L77 60 Z" fill="#F5B8C8" />
+          <Path d="M142 74 L151 42 L123 60 Z" fill="#F5B8C8" />
+          {/* a spiky mane */}
+          <Path
+            d="M70 62 L74 30 L86 50 L94 20 L102 48 L110 22 L118 50 L128 30 L132 62 Z"
+            fill={PANDA_BLACK}
+          />
+        </G>
+      );
+    case "nova":
+      // Pointed ears and a gold spiral horn.
+      return (
+        <G>
+          <Path d="M62 72 L56 32 L88 56 Z" fill={c.base} />
+          <Path d="M138 72 L144 32 L112 56 Z" fill={c.base} />
+          <Path d="M66 63 L62 42 L80 56 Z" fill="#FFC2DC" />
+          <Path d="M134 63 L138 42 L120 56 Z" fill="#FFC2DC" />
+          <Path d="M100 4 L113 56 Q100 62 87 56 Z" fill="#FFD15C" />
+          <Path
+            d="M90 46 L109 39 M93 33 L106 28 M96 21 L103 18"
+            stroke="#E0A92E"
+            strokeWidth={3}
+            strokeLinecap="round"
+          />
+        </G>
+      );
     default:
       return null;
   }
 }
 
-/** Parts behind the body that stay on with a hat: tails. */
+/** Ink for the panda's patches and the zebra's stripes and hooves. */
+const PANDA_BLACK = "#2B2B33";
+
+/** Arms, hands and feet that differ from the body colour. */
+const LIMBS = {
+  bao: { arm: PANDA_BLACK, hand: "#4A4A55", foot: PANDA_BLACK },
+  ziggy: { foot: PANDA_BLACK },
+};
+
+/** Ollie's curly tentacles, drawn where the others have feet. */
+const TENTACLES = [
+  "M54 176 Q38 198 22 196 Q10 194 14 184",
+  "M82 186 Q80 206 64 208 Q54 208 56 200",
+  "M118 186 Q120 206 136 208 Q146 208 144 200",
+  "M146 176 Q162 198 178 196 Q190 194 186 184",
+];
+
+/** Bao's bamboo: his accent colour (see accentOf), drawn on him. */
+const BAMBOO = { stalk: "#5DC983", light: "#B5EFC8", dark: "#2F9A57" };
+
+/** Nova's rainbow, top to bottom. */
+const RAINBOW = ["#FF8FC4", "#FFD866", "#7FE6C4", "#7FC8FF", "#B79CFF"];
+
+/** Parts behind the body that stay on with a hat: tails, manes, side ears, Bao's bamboo. */
 function BackParts({ variant, c }) {
   if (variant === "rex") {
     return <Path d="M168 170 Q196 176 192 150 Q184 166 166 160 Z" fill={c.dark} />;
@@ -154,11 +218,82 @@ function BackParts({ variant, c }) {
       </G>
     );
   }
+  if (variant === "ellie") {
+    // Big floppy ears at the sides of the head: a hat never covers them.
+    return (
+      <G>
+        <Ellipse cx={36} cy={118} rx={34} ry={48} fill={c.base} rotation={-12} origin="36,118" />
+        <Ellipse cx={164} cy={118} rx={34} ry={48} fill={c.base} rotation={12} origin="164,118" />
+        <Ellipse cx={34} cy={120} rx={20} ry={32} fill="#F4B8DC" rotation={-12} origin="34,120" />
+        <Ellipse cx={166} cy={120} rx={20} ry={32} fill="#F4B8DC" rotation={12} origin="166,120" />
+      </G>
+    );
+  }
+  if (variant === "nova") {
+    return (
+      <G>
+        {/* a tail on the left with a rainbow tip */}
+        <Path
+          d="M42 176 Q12 182 14 152"
+          stroke={c.dark}
+          strokeWidth={6}
+          fill="none"
+          strokeLinecap="round"
+        />
+        <Circle cx={16} cy={150} r={9} fill={RAINBOW[4]} />
+        <Circle cx={12} cy={140} r={9} fill={RAINBOW[2]} />
+        <Circle cx={16} cy={130} r={8} fill={RAINBOW[0]} />
+        {/* a rainbow mane flowing down the right side of the head */}
+        <Circle cx={158} cy={70} r={15} fill={RAINBOW[0]} />
+        <Circle cx={173} cy={89} r={15} fill={RAINBOW[1]} />
+        <Circle cx={182} cy={111} r={14} fill={RAINBOW[2]} />
+        <Circle cx={185} cy={133} r={13} fill={RAINBOW[3]} />
+        <Circle cx={182} cy={154} r={12} fill={RAINBOW[4]} />
+      </G>
+    );
+  }
+  if (variant === "ziggy") {
+    // A thin tail with a dark tuft.
+    return (
+      <G>
+        <Path
+          d="M160 176 Q186 178 188 150"
+          stroke={c.dark}
+          strokeWidth={5}
+          fill="none"
+          strokeLinecap="round"
+        />
+        <Ellipse cx={189} cy={144} rx={8} ry={11} fill={PANDA_BLACK} />
+      </G>
+    );
+  }
+  if (variant === "bao") {
+    // A bamboo sprig carried on his back, poking up over his right shoulder.
+    return (
+      <G>
+        <Path
+          d="M158 170 L186 40"
+          stroke={BAMBOO.stalk}
+          strokeWidth={11}
+          strokeLinecap="round"
+        />
+        <Path
+          d="M174 92 L186 94.5 M179 68 L191 70.5"
+          stroke={BAMBOO.dark}
+          strokeWidth={3}
+          strokeLinecap="round"
+        />
+        <Path d="M185 50 Q193 34 199 30 Q196 46 185 50 Z" fill={BAMBOO.stalk} />
+        <Path d="M182 60 Q166 42 156 42 Q164 58 182 60 Z" fill={BAMBOO.dark} />
+        <Path d="M186 42 Q186 22 194 12 Q196 32 186 42 Z" fill={BAMBOO.light} />
+      </G>
+    );
+  }
   return null;
 }
 
 /** Face and body details drawn over the body, under the mouth and eyes. */
-function FrontParts({ variant, c, face }) {
+function FrontParts({ variant, c, face, clip }) {
   switch (variant) {
     case "mochi":
       return (
@@ -243,6 +378,92 @@ function FrontParts({ variant, c, face }) {
             strokeLinecap="round"
             strokeLinejoin="round"
           />
+        </G>
+      );
+    case "ollie":
+      return (
+        <G>
+          <Circle cx={66} cy={72} r={7} fill={c.dark} opacity={0.4} />
+          <Circle cx={134} cy={68} r={9} fill={c.dark} opacity={0.4} />
+          <Circle cx={152} cy={96} r={5} fill={c.dark} opacity={0.4} />
+          <Circle cx={48} cy={100} r={5} fill={c.dark} opacity={0.4} />
+        </G>
+      );
+    case "bao":
+      return (
+        <G>
+          <Ellipse cx={76} cy={116} rx={23} ry={28} fill={PANDA_BLACK} rotation={25} origin="76,116" />
+          <Ellipse
+            cx={124}
+            cy={116}
+            rx={23}
+            ry={28}
+            fill={PANDA_BLACK}
+            rotation={-25}
+            origin="124,116"
+          />
+          <Path d="M91 132 Q100 127 109 132 Q105 141 100 141 Q95 141 91 132 Z" fill={PANDA_BLACK} />
+        </G>
+      );
+    case "ellie":
+      // A little trunk between the eyes, ending just above the mouth.
+      return (
+        <G>
+          <Path
+            d="M90 120 C88 130 89 138 95 143 L105 143 C111 138 112 130 110 120"
+            fill={c.light}
+            stroke={c.dark}
+            strokeWidth={2.5}
+            strokeLinejoin="round"
+          />
+          <Path
+            d="M92 128 Q100 131 108 128 M93 135 Q100 138 107 135"
+            stroke={c.dark}
+            strokeWidth={2.5}
+            fill="none"
+            strokeLinecap="round"
+          />
+          <Ellipse cx={97} cy={140} rx={2.2} ry={1.6} fill={c.dark} />
+          <Ellipse cx={103} cy={140} rx={2.2} ry={1.6} fill={c.dark} />
+        </G>
+      );
+    case "ziggy":
+      return (
+        <G>
+          {/* stripes, kept inside the body outline */}
+          <G clipPath={`url(#${clip})`} fill={PANDA_BLACK}>
+            <Path d="M70 40 Q78 62 86 74 Q84 58 84 40 Z" />
+            <Path d="M94 40 Q98 64 100 80 Q102 64 106 40 Z" />
+            <Path d="M116 40 Q116 58 114 74 Q122 62 130 40 Z" />
+            <Path d="M10 102 Q40 106 56 116 Q38 122 10 124 Z" />
+            <Path d="M10 138 Q42 140 58 150 Q40 156 10 160 Z" />
+            <Path d="M14 172 Q46 172 64 184 Q44 192 14 198 Z" />
+            <Path d="M190 102 Q160 106 144 116 Q162 122 190 124 Z" />
+            <Path d="M190 138 Q158 140 142 150 Q160 156 190 160 Z" />
+            <Path d="M186 172 Q154 172 136 184 Q156 192 186 198 Z" />
+          </G>
+          <Ellipse cx={100} cy={150} rx={32} ry={24} fill="#D9DCE6" />
+          <Circle cx={90} cy={139} r={3.5} fill={PANDA_BLACK} />
+          <Circle cx={110} cy={139} r={3.5} fill={PANDA_BLACK} />
+        </G>
+      );
+    case "nova":
+      // A rainbow forelock swept over her forehead, and a soft muzzle.
+      return (
+        <G>
+          {RAINBOW.slice(0, 3).map((colour, i) => (
+            <Path
+              key={colour}
+              d={`M${100 + i * 8} ${52 + i * 2} Q${80 + i * 8} ${58 + i * 3} ${72 + i * 10} ${84 + i}`}
+              stroke={colour}
+              strokeWidth={9}
+              fill="none"
+              strokeLinecap="round"
+            />
+          ))}
+          <Ellipse cx={100} cy={147} rx={28} ry={17} fill={c.light} />
+          <Ellipse cx={91} cy={141} rx={3} ry={2} fill={c.dark} />
+          <Ellipse cx={109} cy={141} rx={3} ry={2} fill={c.dark} />
         </G>
       );
     default:
@@ -750,6 +971,9 @@ export default memo(function Mascot({
   const kind = MASCOTS[variant] ? variant : (LEGACY_BUDDIES[variant] ?? "mochi");
   const c = MASCOTS[kind];
   const bird = BIRDS.has(kind);
+  const limb = LIMBS[kind];
+  const footColour = limb?.foot ?? (bird ? "#FF9F1C" : c.dark);
+  const armColours = limb?.arm ? { ...c, base: limb.arm, dark: limb.arm, light: limb.hand } : c;
   const bob = useSharedValue(0);
   const blink = useSharedValue(1);
   const pose = armPose ?? (mood === "cheer" ? "up" : "down");
@@ -854,6 +1078,9 @@ export default memo(function Mascot({
               <Stop offset="0.55" stopColor={c.base} />
               <Stop offset="1" stopColor={c.dark} />
             </RadialGradient>
+            <ClipPath id={`${gid}-body`}>
+              <Path d={BODY} />
+            </ClipPath>
             {silhouette && (
               <Filter id={`${gid}-sil`}>
                 <FeColorMatrix type="matrix" values={inkMatrix(silhouette)} />
@@ -864,15 +1091,28 @@ export default memo(function Mascot({
             {/* ears, horns and antennae hide under a hat */}
             {!hat && <HeadParts variant={kind} c={c} />}
             <BackParts variant={kind} c={c} />
-            {/* feet (birds' are orange) */}
-            {
+            {/* feet (birds' are orange; Ollie has tentacles instead) */}
+            {kind === "ollie" ? (
               <G>
-                <Ellipse cx={74} cy={196} rx={22} ry={12} fill={bird ? "#FF9F1C" : c.dark} />
-                <Ellipse cx={126} cy={196} rx={22} ry={12} fill={bird ? "#FF9F1C" : c.dark} />
+                {TENTACLES.map((d) => (
+                  <Path
+                    key={d}
+                    d={d}
+                    stroke={c.base}
+                    strokeWidth={18}
+                    strokeLinecap="round"
+                    fill="none"
+                  />
+                ))}
               </G>
-            }
+            ) : (
+              <G>
+                <Ellipse cx={74} cy={196} rx={22} ry={12} fill={footColour} />
+                <Ellipse cx={126} cy={196} rx={22} ry={12} fill={footColour} />
+              </G>
+            )}
             {/* arms */}
-            <Arms pose={pose} c={c} />
+            <Arms pose={pose} c={armColours} />
             {/* body */}
             <Path d={BODY} fill={`url(#${gid})`} />
             {/* gloss */}
@@ -886,7 +1126,7 @@ export default memo(function Mascot({
               rotation={-25}
               origin="70,80"
             />
-            <FrontParts variant={kind} c={c} face={face} />
+            <FrontParts variant={kind} c={c} face={face} clip={`${gid}-body`} />
             {/* cheeks */}
             <Ellipse cx={56} cy={140} rx={12} ry={7} fill="#FF5C8A" opacity={0.35} />
             <Ellipse cx={144} cy={140} rx={12} ry={7} fill="#FF5C8A" opacity={0.35} />

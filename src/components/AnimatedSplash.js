@@ -16,7 +16,7 @@ import { settle } from "../lib/motion";
 import { display, FONTS, INK } from "../theme";
 import { GOLD, MUTED } from "./BuddyPage";
 import Mascot from "./Mascot";
-import BuddyField, { BUDDY_ORDER } from "./onboarding/BuddyField";
+import BuddyField, { BUDDY_ORDER, introPose } from "./onboarding/BuddyField";
 
 /** The longest the opening may hold the app back (if its animation never finishes). */
 export const SPLASH_MAX_MS = 4500;
@@ -133,7 +133,7 @@ function Arrival({ buddy, spot, action, side, mood, i, size, gap, rowTop, width,
       style={{ position: "absolute", left: x, top: rowTop + size * 0.12 - b * 1.1 }}
     >
       <Animated.View style={style}>
-        <Mascot variant={buddy} size={b} mood={mood} animated={false} />
+        <Mascot variant={buddy} size={b} mood={mood} pose={introPose(buddy).pose} animated={false} />
       </Animated.View>
     </View>
   );

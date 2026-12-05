@@ -11,7 +11,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
-import { MASCOTS } from "../games/buddies";
+import { accentOf } from "../games/buddies";
 import { playRoute } from "../games/playRoute";
 import { ARCADE } from "../games/registry";
 import { haptic } from "../lib/haptics";
@@ -97,7 +97,7 @@ function Tab({ name, focused, onPress, glow }) {
 /** The round Surprise button: an orb in the player's buddy colours, into a random game. */
 function PlayButton() {
   const avatar = useGameStore((s) => s.avatar);
-  const m = MASCOTS[avatar] ?? MASCOTS.mochi;
+  const m = accentOf(avatar);
   const glow = auraColour(avatar);
   const scale = useSharedValue(1);
   const spin = useSharedValue(0);

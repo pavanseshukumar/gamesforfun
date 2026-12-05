@@ -4,7 +4,7 @@ import { StyleSheet, View } from "react-native";
 import Animated, { useAnimatedStyle, useSharedValue } from "react-native-reanimated";
 import Svg, { Defs, RadialGradient, Rect, Stop } from "react-native-svg";
 
-import { MASCOTS } from "../../games/buddies";
+import { accentOf, MASCOTS } from "../../games/buddies";
 import { settle } from "../../lib/motion";
 import { NIGHT } from "../../theme";
 
@@ -23,6 +23,11 @@ export const TAGLINES = {
   koko: "Calm, cuddly and great at puzzles.",
   hop: "Jumps for joy at every win.",
   hoot: "The wise one. Knows every answer.",
+  ollie: "Eight arms, so eight times the high fives.",
+  bao: "Sleepy, snuggly, and secretly super fast.",
+  ellie: "Never forgets a puzzle she has solved.",
+  ziggy: "Dashes off in a blur of stripes.",
+  nova: "Sprinkles a little magic on every win.",
 };
 
 /**
@@ -40,6 +45,11 @@ export const INTRO_POSES = {
   koko: { pose: "down", mood: "happy" },
   hop: { pose: "wave", mood: "cheer" },
   hoot: { pose: "wave", mood: "wow" },
+  ollie: { pose: "up", mood: "cheer" },
+  bao: { pose: "down", mood: "happy" },
+  ellie: { pose: "hi", mood: "happy" },
+  ziggy: { pose: "wave", mood: "cheer" },
+  nova: { pose: "hi", mood: "happy" },
 };
 
 /** A buddy's intro pose (`{ pose, mood }`), for any key. */
@@ -73,10 +83,10 @@ export function stageLayout(width, height, insetTop, insetBottom = 0) {
 
 /**
  * The colour of a buddy's aura: its own colour, or its light shade for the dark
- * buddies (Pengu) whose colour would vanish into the night.
+ * buddies whose colour would vanish into the night.
  */
 export function auraColour(key) {
-  const m = MASCOTS[key] ?? MASCOTS.mochi;
+  const m = accentOf(key);
   const [r, g, b] = [1, 3, 5].map((i) => parseInt(m.base.slice(i, i + 2), 16));
   return 0.299 * r + 0.587 * g + 0.114 * b < 90 ? m.light : m.base;
 }
@@ -129,7 +139,7 @@ export default function BuddyField({
   const lightStyle = useAnimatedStyle(() => ({ opacity: light.value }));
   const cy = lightTop ?? "34%";
   const gid = `field-${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  // A buddy's light shade reads as a glow on the night, even for dark buddies (Pengu).
+  // A buddy's light shade reads as a glow on the night, even for dark buddies.
   const glow = (key) => auraColour(key);
   return (
     <View style={{ flex: 1, backgroundColor: NIGHT.base }}>

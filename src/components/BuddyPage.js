@@ -7,6 +7,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { useGameStore } from "../store/useGameStore";
 import { display, FONTS, INK } from "../theme";
+import { accentOf } from "../games/buddies";
 import { MASCOTS } from "./Mascot";
 import BuddyField, { auraColour, toneFor } from "./onboarding/BuddyField";
 import PressableScale from "./PressableScale";
@@ -41,7 +42,7 @@ export function useBuddyTone() {
 /** The same colours for any buddy (the intro shows buddies before one is chosen). */
 export function buddyTone(key) {
   const buddy = MASCOTS[key] ? key : "mochi";
-  const m = MASCOTS[buddy];
+  const m = accentOf(buddy);
   const aura = auraColour(buddy);
   const accent = luminance(m.base) < 90 ? [m.light, m.light] : [m.light, m.base];
   return {

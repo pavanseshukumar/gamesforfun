@@ -23,7 +23,7 @@ sign-up form.
 
 OWN-WORLD: One full-bleed colour field per buddy (its light tone pooling behind the buddy,
 deepening to its base colour at the edges), one oversized buddy with a soft offset ground shadow,
-Baloo 2 ExtraBold headlines in ink (white only on Pengu's navy), white rounded controls, ink pill
+Baloo 2 ExtraBold headlines in ink, white rounded controls, ink pill
 primary action. No sunburst, confetti, stickers, bubbles or emoji.
 
 STORY: Swipe to meet the cast and claim one ("This is my buddy!"), tell it your name, then a

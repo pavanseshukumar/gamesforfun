@@ -11,14 +11,19 @@ colors:
   danger-red: "#D93B3F"
   buddy-mochi: "#B08CFF"
   buddy-bun: "#FFB3CF"
-  buddy-rex: "#4FCF7A"
+  buddy-rex: "#EE4B57"
   buddy-pom: "#D2905A"
-  buddy-pengu: "#2F3E6E"
+  buddy-pengu: "#4C8DFF"
   buddy-kit: "#FF8A3D"
   buddy-peep: "#FFD23F"
   buddy-koko: "#9FAEC4"
   buddy-hop: "#7ED957"
   buddy-hoot: "#3FBFC9"
+  buddy-ollie: "#D94FD1"
+  buddy-bao: "#F3F0EA"
+  buddy-ellie: "#6A55F0"
+  buddy-ziggy: "#EEF0F6"
+  buddy-nova: "#9DB4FF"
 typography:
   display:
     fontFamily: "Baloo2_800ExtraBold (Baloo 2 ExtraBold)"
@@ -132,7 +137,7 @@ components:
 
 **Creative North Star: "The Buddy's Playroom"**
 
-Every screen is a room painted in the colour of the child's own buddy. The player's buddy colour (one of ten flat, saturated fields) floods the whole screen edge to edge, lit by one soft white pool of light near the top. On that field sit bright white objects: rounded cards, pills and round medallions, each lifted by the same soft lilac-navy shadow. Inside the white objects, games show up as gradient art windows, and the drawn animal buddies lean out of them. Ink-black type in one rounded family, Baloo 2, does all the talking.
+Every screen is a room painted in the colour of the child's own buddy. The player's buddy colour (one of fifteen flat, saturated fields) floods the whole screen edge to edge, lit by one soft white pool of light near the top. On that field sit bright white objects: rounded cards, pills and round medallions, each lifted by the same soft lilac-navy shadow. Inside the white objects, games show up as gradient art windows, and the drawn animal buddies lean out of them. Ink-black type in one rounded family, Baloo 2, does all the talking.
 
 The system is toy-like but considered: chunky radii, generous gutters, big ExtraBold headlines in normal case, and a single black pill that always means "go". Colour comes from the buddies and the games, never from chrome; the chrome is white, ink and shadow. Motion is calm: things fade up and ease into place with a smooth cubic ease-out, and nothing springs, wobbles or overshoots.
 
@@ -151,10 +156,10 @@ Game screens use their own soft three-stop gradient backdrop (`BACKDROPS`) inste
 A white-and-ink chrome that lets two sources of colour do all the work: the player's buddy and each game's own gradient.
 
 ### Primary
-- **Playroom Ink** (`ink`): every headline, body text on light surfaces, the primary pill, the progress-bar fill and the count badge. Text on a buddy field takes Playroom Ink unless the buddy is dark (`toneFor` switches to white below 0.12 relative luminance; today only Pengu).
+- **Playroom Ink** (`ink`): every headline, body text on light surfaces, the primary pill, the progress-bar fill and the count badge. Text on a buddy field takes Playroom Ink unless the buddy is dark (`toneFor` switches to white below 0.12 relative luminance; no buddy in today's cast is that dark).
 
 ### Secondary
-- **The Buddy Fields** (`buddy-mochi` through `buddy-hoot`): the ten buddy base colours, each the full-screen field for hub screens when that buddy is the player's. Mochi Lilac is also the launch colour: native splash, root view and onboarding stack background, so launch never flashes another colour. Each buddy also has a `light` and `dark` partner in `src/games/buddies.js` used inside the mascot drawings.
+- **The Buddy Fields** (`buddy-mochi` through `buddy-nova`): the fifteen buddy base colours, each the full-screen field for hub screens when that buddy is the player's. Mochi Lilac is also the launch colour: native splash, root view and onboarding stack background, so launch never flashes another colour. Each buddy also has a `light` and `dark` partner in `src/games/buddies.js` used inside the mascot drawings.
 - **Game gradients** (per game, `colors` in `src/games/registry.js`): a two-stop diagonal gradient per game, plus an `accent` for that game's progress fill on shelf cards. These are content colour, not chrome.
 
 ### Tertiary
@@ -249,7 +254,7 @@ A 288pt white-framed card (38pt outer radius, 6pt rim) holding the game's diagon
 A round white medallion (34pt) with the category's Ionicon in its colour, a 26pt display title and a count in the buddy tone, then a rail of shelf cards: tall (158pt wide, art window on top), wide (272pt, square art left, progress bar in the game's accent) or mini (round gradient portrait). Art windows show the buddy standing at the bottom edge, still (not animated).
 
 ### Mascots
-The ten buddies are drawn SVG characters (`Mascot`) with moods (happy, cheer, wow, cool), optional outfits and a silhouette mode. They are the only illustration in the system and appear wherever a game or the player is represented.
+The fifteen buddies are drawn SVG characters (`Mascot`) with moods (happy, cheer, wow, cool), optional outfits and a silhouette mode. They are the only illustration in the system and appear wherever a game or the player is represented.
 
 ## Do's and Don'ts
 

@@ -141,17 +141,17 @@
       },
       "buddy-rex": {
         "role": "secondary",
-        "displayName": "Rex Green",
-        "canonical": "#4FCF7A",
+        "displayName": "Rex Cherry",
+        "canonical": "#EE4B57",
         "tonalRamp": [
-          "#163A22",
-          "#28683D",
-          "#399558",
-          "#4FCF7A",
-          "#7BDB9B",
-          "#A7E7BD",
-          "#CEF2DA",
-          "#EDFAF2"
+          "#431518",
+          "#77262C",
+          "#AB363F",
+          "#EE4B57",
+          "#F27881",
+          "#F7A5AB",
+          "#FACDD0",
+          "#FDEDEE"
         ]
       },
       "buddy-pom": {
@@ -171,17 +171,17 @@
       },
       "buddy-pengu": {
         "role": "secondary",
-        "displayName": "Pengu Navy",
-        "canonical": "#2F3E6E",
+        "displayName": "Pengu Ice",
+        "canonical": "#4C8DFF",
         "tonalRamp": [
-          "#0D111F",
-          "#181F37",
-          "#222D4F",
-          "#2F3E6E",
-          "#636E92",
-          "#979FB7",
-          "#C5C9D6",
-          "#EAECF1"
+          "#152747",
+          "#264780",
+          "#3766B8",
+          "#4C8DFF",
+          "#79AAFF",
+          "#A6C6FF",
+          "#CDDFFF",
+          "#EDF4FF"
         ]
       },
       "buddy-kit": {
@@ -257,6 +257,81 @@
           "#9FDFE4",
           "#C9EDF0",
           "#ECF9FA"
+        ]
+      },
+      "buddy-ollie": {
+        "role": "secondary",
+        "displayName": "Ollie Magenta",
+        "canonical": "#D94FD1",
+        "tonalRamp": [
+          "#3D163B",
+          "#6D2869",
+          "#9C3996",
+          "#D94FD1",
+          "#E37BDD",
+          "#ECA7E8",
+          "#F4CEF2",
+          "#FBEDFA"
+        ]
+      },
+      "buddy-bao": {
+        "role": "secondary",
+        "displayName": "Bao Snow",
+        "canonical": "#F3F0EA",
+        "tonalRamp": [
+          "#444342",
+          "#7A7875",
+          "#AFADA8",
+          "#F3F0EA",
+          "#F6F4EF",
+          "#F9F8F5",
+          "#FCFBF9",
+          "#FEFEFD"
+        ]
+      },
+      "buddy-ellie": {
+        "role": "secondary",
+        "displayName": "Ellie Indigo",
+        "canonical": "#6A55F0",
+        "tonalRamp": [
+          "#1E1843",
+          "#352B78",
+          "#4C3DAD",
+          "#6A55F0",
+          "#8F80F4",
+          "#B5AAF8",
+          "#D5CFFB",
+          "#F0EEFE"
+        ]
+      },
+      "buddy-ziggy": {
+        "role": "secondary",
+        "displayName": "Ziggy White",
+        "canonical": "#EEF0F6",
+        "tonalRamp": [
+          "#434345",
+          "#77787B",
+          "#ABADB1",
+          "#EEF0F6",
+          "#F2F4F8",
+          "#F7F8FB",
+          "#FAFBFC",
+          "#FDFEFE"
+        ]
+      },
+      "buddy-nova": {
+        "role": "secondary",
+        "displayName": "Nova Periwinkle",
+        "canonical": "#9DB4FF",
+        "tonalRamp": [
+          "#2C3247",
+          "#4F5A80",
+          "#7182B8",
+          "#9DB4FF",
+          "#B6C7FF",
+          "#CEDAFF",
+          "#E4EAFF",
+          "#F5F8FF"
         ]
       }
     },
