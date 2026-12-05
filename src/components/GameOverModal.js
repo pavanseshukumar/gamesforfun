@@ -118,7 +118,11 @@ export default function GameOverModal({
     <Animated.View
       entering={FadeIn.duration(250)}
       exiting={FadeOut.duration(200)}
-      style={[StyleSheet.absoluteFill, { zIndex: 50 }]}
+      // `elevation`: on Android, views with a card shadow (elevation 6) draw
+      // above anything without one, whatever the zIndex, so the board's cards
+      // would show through the night layer. The pause prompt is a Modal and
+      // doesn't need this.
+      style={[StyleSheet.absoluteFill, { zIndex: 50, elevation: 50 }]}
     >
       {/* The same near-solid night as the pause screen, so the round behind
           doesn't show through; the game's colour glows behind the buddy. */}
