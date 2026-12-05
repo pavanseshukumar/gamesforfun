@@ -34,7 +34,11 @@ import { cardShadow, display } from "../../theme";
 
 const GAME = getGame("stack");
 const BH = 30; // block height
-const GLOOP = 52;
+const REX = 54; // Rex's size in his cloud
+const SEAT_H = REX * 1.2; // Rex and his cloud
+const HOLD_GAP = BH * 2.5; // how far above the tower Rex carries the block
+const ROPE = 14; // rope from the cloud to the block
+const DROP_MS = 150; // the fall from Rex's rope onto the tower
 
 let pieceId = 0;
 let popupId = 0;
@@ -168,14 +172,122 @@ function FallingPiece({ piece, top }) {
   );
 }
 
-function MovingBlock({ sim, top, level }) {
+/** A soft white cloud for Rex to ride; drawn over his lower half so he sits in it. */
+function Cloud({ width }) {
+  const h = width * 0.42;
+  const puff = (left, size, top) => (
+    <View
+      style={{
+        position: "absolute",
+        left,
+        top,
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: "#F4EEFF",
+      }}
+    />
+  );
+  return (
+    <View pointerEvents="none" style={{ width, height: h }}>
+      {puff(width * 0.02, h * 0.8, h * 0.2)}
+      {puff(width * 0.22, h * 1.0, 0)}
+      {puff(width * 0.5, h * 0.9, h * 0.08)}
+      {puff(width * 0.7, h * 0.72, h * 0.28)}
+      <View
+        style={{
+          position: "absolute",
+          left: width * 0.08,
+          right: width * 0.08,
+          bottom: 0,
+          height: h * 0.5,
+          borderRadius: h * 0.25,
+          backgroundColor: "#E6DCFF",
+        }}
+      />
+    </View>
+  );
+}
+
+/**
+ * Rex in his cloud, carrying the next block on a rope. The whole crane slides
+ * with the block on the UI thread; `holding` hides the block once it's let go,
+ * and `arrive` floats a fresh crane in from above.
+ */
+function Crane({ sim, holdTop, level, mood, hop, holding, arrive }) {
+  const cloudW = REX * 1.7;
+  const craneH = SEAT_H + ROPE;
   const style = useAnimatedStyle(() => ({
     width: sim.value.w,
+    opacity: arrive.value,
+    transform: [{ translateX: sim.value.x }, { translateY: -26 * (1 - arrive.value) }],
+  }));
+  const rexStyle = useAnimatedStyle(() => ({ transform: [{ translateY: -10 * hop.value }] }));
+  const blockStyle = useAnimatedStyle(() => ({ opacity: holding.value }));
+  return (
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        { position: "absolute", left: 0, top: holdTop - craneH, alignItems: "center" },
+        style,
+      ]}
+    >
+      <View style={{ width: cloudW, height: SEAT_H, alignItems: "center" }}>
+        <Animated.View style={[{ position: "absolute", bottom: cloudW * 0.42 * 0.45 }, rexStyle]}>
+          <Mascot variant={GAME.mascot} size={REX} mood={mood} pose="down" />
+        </Animated.View>
+        <View style={{ position: "absolute", bottom: 0 }}>
+          <Cloud width={cloudW} />
+        </View>
+      </View>
+      <Animated.View style={[{ alignSelf: "stretch", alignItems: "center" }, blockStyle]}>
+        <View style={{ width: 2, height: ROPE, backgroundColor: "rgba(255,255,255,0.6)" }} />
+        <View style={{ alignSelf: "stretch" }}>
+          <Slab width="100%" level={level} />
+        </View>
+      </Animated.View>
+    </Animated.View>
+  );
+}
+
+/** Where the held block will land: its outline on the tower's next row. */
+function LandingGhost({ sim, top, holding }) {
+  const style = useAnimatedStyle(() => ({
+    width: sim.value.w,
+    opacity: holding.value,
     transform: [{ translateX: sim.value.x }],
   }));
   return (
-    <Animated.View style={[{ position: "absolute", left: 0, top }, style]}>
-      <Slab width="100%" level={level} />
+    <Animated.View
+      pointerEvents="none"
+      style={[
+        {
+          position: "absolute",
+          left: 0,
+          top,
+          height: BH,
+          borderRadius: 8,
+          borderWidth: 1.5,
+          borderStyle: "dashed",
+          borderColor: "rgba(255,255,255,0.45)",
+          backgroundColor: "rgba(255,255,255,0.08)",
+        },
+        style,
+      ]}
+    />
+  );
+}
+
+/** The block Rex let go of, falling the short way onto the tower. */
+function DroppingBlock({ block, from, to }) {
+  const t = useSharedValue(0);
+  useEffect(() => {
+    t.set(withTiming(1, { duration: DROP_MS, easing: Easing.in(Easing.quad) }));
+  }, [t]);
+  const style = useAnimatedStyle(() => ({ transform: [{ translateY: (to - from) * t.value }] }));
+  return (
+    <Animated.View style={[{ position: "absolute", left: block.x, top: from }, style]}>
+      <Slab width={block.w} level={block.level} />
     </Animated.View>
   );
 }
@@ -207,6 +319,7 @@ function StackTower() {
   const [streak, setStreak] = useState(0);
   const [mood, setMood] = useState("happy");
   const [popups, setPopups] = useState([]);
+  const [falling, setFalling] = useState(null); // the block on its way down
   const [result, setResult] = useState(null);
 
   const run = useRef({ height: 0, perfects: 0, bestRun: 0 });
@@ -221,7 +334,8 @@ function StackTower() {
   const sim = useSharedValue({ running: false, x: 0, w: 100, dir: 1, speed: 200, max: 250 });
   const cam = useSharedValue(0);
   const hop = useSharedValue(0);
-  const gx = useSharedValue(field.w / 2);
+  const holding = useSharedValue(0); // 1 while Rex holds the block
+  const arrive = useSharedValue(0); // a fresh crane floating in
   const flash = useSharedValue(0);
   const pausedRef = useRef(false); // "Leave the game?" is open
 
@@ -244,15 +358,13 @@ function StackTower() {
 
   const level = tower.length; // level the moving block is on
   const top = tower[tower.length - 1];
-  // Rex shrinks to fit a narrow tower top instead of spilling over it.
-  const buddy = top ? Math.round(Math.max(30, Math.min(GLOOP, top.w * 0.9))) : GLOOP;
+  const holdTop = topOf(level) - HOLD_GAP; // where Rex carries the block
 
-  // Rex rides the top block; camera keeps the top of the tower in view.
+  // The camera keeps the top of the tower (and Rex above it) in view.
   useEffect(() => {
     if (!top) return;
-    gx.set(settle(top.x + top.w / 2 - buddy / 2));
     cam.set(settle(Math.max(0, (tower.length - rowsVisible) * BH)));
-  }, [top, buddy, tower.length, rowsVisible, gx, cam]);
+  }, [top, tower.length, rowsVisible, cam]);
 
   const addPopup = useCallback(
     (text, color) => {
@@ -276,8 +388,12 @@ function StackTower() {
         speed: speedFor(lvl) * cfg.speedScale,
         max,
       });
+      // Rex floats in with the next block.
+      holding.set(1);
+      arrive.set(0);
+      arrive.set(withTiming(1, { duration: 220, easing: Easing.out(Easing.cubic) }));
     },
-    [cfg.speedScale, field.w, sim],
+    [arrive, cfg.speedScale, field.w, holding, sim],
   );
 
   const start = () => {
@@ -286,12 +402,12 @@ function StackTower() {
     setTower([base]);
     setPieces([]);
     setPopups([]);
+    setFalling(null);
     setScore(0);
     setStreak(0);
     setMood("happy");
     setResult(null);
     cam.set(0);
-    gx.set(base.x + base.w / 2 - GLOOP / 2);
     busy.current = false;
     launch(1, baseW);
     setPhase("playing");
@@ -339,23 +455,44 @@ function StackTower() {
     [loop, phase],
   );
 
+  /** Tap: Rex lets go, and the block lands a moment later. */
   const drop = () => {
     if (phase !== "playing" || busy.current || pausedRef.current || !top) return;
     const s = sim.get();
     const moving = { x: s.x, w: s.w };
     const res = dropBlock(top, moving, streak, cfg.grow ? baseW : 0);
-    const r = run.current;
-
+    busy.current = true;
+    sim.modify((v) => {
+      "worklet";
+      v.running = false;
+      return v;
+    });
+    holding.set(0);
     if (res.miss) {
-      busy.current = true;
-      sim.modify((v) => {
-        "worklet";
-        v.running = false;
-        return v;
-      });
+      land(res, moving);
+      return;
+    }
+    setFalling({ id: ++pieceId, level, ...moving });
+    setTimeout(() => {
+      setFalling(null);
+      land(res, moving);
+    }, DROP_MS);
+  };
+
+  const land = (res, moving) => {
+    const r = run.current;
+    if (res.miss) {
+      // Nothing under it: the block tumbles away from Rex's rope.
       setPieces((p) => [
         ...p,
-        { id: ++pieceId, level, x: moving.x, w: moving.w, dir: moving.x < top.x ? -1 : 1 },
+        {
+          id: ++pieceId,
+          level,
+          x: moving.x,
+          w: moving.w,
+          dir: moving.x < top.x ? -1 : 1,
+          from: holdTop,
+        },
       ]);
       setMood("wow");
       haptic.error();
@@ -393,6 +530,7 @@ function StackTower() {
     }
     setStreak(res.streak);
     setScore(scoreFor(r.height, r.perfects));
+    busy.current = false;
     launch(level + 1, placed.w);
   };
 
@@ -404,9 +542,6 @@ function StackTower() {
   }, [pieces]);
 
   const worldStyle = useAnimatedStyle(() => ({ transform: [{ translateY: cam.value }] }));
-  const gloopStyle = useAnimatedStyle(() => ({
-    transform: [{ translateX: gx.value }, { translateY: -14 * hop.value }],
-  }));
   const flashStyle = useAnimatedStyle(() => ({ opacity: flash.value * 0.35 }));
 
   // Only render the blocks near the top; the rest are below the screen.
@@ -460,21 +595,30 @@ function StackTower() {
               <Slab width={b.w} level={b.level} />
             </View>
           ))}
-          {/* Rex sits behind the sliding block, so a narrow block is never hidden by him. */}
-          {top && (
-            <Animated.View
-              style={[
-                { position: "absolute", left: 0, top: topOf(top.level) - buddy * 1.1 + 4 },
-                gloopStyle,
-              ]}
-            >
-              <Mascot variant={GAME.mascot} size={buddy} mood={mood} />
-            </Animated.View>
+          {phase === "playing" && <LandingGhost sim={sim} top={topOf(level)} holding={holding} />}
+          {falling && (
+            <DroppingBlock
+              key={falling.id}
+              block={falling}
+              from={topOf(falling.level) - HOLD_GAP}
+              to={topOf(falling.level)}
+            />
           )}
-          {phase === "playing" && <MovingBlock sim={sim} top={topOf(level)} level={level} />}
           {pieces.map((p) => (
-            <FallingPiece key={p.id} piece={p} top={topOf(p.level)} />
+            <FallingPiece key={p.id} piece={p} top={p.from ?? topOf(p.level)} />
           ))}
+          {/* Rex carries the next block from his cloud, above the tower. */}
+          {top && phase !== "ready" && (
+            <Crane
+              sim={sim}
+              holdTop={holdTop}
+              level={level}
+              mood={mood}
+              hop={hop}
+              holding={holding}
+              arrive={arrive}
+            />
+          )}
         </Animated.View>
 
         <Animated.View
@@ -515,8 +659,8 @@ function StackTower() {
           startIcon="layers"
         >
           <CardText>
-            Tap to drop each sliding block onto the tower.{"\n"}Overhangs get sliced off, so line
-            them up. 3 perfects in a row grows your block back.
+            Rex carries each block over the tower: tap to let go.{"\n"}Overhangs get sliced off, so
+            line it up with the outline. 3 perfects in a row grows your block back.
           </CardText>
         </StartCard>
       )}
