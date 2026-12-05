@@ -1,6 +1,6 @@
 import { Ionicons } from "@expo/vector-icons";
 import { useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Text, View } from "react-native";
 import {
   GestureDetector,
@@ -39,19 +39,54 @@ const METRIC_UNITS = { served: "fed", score: "pts", streak: "in a row" };
 const TICK_MS = 50;
 const TABLE = "#C98A55";
 
-/** Patience bar colour: green, then amber, then red. */
-/** A plain copy of the café for drawing (the live game stays in a ref). */
+/**
+ * A plain copy of the café for drawing (the live game stays in a ref). Patience
+ * is left out: it changes every tick and is drawn from a shared value instead,
+ * so React only re-renders when something you can see changes.
+ */
 const snapshot = (cafe) => ({
-  seats: cafe.seats.map((seat) => ({ ...seat, want: [...seat.want] })),
+  seats: cafe.seats.map((seat) => ({
+    id: seat.id,
+    buddy: seat.buddy,
+    state: seat.state,
+    want: [...seat.want],
+    low: seat.state === "waiting" && seat.patience / seat.max < 0.3,
+  })),
   menu: cafe.menu,
   score: cafe.score,
   served: cafe.served,
   streak: cafe.streak,
   lives: cafe.lives,
-  timeLeft: cafe.timeLeft,
+  timeLeft: Number.isFinite(cafe.timeLeft) ? Math.ceil(cafe.timeLeft) : cafe.timeLeft,
 });
 
-const moodColour = (f) => (f > 0.5 ? "#2BC46E" : f > 0.25 ? "#FFB020" : "#F0453A");
+/** Changes only when the drawing would. */
+const snapKey = (s) =>
+  `${s.seats.map((t) => `${t.id}.${t.state}.${t.want.join("")}.${t.low ? 1 : 0}`).join("|")}` +
+  `/${s.score}/${s.served}/${s.streak}/${s.lives}/${s.timeLeft}`;
+
+/** Each seat's patience, 0–1 (0 when nobody is waiting). */
+const patienceOf = (cafe) =>
+  cafe.seats.map((seat) => (seat.state === "waiting" ? seat.patience / seat.max : 0));
+
+/** Patience bar colour: green, then amber, then red. */
+const moodColour = (f) => {
+  "worklet";
+  return f > 0.5 ? "#2BC46E" : f > 0.25 ? "#FFB020" : "#F0453A";
+};
+
+/** The patience bar, drawn on the UI thread from the shared `bars` array. */
+function PatienceBar({ bars, index, width }) {
+  const style = useAnimatedStyle(() => {
+    const f = bars.value[index] ?? 0;
+    return { width: `${f * 100}%`, backgroundColor: moodColour(f) };
+  });
+  return (
+    <View className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#F3E9E0]" style={{ width }}>
+      <Animated.View style={[{ height: "100%", borderRadius: 99 }, style]} />
+    </View>
+  );
+}
 
 /** The café front: a scalloped awning and a sign, above the table. */
 function CafeFront({ width, height }) {
@@ -119,7 +154,7 @@ function Floater({ text }) {
 }
 
 /** One place at the table: the buddy, their order bubble and patience bar. */
-function Seat({ seat, width, mascot, shake, floater, highlight, onPress }) {
+const Seat = memo(function Seat({ seat, index, bars, width, mascot, shake, floater, highlight }) {
   const shakeX = useSharedValue(0);
   useEffect(() => {
     if (!shake) return;
@@ -130,16 +165,13 @@ function Seat({ seat, width, mascot, shake, floater, highlight, onPress }) {
   }, [shake, shakeX]);
   const style = useAnimatedStyle(() => ({ transform: [{ translateX: shakeX.value }] }));
 
-  const f = seat.state === "waiting" ? seat.patience / seat.max : 0;
   const mood =
-    seat.state === "happy" ? "cheer" : seat.state === "upset" || f < 0.3 ? "wow" : "happy";
+    seat.state === "happy" ? "cheer" : seat.state === "upset" || seat.low ? "wow" : "happy";
   const bubble = seat.state === "waiting" ? seat.want.join(" ") : null;
 
   return (
     <View
       style={{ width, alignItems: "center", justifyContent: "flex-end" }}
-      onStartShouldSetResponder={() => seat.state === "waiting"}
-      onResponderGrant={onPress}
       accessibilityRole="button"
       accessibilityLabel={
         seat.state === "waiting" ? `Buddy wants ${seat.want.join(" and ")}` : "Empty seat"
@@ -147,7 +179,7 @@ function Seat({ seat, width, mascot, shake, floater, highlight, onPress }) {
     >
       {seat.state !== "empty" && seat.buddy && (
         <Animated.View
-          key={seat.id}
+          key={`buddy-${seat.id}`}
           entering={ZoomIn.duration(260)}
           exiting={FadeOut.duration(250)}
           style={{ alignItems: "center" }}
@@ -173,19 +205,7 @@ function Seat({ seat, width, mascot, shake, floater, highlight, onPress }) {
                   color={seat.state === "happy" ? "#1FB865" : "#F0453A"}
                 />
               )}
-              <View
-                className="mt-1 h-1.5 overflow-hidden rounded-full bg-[#F3E9E0]"
-                style={{ width: width * 0.5 }}
-              >
-                <View
-                  style={{
-                    width: `${f * 100}%`,
-                    height: "100%",
-                    borderRadius: 99,
-                    backgroundColor: moodColour(f),
-                  }}
-                />
-              </View>
+              <PatienceBar bars={bars} index={index} width={width * 0.5} />
             </View>
             <Mascot variant={seat.buddy} size={mascot} mood={mood} delay={seat.id * 137} />
           </Animated.View>
@@ -197,54 +217,35 @@ function Seat({ seat, width, mascot, shake, floater, highlight, onPress }) {
           className="rounded-t-3xl bg-white/10"
         />
       )}
-      {floater && <Floater key={floater.n} text={floater.text} />}
+      {floater && <Floater key={`floater-${floater.n}`} text={floater.text} />}
     </View>
   );
-}
+});
 
-/** A plate on the tray: drag it to a buddy, or tap it and then tap the buddy. */
-function Plate({ food, size, selected, onDrop, onTap, onDragStart, drag }) {
-  const down = useRef({ x: 0, y: 0 });
-  const pan = usePanGesture({
-    runOnJS: true,
-    minDistance: 4,
-    // Measure from touch-down: the pan's translation only starts once it activates.
-    onBegin: (e) => {
-      down.current = { x: e.absoluteX, y: e.absoluteY };
-    },
-    onActivate: () => onDragStart(food),
-    onUpdate: (e) => {
-      drag.x.set(e.absoluteX - down.current.x);
-      drag.y.set(e.absoluteY - down.current.y);
-    },
-    onDeactivate: (e) => onDrop(food, e.absoluteX - down.current.x, e.absoluteY - down.current.y),
-  });
-  const tap = useTapGesture({ runOnJS: true, onActivate: () => onTap(food) });
-  const gesture = useExclusiveGestures(pan, tap);
+/** A plate on the tray. Touches are handled by the board's one gesture. */
+const Plate = memo(function Plate({ food, size, selected }) {
   return (
-    <GestureDetector gesture={gesture}>
-      <View
-        accessibilityRole="button"
-        accessibilityLabel={`Snack ${food}`}
-        style={[
-          cardShadow,
-          {
-            width: size,
-            height: size,
-            borderRadius: size,
-            backgroundColor: "#FFFFFF",
-            borderWidth: 4,
-            borderColor: selected ? "#F0653E" : "#FFE9D2",
-            alignItems: "center",
-            justifyContent: "center",
-          },
-        ]}
-      >
-        <Text style={{ fontSize: size * 0.5 }}>{food}</Text>
-      </View>
-    </GestureDetector>
+    <View
+      accessibilityRole="button"
+      accessibilityLabel={`Snack ${food}`}
+      style={[
+        cardShadow,
+        {
+          width: size,
+          height: size,
+          borderRadius: size,
+          backgroundColor: "#FFFFFF",
+          borderWidth: 4,
+          borderColor: selected ? "#F0653E" : "#FFE9D2",
+          alignItems: "center",
+          justifyContent: "center",
+        },
+      ]}
+    >
+      <Text style={{ fontSize: size * 0.5 }}>{food}</Text>
+    </View>
   );
-}
+});
 
 // Remount per level so every level starts from a clean slate.
 export default function FeedScreen() {
@@ -270,7 +271,9 @@ function Feed() {
   const [result, setResult] = useState(null);
   const dragX = useSharedValue(0);
   const dragY = useSharedValue(0);
-  const drag = useMemo(() => ({ x: dragX, y: dragY }), [dragX, dragY]);
+  const bars = useSharedValue([]); // each seat's patience, 0–1
+  const lastKey = useRef("");
+  const down = useRef({ x: 0, y: 0, plate: -1 });
   const events = useRef(0);
   const [paused, setPaused] = useState(false); // "Leave the game?" is open
   const clock = useSharedValue(1);
@@ -317,6 +320,15 @@ function Feed() {
     [challenge, recordGame],
   );
 
+  /** Redraws only when something visible changed. */
+  const show = useCallback((cafe) => {
+    const next = snapshot(cafe);
+    const key = snapKey(next);
+    if (key === lastKey.current) return;
+    lastKey.current = key;
+    setSnap(next);
+  }, []);
+
   const handle = useCallback((list) => {
     for (const e of list) {
       events.current += 1;
@@ -352,14 +364,16 @@ function Feed() {
       const cafe = game.current;
       handle(cafe.tick(Math.min(0.2, (now - last) / 1000)));
       last = now;
-      setSnap(snapshot(cafe));
+      bars.set(patienceOf(cafe));
+      if (cafe.config.duration) clock.set(cafe.timeLeft / cafe.config.duration);
+      show(cafe);
       if (cafe.over) {
         clearInterval(id);
         finish(cafe);
       }
     }, TICK_MS);
     return () => clearInterval(id);
-  }, [phase, paused, finish, handle]);
+  }, [phase, paused, finish, handle, bars, clock, show]);
 
   // "Leave the game?" freezes the café until you stay.
   const onExitAsk = useCallback(
@@ -377,7 +391,8 @@ function Feed() {
     cafe.serve(seatIndex, food);
     handle(cafe.tick(0));
     setSelected(null);
-    setSnap(snapshot(cafe));
+    bars.set(patienceOf(cafe));
+    show(cafe);
   };
 
   const seatAt = (x, y) => {
@@ -386,8 +401,74 @@ function Feed() {
     return i >= 0 && i < seats.length ? i : -1;
   };
 
+  /** The plate under (x, y), with a little slack for small fingers. */
+  const plateAt = (x, y) => {
+    const reach = plate / 2 + 10;
+    for (let i = 0; i < menu.length; i += 1) {
+      const c = plateCentre(i);
+      if (Math.hypot(x - c.x, y - c.y) <= reach) return i;
+    }
+    return -1;
+  };
+
+  const live = phase === "playing" && !paused;
+
+  // One gesture for the whole board (stable, so it never re-attaches mid-drag):
+  // drag a plate to a buddy, or tap a plate and then tap the buddy.
+  const pan = usePanGesture({
+    runOnJS: true,
+    minDistance: 6,
+    // Measure from touch-down: the pan's translation only starts once it activates.
+    onBegin: (e) => {
+      down.current = { x: e.x, y: e.y, plate: live ? plateAt(e.x, e.y) : -1 };
+    },
+    onActivate: (e) => {
+      const d = down.current;
+      if (d.plate < 0) return;
+      const c = plateCentre(d.plate);
+      dragX.set(e.x - d.x);
+      dragY.set(e.y - d.y);
+      setDragging({ food: menu[d.plate], x: c.x, y: c.y });
+      setSelected(null);
+      haptic.tap();
+    },
+    onUpdate: (e) => {
+      const d = down.current;
+      if (d.plate < 0) return;
+      dragX.set(e.x - d.x);
+      dragY.set(e.y - d.y);
+    },
+    onDeactivate: (e) => {
+      const d = down.current;
+      down.current = { x: 0, y: 0, plate: -1 };
+      if (d.plate < 0) return;
+      setDragging(null);
+      const c = plateCentre(d.plate);
+      const seat = seatAt(c.x + e.x - d.x, c.y + e.y - d.y);
+      if (seat >= 0) serve(seat, menu[d.plate]);
+    },
+  });
+  const tap = useTapGesture({
+    runOnJS: true,
+    onActivate: (e) => {
+      if (!live) return;
+      const p = plateAt(e.x, e.y);
+      if (p >= 0) {
+        haptic.select();
+        setSelected((cur) => (cur === menu[p] ? null : menu[p]));
+        return;
+      }
+      const seat = seatAt(e.x, e.y);
+      if (seat >= 0 && selected != null && seats[seat].state === "waiting") serve(seat, selected);
+    },
+  });
+  const board = useExclusiveGestures(pan, tap);
+
   const start = () => {
     game.current = createFeedGame(cfg, (Date.now() % 100000) + 1);
+    lastKey.current = "";
+    bars.set(patienceOf(game.current));
+    clock.set(1);
     setSelected(null);
     setShakes({});
     setFloaters({});
@@ -403,9 +484,6 @@ function Feed() {
 
   const timeLeft = g && cfg.duration ? g.timeLeft : null;
   const ratio = timeLeft == null ? 1 : timeLeft / cfg.duration;
-  useEffect(() => {
-    clock.set(ratio);
-  }, [ratio, clock]);
   const lives = Math.max(0, g?.lives ?? cfg.lives);
 
   return (
@@ -418,7 +496,7 @@ function Feed() {
       {timeLeft != null && (
         <StageBar
           icon="time"
-          text={`${Math.ceil(timeLeft)}s`}
+          text={`${timeLeft}s`}
           warn={ratio < 0.2}
           progress={clock}
           colors={["#FFD3A8", "#FF9F6B"]}
@@ -451,128 +529,110 @@ function Feed() {
         </View>
       </View>
 
-      <View
-        style={{ flex: 1, marginTop: 8 }}
-        onLayout={(e) =>
-          setStage({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })
-        }
-      >
-        {phase !== "ready" && stage && g && (
-          <>
-            <CafeFront width={W} height={trayTop} />
-            {/* the table */}
-            <View
-              style={{
-                position: "absolute",
-                left: 12,
-                right: 12,
-                top: trayTop - 40 - mascot * 0.15,
-                height: 26,
-                borderRadius: 14,
-                backgroundColor: TABLE,
-              }}
-            />
-            <View
-              style={{
-                position: "absolute",
-                left: 0,
-                right: 0,
-                top: 0,
-                height: trayTop - 30,
-                flexDirection: "row",
-                alignItems: "flex-end",
-              }}
-            >
-              {seats.map((seat, i) => (
-                <Seat
-                  key={i}
-                  seat={seat}
-                  width={seatW}
-                  mascot={mascot}
-                  shake={shakes[i]}
-                  floater={floaters[i]}
-                  highlight={selected != null && seat.state === "waiting"}
-                  onPress={() => selected != null && serve(i, selected)}
-                />
-              ))}
-            </View>
-
-            {/* the tray */}
-            <View
-              style={{
-                position: "absolute",
-                left: 12,
-                right: 12,
-                top: trayTop,
-                bottom: 8,
-                borderRadius: 28,
-                backgroundColor: "rgba(255,255,255,0.08)",
-                borderWidth: 1,
-                borderColor: "rgba(255,255,255,0.12)",
-              }}
-            />
-            {menu.map((food, i) => {
-              const c = plateCentre(i);
-              const lifted = dragging?.food === food;
-              return (
-                <View
-                  key={food}
-                  style={{
-                    position: "absolute",
-                    left: c.x - plate / 2,
-                    top: c.y - plate / 2,
-                    opacity: lifted ? 0.35 : 1,
-                  }}
-                >
-                  <Plate
-                    food={food}
-                    size={plate}
-                    selected={selected === food}
-                    drag={drag}
-                    onTap={(f) => {
-                      haptic.select();
-                      setSelected((s) => (s === f ? null : f));
-                    }}
-                    onDragStart={(f) => {
-                      dragX.set(0);
-                      dragY.set(0);
-                      setDragging({ food: f, x: c.x, y: c.y });
-                      setSelected(null);
-                      haptic.tap();
-                    }}
-                    onDrop={(f, dx, dy) => {
-                      setDragging(null);
-                      const seat = seatAt(c.x + dx, c.y + dy);
-                      if (seat >= 0) serve(seat, f);
-                    }}
-                  />
-                </View>
-              );
-            })}
-
-            {/* the snack following your finger */}
-            {dragging && (
-              <Animated.View
-                pointerEvents="none"
-                style={[
-                  {
-                    position: "absolute",
-                    left: dragging.x - plate / 2,
-                    top: dragging.y - plate / 2,
-                    width: plate,
-                    height: plate,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  },
-                  dragStyle,
-                ]}
+      <GestureDetector gesture={board}>
+        <View
+          style={{ flex: 1, marginTop: 8 }}
+          onLayout={(e) =>
+            setStage({ w: e.nativeEvent.layout.width, h: e.nativeEvent.layout.height })
+          }
+        >
+          {phase !== "ready" && stage && g && (
+            <>
+              <CafeFront width={W} height={trayTop} />
+              {/* the table */}
+              <View
+                style={{
+                  position: "absolute",
+                  left: 12,
+                  right: 12,
+                  top: trayTop - 40 - mascot * 0.15,
+                  height: 26,
+                  borderRadius: 14,
+                  backgroundColor: TABLE,
+                }}
+              />
+              <View
+                style={{
+                  position: "absolute",
+                  left: 0,
+                  right: 0,
+                  top: 0,
+                  height: trayTop - 30,
+                  flexDirection: "row",
+                  alignItems: "flex-end",
+                }}
               >
-                <Text style={{ fontSize: plate * 0.62 }}>{dragging.food}</Text>
-              </Animated.View>
-            )}
-          </>
-        )}
-      </View>
+                {seats.map((seat, i) => (
+                  <Seat
+                    key={i}
+                    seat={seat}
+                    index={i}
+                    bars={bars}
+                    width={seatW}
+                    mascot={mascot}
+                    shake={shakes[i]}
+                    floater={floaters[i]}
+                    highlight={selected != null && seat.state === "waiting"}
+                  />
+                ))}
+              </View>
+
+              {/* the tray */}
+              <View
+                style={{
+                  position: "absolute",
+                  left: 12,
+                  right: 12,
+                  top: trayTop,
+                  bottom: 8,
+                  borderRadius: 28,
+                  backgroundColor: "rgba(255,255,255,0.08)",
+                  borderWidth: 1,
+                  borderColor: "rgba(255,255,255,0.12)",
+                }}
+              />
+              {menu.map((food, i) => {
+                const c = plateCentre(i);
+                const lifted = dragging?.food === food;
+                return (
+                  <View
+                    key={food}
+                    style={{
+                      position: "absolute",
+                      left: c.x - plate / 2,
+                      top: c.y - plate / 2,
+                      opacity: lifted ? 0.35 : 1,
+                    }}
+                  >
+                    <Plate food={food} size={plate} selected={selected === food} />
+                  </View>
+                );
+              })}
+
+              {/* the snack following your finger */}
+              {dragging && (
+                <Animated.View
+                  pointerEvents="none"
+                  style={[
+                    {
+                      position: "absolute",
+                      left: dragging.x - plate / 2,
+                      top: dragging.y - plate / 2,
+                      width: plate,
+                      height: plate,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    },
+                    dragStyle,
+                  ]}
+                >
+                  <Text style={{ fontSize: plate * 0.62 }}>{dragging.food}</Text>
+                </Animated.View>
+              )}
+            </>
+          )}
+        </View>
+      </GestureDetector>
 
       {phase === "ready" && (
         <StartCard
