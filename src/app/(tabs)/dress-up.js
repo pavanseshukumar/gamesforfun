@@ -1,5 +1,14 @@
 import { Ionicons } from "@expo/vector-icons";
-import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import {
+  memo,
+  useCallback,
+  useDeferredValue,
+  useEffect,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import { ScrollView, Text, useWindowDimensions, View } from "react-native";
 import Animated, {
   FadeIn,
@@ -17,6 +26,7 @@ import Mascot, { MASCOTS } from "../../components/Mascot";
 import BuddyField, {
   auraColour,
   BUDDY_ORDER,
+  introPose,
   TAGLINES,
 } from "../../components/onboarding/BuddyField";
 import Podium from "../../components/Podium";
@@ -35,6 +45,9 @@ const GAP = 10;
 const LAST = BUDDY_ORDER.length - 1;
 const TRY_ON_MS = 2600; // how long a locked item stays on for a look
 const GOLD = "#FFD84D";
+// Saving the buddy redraws every screen that shows it (Home stays mounted, the
+// tab bar, the backdrop), so it waits until the stage has settled on one.
+const SAVE_AFTER_MS = 450;
 const KICKER = {
   fontFamily: FONTS.black,
   fontSize: 12,
@@ -114,7 +127,9 @@ const StagePage = memo(function StagePage({
             <Mascot
               variant={k}
               size={size}
-              mood={here && cheering ? "cheer" : "happy"}
+              // Its own fixed pose, as in the intro: trying things on only changes its face.
+              pose={introPose(k).pose}
+              mood={here && cheering ? "cheer" : introPose(k).mood}
               outfit={outfit}
               animated={here}
             />
@@ -266,7 +281,14 @@ function BuddyPager({
 
 export default function DressUp() {
   const { width } = useWindowDimensions();
-  const avatar = useGameStore((s) => s.avatar);
+  const savedAvatar = useGameStore((s) => s.avatar);
+  // The buddy on show: a picked one shows at once and is saved a moment later.
+  const [picked, setPicked] = useState(null);
+  const avatar = picked ?? savedAvatar;
+  const pickedRef = useRef(null);
+  const saveTimer = useRef(null);
+  // The wardrobe draws ten buddies; it follows a change in a pass React can pause.
+  const drawerBuddy = useDeferredValue(avatar);
   const insets = useSafeAreaInsets();
   const scroller = useScrollTopOnFocus(); // back at the top on every visit
   const setAvatar = useGameStore((s) => s.setAvatar);
@@ -284,6 +306,14 @@ export default function DressUp() {
     return () => clearTimeout(id);
   }, [cheer]);
   useEffect(() => () => clearTimeout(trialTimer.current), []);
+  // Leaving before the save: save now.
+  useEffect(
+    () => () => {
+      clearTimeout(saveTimer.current);
+      if (pickedRef.current) useGameStore.getState().setAvatar(pickedRef.current);
+    },
+    [],
+  );
 
   const unlockedCount = useMemo(() => ITEMS.filter((i) => isUnlocked(i, stats)).length, [stats]);
   const shown = useMemo(
@@ -303,6 +333,7 @@ export default function DressUp() {
   const index = Math.max(0, BUDDY_ORDER.indexOf(avatar));
   const progress = useSharedValue(index);
   const accent = auraColour(BUDDY_ORDER[index]);
+  const drawerAccent = auraColour(drawerBuddy);
 
   const endTrial = () => {
     clearTimeout(trialTimer.current);
@@ -322,8 +353,16 @@ export default function DressUp() {
     progress.set(settle(i, DURATION.base));
     if (BUDDY_ORDER[i] === avatar) return;
     endTrial();
-    setAvatar(BUDDY_ORDER[i]);
+    const key = BUDDY_ORDER[i];
+    pickedRef.current = key;
+    setPicked(key);
     setCheer((c) => c + 1);
+    clearTimeout(saveTimer.current);
+    saveTimer.current = setTimeout(() => {
+      pickedRef.current = null;
+      setAvatar(key);
+      setPicked(null);
+    }, SAVE_AFTER_MS);
   };
 
   const choose = (item) => {
@@ -496,13 +535,13 @@ export default function DressUp() {
                   <Swatch
                     item={item}
                     slot={slot}
-                    avatar={avatar}
+                    avatar={drawerBuddy}
                     width={swatchW}
                     worn={(outfit[slot] ?? null) === (item?.id ?? null)}
                     unlocked={!item || isUnlocked(item, stats)}
                     progress={item ? progressTo(item, stats) : 1}
                     onPick={onPick}
-                    accent={accent}
+                    accent={drawerAccent}
                   />
                 </Animated.View>
               ))}
