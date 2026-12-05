@@ -354,6 +354,7 @@ function OddOneOut() {
       {phase === "over" && result && !result.challenge && (
         <GameOverModal
           title={cfg.suddenDeath ? "Gotcha!" : "Time's up!"}
+          mood={cfg.suddenDeath ? "fail" : "success"}
           game={GAME}
           score={hud.score}
           best={best}

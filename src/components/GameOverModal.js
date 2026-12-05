@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router } from "expo-router";
-import { cloneElement, isValidElement, useEffect } from "react";
+import { Children, cloneElement, isValidElement, useEffect } from "react";
 import { StyleSheet, Text, View } from "react-native";
 import Animated, { FadeIn, FadeInDown, FadeOut } from "react-native-reanimated";
 
@@ -59,9 +59,14 @@ function Reward({ icon, color, children }) {
 }
 
 /** A game's detail line, recoloured to read on the night (plain Text or a View of Texts). */
+// Every game's line comes out in the same muted white, whatever colour it set.
 function onNight(extra) {
-  if (isValidElement(extra) && extra.type === Text) {
+  if (!isValidElement(extra)) return extra;
+  if (extra.type === Text) {
     return cloneElement(extra, { style: [extra.props.style, { color: MUTED }] });
+  }
+  if (extra.type === View) {
+    return cloneElement(extra, {}, Children.map(extra.props.children, onNight));
   }
   return extra;
 }

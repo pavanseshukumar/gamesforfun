@@ -380,13 +380,13 @@ function Fusion() {
       <View className="px-4 pb-3">
         {challenge.level ? (
           <View className="items-center">
-            <ChallengeGoal level={challenge.level} n={challenge.n} />
+            <ChallengeGoal variant="stage" level={challenge.level} n={challenge.n} />
           </View>
         ) : (
           <View className="flex-row items-center">
             <Mascot variant={GAME.mascot} size={50} mood="happy" />
-            <View className="ml-2 flex-1 rounded-2xl bg-white px-3.5 py-2">
-              <Text className="font-body-bold text-[13px] leading-4 text-ink">
+            <View className="ml-2 flex-1 rounded-2xl border border-white/15 bg-white/10 px-3.5 py-2">
+              <Text className="font-body-bold text-[13px] leading-4 text-white">
                 Swipe to slide all the tiles. Twins fuse into one!
               </Text>
             </View>

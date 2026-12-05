@@ -532,6 +532,7 @@ function WordPop() {
       {phase === "over" && result && !result.challenge && (
         <GameOverModal
           title="Time's up!"
+          mood="success"
           game={GAME}
           score={score}
           best={best}
