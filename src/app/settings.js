@@ -2,15 +2,7 @@ import { Ionicons } from "@expo/vector-icons";
 import { router } from "expo-router";
 import { Alert, Platform, ScrollView, Switch, Text, TextInput, View } from "react-native";
 
-import BuddyPage, {
-  GLASS,
-  GOLD,
-  MUTED,
-  Row,
-  Section,
-  Segmented,
-  useBuddyTone,
-} from "../components/BuddyPage";
+import BuddyPage, { GLASS, GOLD, MUTED, Row, Section, useBuddyTone } from "../components/BuddyPage";
 import Mascot, { MASCOTS } from "../components/Mascot";
 import { auraColour } from "../components/onboarding/BuddyField";
 import PressableScale from "../components/PressableScale";
@@ -54,8 +46,6 @@ export default function Settings() {
   const setSound = useGameStore((s) => s.setSound);
   const resetStats = useGameStore((s) => s.resetStats);
   const setOnboarded = useGameStore((s) => s.setOnboarded);
-  const catchMode = useGameStore((s) => s.controls?.colorCatch ?? "tilt");
-  const setControl = useGameStore((s) => s.setControl);
 
   return (
     <BuddyPage
@@ -218,21 +208,6 @@ export default function Settings() {
             />
           }
         />
-      </Section>
-
-      <Section title="Color Catch controls" delay={160}>
-        <Segmented
-          role="radio"
-          value={catchMode}
-          onChange={(key) => setControl("colorCatch", key)}
-          options={[
-            { id: "tilt", label: "Tilt phone", icon: "phone-landscape-outline" },
-            { id: "drag", label: "Drag finger", icon: "hand-left-outline" },
-          ]}
-        />
-        <Text className="ml-2 mt-2 font-body text-xs" style={{ color: MUTED }}>
-          Tilt falls back to drag on devices without a motion sensor.
-        </Text>
       </Section>
 
       <Section title="For grown-ups" delay={220} padded={false} gold>

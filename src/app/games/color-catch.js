@@ -1,7 +1,7 @@
 import { Ionicons } from "@expo/vector-icons";
 import { LinearGradient } from "expo-linear-gradient";
 import { useLocalSearchParams } from "expo-router";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { Platform, StyleSheet, Text, View } from "react-native";
 import { GestureDetector, usePanGesture } from "react-native-gesture-handler";
 import Animated, {
@@ -22,23 +22,31 @@ import ScorePopup from "../../components/ScorePopup";
 import GameStage from "../../components/stage/GameStage";
 import { CardLegend, CardText, StartCard } from "../../components/stage/StageCard";
 import { StageHeader, WARN } from "../../components/stage/StageHud";
+import { display, FONTS } from "../../theme";
 import { COLOR_CATCH_DEFAULTS } from "../../games/colorCatch/levels";
 import { getGame } from "../../games/registry";
 import useChallenge from "../../games/useChallenge";
 import { haptic } from "../../lib/haptics";
 import { DURATION as MOTION, settle } from "../../lib/motion";
 import { popFor, sfx } from "../../lib/sound";
-import useTilt from "../../lib/useTilt";
 import { useGameStore } from "../../store/useGameStore";
 
 const GAME = getGame("color-catch");
-const COLORS = ["#FF4D6D", "#3F8CFF", "#2BD67B", "#FFB800"];
-const NAMES = ["Red", "Blue", "Green", "Yellow"];
-const POOL = 12; // max drops on screen at once
-const R = 17; // drop radius
+// Every colour has its own symbol too, so the game never relies on colour alone.
+const PALETTE = [
+  { color: "#FF4D6D", name: "Red", icon: "heart" },
+  { color: "#3F8CFF", name: "Blue", icon: "water" },
+  { color: "#2BD67B", name: "Green", icon: "leaf" },
+  { color: "#FFB800", name: "Yellow", icon: "sunny" },
+];
+const COLORS = PALETTE.map((p) => p.color);
+const R = 20; // drop radius
 const BASKET_W = 104;
 const PLAYER_H = 118; // mascot + basket height
 const FLOOR = 14; // the lit floor strip Pom stands on
+const GRACE_S = 0.7; // after a switch, the old colour is still safe to catch this long
+const COMBO_EVERY = 8; // right catches in a row per extra point
+const DRAG_GAIN = 1.2; // Pom moves a little further than your finger
 const METRIC_UNITS = { score: "pts", catches: "catches", switches: "switches" };
 
 // Drop kinds
@@ -46,8 +54,19 @@ const DROP = 0;
 const STAR = 1; // grants a shield
 const CLOCK = 2; // slows time for a moment
 
-const freshDrops = () =>
-  Array.from({ length: POOL }, () => ({ a: 0, x: 0, y: 0, v: 0, c: 0, k: DROP }));
+// The sprite pool: each slot always draws the same thing (a colour, or a
+// power-up), so a sprite only ever animates its position.
+const PER_COLOUR = 5;
+const SLOTS = [
+  ...PALETTE.flatMap((_, c) => Array.from({ length: PER_COLOUR }, () => ({ k: DROP, c }))),
+  { k: STAR, c: 0 },
+  { k: STAR, c: 0 },
+  { k: CLOCK, c: 0 },
+  { k: CLOCK, c: 0 },
+];
+const POOL = SLOTS.length;
+
+const freshDrops = () => SLOTS.map(({ k, c }) => ({ a: 0, x: 0, y: 0, v: 0, c, k }));
 
 // Level rules live in the sim so the UI-thread worklet can read them.
 const freshSim = (w, h, cfg = COLOR_CATCH_DEFAULTS) => ({
@@ -64,75 +83,97 @@ const freshSim = (w, h, cfg = COLOR_CATCH_DEFAULTS) => ({
   t: 0,
   spawnAcc: 0,
   target: 0,
+  prev: -1,
   next: 1,
   targetT: 0,
+  graceT: 0,
   warned: false,
   slowT: 0,
   drops: freshDrops(),
 });
 
-/** A glowing drop (pointed corner up-left); power-ups are white/gold orbs with an icon. */
-function Drop({ i, sim }) {
+/** A colour orb with its symbol: the target, the next colour, the basket badge. */
+function Orb({ index, size }) {
+  const { color, icon } = PALETTE[index];
+  return (
+    <View
+      style={{
+        width: size,
+        height: size,
+        borderRadius: size / 2,
+        backgroundColor: color,
+        borderWidth: Math.max(2, size * 0.07),
+        borderColor: "rgba(255,255,255,0.9)",
+        alignItems: "center",
+        justifyContent: "center",
+        shadowColor: color,
+        shadowOpacity: 0.8,
+        shadowRadius: 10,
+        shadowOffset: { width: 0, height: 0 },
+        elevation: 4,
+      }}
+    >
+      <Ionicons name={icon} size={size * 0.5} color="#FFFFFF" />
+    </View>
+  );
+}
+
+/** One sprite of the pool: a glowing drop with its colour's symbol, or a power-up orb. */
+const Drop = memo(function Drop({ i, sim }) {
+  const { k, c } = SLOTS[i];
   const style = useAnimatedStyle(() => {
     const d = sim.value.drops[i];
-    const wobble = 1 + 0.08 * Math.sin(sim.value.t * 9 + i);
-    const fill = d.k === DROP ? COLORS[d.c] : d.k === STAR ? "#FFD84D" : "#FFFFFF";
+    if (!d.a) return { opacity: 0, transform: [{ translateX: -200 }, { translateY: -200 }] };
+    const wobble = 1 + 0.05 * Math.sin(sim.value.t * 9 + i);
     return {
-      opacity: d.a ? 1 : 0,
-      backgroundColor: fill,
-      shadowColor: fill,
-      transform: [
-        { translateX: d.x - R },
-        { translateY: d.y - R },
-        { scaleX: wobble },
-        { rotate: d.k === DROP ? "45deg" : "0deg" },
-      ],
+      opacity: 1,
+      transform: [{ translateX: d.x - R }, { translateY: d.y - R }, { scale: wobble }],
     };
   });
-  const starStyle = useAnimatedStyle(() => ({ opacity: sim.value.drops[i].k === STAR ? 1 : 0 }));
-  const clockStyle = useAnimatedStyle(() => ({ opacity: sim.value.drops[i].k === CLOCK ? 1 : 0 }));
+  const drop = k === DROP;
+  const fill = drop ? COLORS[c] : k === STAR ? "#FFD84D" : "#FFFFFF";
+  const icon = drop ? PALETTE[c].icon : k === STAR ? "shield" : "hourglass";
   return (
     <Animated.View
       pointerEvents="none"
-      style={[
-        {
-          position: "absolute",
-          width: R * 2,
-          height: R * 2,
-          borderRadius: R,
-          borderTopLeftRadius: 3,
-          alignItems: "center",
-          justifyContent: "center",
-          shadowOpacity: 0.8,
-          shadowRadius: 10,
-          shadowOffset: { width: 0, height: 0 },
-          elevation: 6,
-        },
-        style,
-      ]}
+      style={[{ position: "absolute", left: 0, top: 0, width: R * 2, height: R * 2 }, style]}
     >
       <View
         style={{
           position: "absolute",
-          top: 7,
-          left: 9,
-          width: 9,
-          height: 6,
-          borderRadius: 4,
-          backgroundColor: "rgba(255,255,255,0.7)",
+          width: R * 2,
+          height: R * 2,
+          borderRadius: R,
+          // A teardrop: one sharp corner, turned to point up.
+          borderTopLeftRadius: drop ? 4 : R,
+          transform: drop ? [{ rotate: "45deg" }] : undefined,
+          backgroundColor: fill,
+          borderWidth: drop ? 0 : 2,
+          borderColor: "rgba(255,255,255,0.9)",
+          shadowColor: fill,
+          shadowOpacity: 0.8,
+          shadowRadius: 10,
+          shadowOffset: { width: 0, height: 0 },
+          elevation: 6,
         }}
       />
-      <Animated.View style={[{ position: "absolute" }, starStyle]}>
-        <Ionicons name="star" size={17} color="#FFFFFF" />
-      </Animated.View>
-      <Animated.View style={[{ position: "absolute" }, clockStyle]}>
-        <Ionicons name="hourglass" size={16} color="#3F8CFF" />
-      </Animated.View>
+      <View
+        style={[
+          StyleSheet.absoluteFill,
+          { alignItems: "center", justifyContent: "center", paddingTop: drop ? 5 : 0 },
+        ]}
+      >
+        <Ionicons
+          name={icon}
+          size={drop ? R * 0.95 : R}
+          color={k === CLOCK ? "#3F8CFF" : "#FFFFFF"}
+        />
+      </View>
     </Animated.View>
   );
-}
+});
 
-function Player({ sim, pulse, shield }) {
+function Player({ sim, pulse, shield, target, mood }) {
   const style = useAnimatedStyle(() => ({
     transform: [{ translateX: sim.value.px - BASKET_W / 2 }],
   }));
@@ -152,7 +193,7 @@ function Player({ sim, pulse, shield }) {
       ]}
     >
       <Animated.View style={[{ alignItems: "center", transformOrigin: "50% 100%" }, squash]}>
-        <Mascot variant={GAME.mascot} size={84} mood="cheer" />
+        <Mascot variant={GAME.mascot} size={84} mood={mood} />
         <Animated.View
           style={[
             {
@@ -166,6 +207,8 @@ function Player({ sim, pulse, shield }) {
               borderWidth: 3,
               borderColor: "#FFFFFF",
               overflow: "hidden",
+              alignItems: "center",
+              justifyContent: "center",
               shadowOpacity: 0.7,
               shadowRadius: 12,
               shadowOffset: { width: 0, height: 0 },
@@ -180,11 +223,12 @@ function Player({ sim, pulse, shield }) {
               top: 3,
               left: 10,
               right: 10,
-              height: 6,
+              height: 5,
               borderRadius: 3,
-              backgroundColor: "rgba(255,255,255,0.45)",
+              backgroundColor: "rgba(255,255,255,0.4)",
             }}
           />
+          <Ionicons name={PALETTE[target].icon} size={18} color="#FFFFFF" />
         </Animated.View>
       </Animated.View>
       {shield && (
@@ -208,76 +252,122 @@ function Player({ sim, pulse, shield }) {
   );
 }
 
-/** The colour to catch, the one coming next, and the hearts/clock. */
-function TargetRow({ target, warning, lives, maxLives, secondsLeft, slow }) {
+/** Hearts on the left; slow-mo, the clock and the combo on the right. */
+function StatusRow({ lives, maxLives, secondsLeft, slow, streak }) {
+  const mult = 1 + Math.floor(streak / COMBO_EVERY);
   return (
-    <View className="mt-1.5 flex-row items-center justify-between px-4">
+    <View className="mt-1 flex-row items-center justify-between px-4">
       <View className="flex-row items-center">
-        <View className="flex-row items-center rounded-full bg-white/10 py-1 pl-1 pr-3">
-          <View
-            style={{
-              width: 24,
-              height: 24,
-              borderRadius: 12,
-              backgroundColor: COLORS[target],
-              borderWidth: 2,
-              borderColor: "rgba(255,255,255,0.85)",
-              shadowColor: COLORS[target],
-              shadowOpacity: 0.8,
-              shadowRadius: 8,
-              shadowOffset: { width: 0, height: 0 },
-              elevation: 4,
-            }}
-          />
-          <Text className="ml-2 font-body-black text-sm text-white">Catch {NAMES[target]}</Text>
-        </View>
-        {warning != null && (
-          <Animated.View
-            key={warning}
-            entering={FadeIn.duration(MOTION.base)}
-            exiting={FadeOut.duration(MOTION.fast)}
-          >
-            <View className="ml-1.5 flex-row items-center rounded-full bg-[#FFD84D] px-2.5 py-1">
-              <Text className="font-body-black text-xs text-ink">Next</Text>
-              <View
-                style={{
-                  marginLeft: 6,
-                  width: 14,
-                  height: 14,
-                  borderRadius: 7,
-                  backgroundColor: COLORS[warning],
-                }}
-              />
-            </View>
-          </Animated.View>
-        )}
-        {slow && (
-          <Animated.View entering={FadeIn.duration(MOTION.base)} exiting={FadeOut}>
-            <View className="ml-1.5 flex-row items-center rounded-full bg-white/10 px-2 py-1">
-              <Ionicons name="hourglass" size={12} color="#8FB8FF" />
-              <Text className="ml-1 font-body-black text-xs text-white">Slow</Text>
-            </View>
-          </Animated.View>
-        )}
-      </View>
-      <View className="flex-row items-center">
-        {secondsLeft != null && (
-          <Text
-            className="mr-2 font-body-black text-sm"
-            style={{ color: secondsLeft <= 5 ? WARN : "#FFFFFF" }}
-          >
-            {secondsLeft}s
-          </Text>
-        )}
         {Array.from({ length: maxLives }, (_, i) => (
           <Ionicons
             key={i}
             name="heart"
             size={18}
             color={i < lives ? "#FF4D6D" : "rgba(255,255,255,0.18)"}
-            style={{ marginLeft: 2 }}
+            style={{ marginRight: 2 }}
           />
         ))}
+      </View>
+      <View className="flex-row items-center gap-1.5">
+        {slow && (
+          <Animated.View entering={FadeIn.duration(MOTION.base)} exiting={FadeOut}>
+            <View className="flex-row items-center rounded-full bg-white/10 px-2.5 py-1">
+              <Ionicons name="hourglass" size={12} color="#8FB8FF" />
+              <Text className="ml-1 font-body-black text-xs text-white">Slow-mo</Text>
+            </View>
+          </Animated.View>
+        )}
+        {mult > 1 && (
+          <Animated.View key={mult} entering={FadeIn.duration(MOTION.base)}>
+            <View className="flex-row items-center rounded-full bg-white/10 px-2.5 py-1">
+              <Ionicons name="flame" size={12} color="#FFB800" />
+              <Text className="ml-0.5 font-body-black text-xs text-white">×{mult}</Text>
+            </View>
+          </Animated.View>
+        )}
+        {secondsLeft != null && (
+          <View className="flex-row items-center rounded-full bg-white/10 px-2.5 py-1">
+            <Ionicons
+              name="time"
+              size={12}
+              color={secondsLeft <= 5 ? WARN : "rgba(255,255,255,0.7)"}
+            />
+            <Text
+              className="ml-1 font-body-black text-xs"
+              style={{ color: secondsLeft <= 5 ? WARN : "#FFFFFF" }}
+            >
+              {secondsLeft}s
+            </Text>
+          </View>
+        )}
+      </View>
+    </View>
+  );
+}
+
+/**
+ * The colour to catch, big and central, with a bar that drains until the next
+ * switch; shortly before it, the coming colour appears and the bar takes its colour.
+ */
+function TargetBanner({ target, next, sim }) {
+  const bar = useAnimatedStyle(() => {
+    const s = sim.value;
+    const f = s.running ? Math.max(0, 1 - s.targetT / s.switchEvery) : 1;
+    return { width: `${f * 100}%` };
+  });
+  const { name } = PALETTE[target];
+  return (
+    <View className="mt-2 items-center">
+      <View className="flex-row items-center rounded-full bg-white/10 py-1.5 pl-1.5 pr-5">
+        <Animated.View key={target} entering={FadeIn.duration(MOTION.base)}>
+          <Orb index={target} size={44} />
+        </Animated.View>
+        <View className="ml-3">
+          <Text
+            style={{
+              fontFamily: FONTS.black,
+              fontSize: 11,
+              letterSpacing: 1.4,
+              color: "rgba(255,255,255,0.6)",
+            }}
+          >
+            CATCH
+          </Text>
+          <Text style={[display(24), { color: "#FFFFFF", marginTop: -4 }]}>{name}</Text>
+        </View>
+        {next != null && (
+          <Animated.View
+            key={next}
+            entering={FadeIn.duration(MOTION.base)}
+            exiting={FadeOut.duration(MOTION.fast)}
+          >
+            <View className="ml-4 items-center">
+              <Text
+                style={{
+                  fontFamily: FONTS.black,
+                  fontSize: 10,
+                  letterSpacing: 1.2,
+                  color: "#FFD84D",
+                }}
+              >
+                NEXT
+              </Text>
+              <Orb index={next} size={26} />
+            </View>
+          </Animated.View>
+        )}
+      </View>
+      <View className="mt-2 h-1.5 overflow-hidden rounded-full bg-white/10" style={{ width: 170 }}>
+        <Animated.View
+          style={[
+            {
+              height: "100%",
+              borderRadius: 99,
+              backgroundColor: next != null ? COLORS[next] : COLORS[target],
+            },
+            bar,
+          ]}
+        />
       </View>
     </View>
   );
@@ -288,7 +378,7 @@ const LEGEND = [
     key: "shield",
     icon: (
       <View className="h-6 w-6 items-center justify-center rounded-full bg-[#FFD84D]">
-        <Ionicons name="star" size={13} color="#FFFFFF" />
+        <Ionicons name="shield" size={13} color="#FFFFFF" />
       </View>
     ),
     text: "Shield",
@@ -319,25 +409,25 @@ function ColorCatch() {
     [challenge.level],
   );
   const LIVES = cfg.lives;
-  const mode = useGameStore((s) => s.controls?.colorCatch ?? "tilt");
 
   const [phase, setPhase] = useState("ready"); // ready | playing | over
   const [score, setScore] = useState(0);
   const [lives, setLives] = useState(LIVES);
   const [target, setTarget] = useState(0);
   const [warning, setWarning] = useState(null); // upcoming colour index
+  const [streak, setStreak] = useState(0);
+  const [mood, setMood] = useState("cheer"); // Pom: cheer, or "wow" after a wrong catch
+  const moodTimer = useRef(null);
   const [shield, setShield] = useState(false);
   const [slow, setSlow] = useState(false);
   const [popups, setPopups] = useState([]);
   const [result, setResult] = useState(null);
 
-  const { tilt, available: tiltAvailable } = useTilt(mode === "tilt" && phase === "playing");
-  const useTiltNow = mode === "tilt" && tiltAvailable === true;
-
   const sim = useSharedValue(freshSim(360, 600));
-  const dragX = useSharedValue(-1);
+  const dragX = useSharedValue(-1); // where a drag wants Pom (-1: not dragging)
+  const grabX = useSharedValue(0); // finger x when the drag (re)based
+  const grabP = useSharedValue(0); // Pom's x at that moment
   const keyDir = useSharedValue(0);
-  const tiltOn = useSharedValue(false);
   const pulse = useSharedValue(0);
   const flash = useSharedValue(0);
   const shake = useSharedValue(0);
@@ -359,10 +449,6 @@ function ColorCatch() {
   const pausedRef = useRef(false);
   const [paused, setPaused] = useState(false);
 
-  useEffect(() => {
-    tiltOn.set(useTiltNow);
-  }, [useTiltNow, tiltOn]);
-
   // ---- UI-thread simulation -------------------------------------------------
   const handlers = useRef(null);
   const emit = useCallback((type, a, b) => handlers.current?.(type, a, b), []);
@@ -376,14 +462,9 @@ function ColorCatch() {
       const half = BASKET_W / 2;
       const margin = half + 14; // keep the basket clear of the rounded corners
 
-      // Movement: drag wins, then keyboard, then tilt.
-      if (dragX.value >= 0) s.px += (dragX.value - s.px) * Math.min(1, dt * 18);
+      // Movement: drag wins, then the keyboard (web).
+      if (dragX.value >= 0) s.px += (dragX.value - s.px) * Math.min(1, dt * 24);
       else if (keyDir.value !== 0) s.px += keyDir.value * 560 * dt;
-      else if (tiltOn.value) {
-        const t = tilt.value;
-        const k = Math.abs(t) < 0.04 ? 0 : Math.max(-1, Math.min(1, t / 0.35));
-        s.px += k * 760 * dt;
-      }
       s.px = Math.max(margin, Math.min(s.w - margin, s.px));
 
       // Target colour rotation, with a warning shortly before each switch.
@@ -392,8 +473,11 @@ function ColorCatch() {
         s.warned = true;
         scheduleOnRN(emit, "warn", s.next);
       }
+      if (s.graceT > 0) s.graceT -= dt;
       if (s.targetT >= s.switchEvery) {
+        s.prev = s.target;
         s.target = s.next;
+        s.graceT = GRACE_S;
         let n = Math.floor(Math.random() * (s.nColors - 1));
         if (n >= s.target) n += 1;
         s.next = n;
@@ -407,17 +491,18 @@ function ColorCatch() {
       const interval = Math.max(0.36, 0.95 - s.t * 0.008) * s.spawnScale;
       if (s.spawnAcc >= interval) {
         s.spawnAcc = 0;
+        const roll = Math.random();
+        const k = s.powerups && roll < 0.05 ? STAR : s.powerups && roll < 0.09 ? CLOCK : DROP;
+        let c = s.target;
+        if (Math.random() > s.targetShare) {
+          c = Math.floor(Math.random() * (s.nColors - 1));
+          if (c >= s.target) c += 1;
+        }
+        // Use a free sprite that draws this drop (if all are busy, skip this one).
         for (let i = 0; i < POOL; i++) {
           const d = s.drops[i];
           if (d.a) continue;
-          const roll = Math.random();
-          d.k = s.powerups && roll < 0.05 ? STAR : s.powerups && roll < 0.09 ? CLOCK : DROP;
-          let c = s.target;
-          if (Math.random() > s.targetShare) {
-            c = Math.floor(Math.random() * (s.nColors - 1));
-            if (c >= s.target) c += 1;
-          }
-          d.c = c;
+          if (d.k !== k || (k === DROP && d.c !== c)) continue;
           d.x = R + 6 + Math.random() * (s.w - 2 * R - 12);
           d.y = -R;
           d.v = Math.min(440, 160 + s.t * 3.4) * s.speedScale * (0.85 + Math.random() * 0.3);
@@ -436,8 +521,10 @@ function ColorCatch() {
         d.y += d.v * dt * slowF;
         if (d.y >= catchY && d.y <= catchY + 34 && Math.abs(d.x - s.px) < half + R * 0.4) {
           d.a = 0;
-          // Packed event code: kind, whether it matched the target, and its colour.
-          scheduleOnRN(emit, "catch", d.k * 100 + (d.c === s.target ? 10 : 0) + d.c, d.x);
+          // Packed event code: kind, then 1 = the target colour, 2 = the old one
+          // just after a switch (safe), 0 = wrong; then its colour.
+          const hit = d.c === s.target ? 10 : s.graceT > 0 && d.c === s.prev ? 20 : 0;
+          scheduleOnRN(emit, "catch", d.k * 100 + hit + d.c, d.x);
         } else if (d.y > s.h + R * 2) {
           d.a = 0;
         }
@@ -483,7 +570,13 @@ function ColorCatch() {
     });
     setResult({ ...outcome, switches: r.switches });
   }, [challenge, loop, sim, recordGame]);
-  useEffect(() => () => clearTimeout(roundTimer.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(roundTimer.current);
+      clearTimeout(moodTimer.current);
+    },
+    [],
+  );
 
   // Visible countdown for timed levels.
   const timed = cfg.duration > 0 && phase === "playing" && !paused;
@@ -508,7 +601,9 @@ function ColorCatch() {
         sfx("switch");
       } else if (type === "catch") {
         const kind = Math.floor(a / 100);
-        const good = Math.floor(a / 10) % 10 === 1;
+        const hit = Math.floor(a / 10) % 10;
+        const good = hit === 1;
+        const safe = hit === 2;
         const color = COLORS[a % 10];
         pulse.set(withSequence(withTiming(1, { duration: 70 }), settle(0)));
         if (kind === STAR) {
@@ -535,19 +630,30 @@ function ColorCatch() {
           r.streak++;
           const mult = 1 + Math.floor(r.streak / 8);
           r.score += mult;
+          setStreak(r.streak);
           haptic.tap();
           sfx(mult === 1 ? "catch" : popFor(mult));
           addPopup(b, `+${mult}`, color);
+        } else if (safe) {
+          // The colour just changed: the old one doesn't count against you.
+          haptic.select();
+          sfx("select");
+          addPopup(b, "Phew!", color);
         } else if (r.shield) {
           r.shield = false;
           setShield(false);
           r.streak = 0;
+          setStreak(0);
           haptic.medium();
           sfx("shield");
           addPopup(b, "BLOCKED", "#FFB800");
         } else {
           r.streak = 0;
+          setStreak(0);
           r.lives--;
+          setMood("wow");
+          clearTimeout(moodTimer.current);
+          moodTimer.current = setTimeout(() => setMood("cheer"), 800);
           if (!r.lostLife) {
             r.lostLife = true;
             r.clean = r.score;
@@ -589,6 +695,8 @@ function ColorCatch() {
     setShield(false);
     setSlow(false);
     setWarning(null);
+    setStreak(0);
+    setMood("cheer");
     setPopups([]);
     setResult(null);
     setTarget(0);
@@ -657,18 +765,38 @@ function ColorCatch() {
     };
   }, [keyDir]);
 
+  // Drag anywhere on the field: Pom follows the finger's movement (not its
+  // position), so the finger never hides the basket. Runs on the UI thread.
   const drag = usePanGesture({
-    runOnJS: true,
     minDistance: 0,
-    onBegin: (e) => dragX.set(e.x),
-    onUpdate: (e) => dragX.set(e.x),
-    onFinalize: () => dragX.set(-1),
+    onBegin: (e) => {
+      "worklet";
+      const px = sim.value.px;
+      grabX.set(e.absoluteX);
+      grabP.set(px);
+      dragX.set(px);
+    },
+    onUpdate: (e) => {
+      "worklet";
+      const lo = BASKET_W / 2 + 14;
+      const hi = sim.value.w - lo;
+      let want = grabP.value + (e.absoluteX - grabX.value) * DRAG_GAIN;
+      // Past an edge, start again from here so coming back responds at once.
+      if (want < lo || want > hi) {
+        want = Math.max(lo, Math.min(hi, want));
+        grabX.set(e.absoluteX);
+        grabP.set(want);
+      }
+      dragX.set(want);
+    },
+    onFinalize: () => {
+      "worklet";
+      dragX.set(-1);
+    },
   });
 
   const flashStyle = useAnimatedStyle(() => ({ opacity: flash.value * 0.35 }));
   const fieldStyle = useAnimatedStyle(() => ({ transform: [{ translateX: shake.value }] }));
-  const controlHint =
-    mode === "drag" || tiltAvailable === false ? "Drag to move Pom" : "Tilt your phone to move Pom";
 
   return (
     <GameStage theme={GAME.id} confirmExit={phase !== "ready"} onExitAsk={onExitAsk}>
@@ -677,14 +805,14 @@ function ColorCatch() {
         value={score}
         best={challenge.level ? challenge.bestLabel : best}
       />
-      <TargetRow
-        target={target}
-        warning={warning}
+      <StatusRow
         lives={lives}
         maxLives={LIVES}
         secondsLeft={phase === "playing" ? secondsLeft : null}
         slow={slow}
+        streak={streak}
       />
+      <TargetBanner target={target} next={warning} sim={sim} />
 
       <GestureDetector gesture={drag}>
         <Animated.View style={[{ flex: 1, marginTop: 8 }, fieldStyle]}>
@@ -701,11 +829,19 @@ function ColorCatch() {
             }}
             style={{ flex: 1, overflow: "hidden" }}
           >
-            {/* The lit floor Pom stands on. */}
-            <LinearGradient
-              colors={["rgba(255,143,176,0)", "rgba(255,143,176,0.22)"]}
-              style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 120 }}
-            />
+            {/* The lit floor Pom stands on, glowing in the colour to catch. */}
+            <Animated.View
+              key={target}
+              entering={FadeIn.duration(MOTION.slow)}
+              exiting={FadeOut.duration(MOTION.slow)}
+              pointerEvents="none"
+              style={{ position: "absolute", left: 0, right: 0, bottom: 0, height: 160 }}
+            >
+              <LinearGradient
+                colors={[`${COLORS[target]}00`, `${COLORS[target]}3D`]}
+                style={{ flex: 1 }}
+              />
+            </Animated.View>
             <View
               style={{
                 position: "absolute",
@@ -721,7 +857,7 @@ function ColorCatch() {
             {Array.from({ length: POOL }, (_, i) => (
               <Drop key={i} i={i} sim={sim} />
             ))}
-            <Player sim={sim} pulse={pulse} shield={shield} />
+            <Player sim={sim} pulse={pulse} shield={shield} target={target} mood={mood} />
             {popups.map((p) => (
               <ScorePopup key={p.id} {...p} textColor="#FFFFFF" />
             ))}
@@ -744,13 +880,15 @@ function ColorCatch() {
           startIcon="color-palette"
         >
           <CardText>
-            Catch only the colour shown up top.{"\n"}It changes every {cfg.switchEvery}s, and a
-            wrong one costs a heart.
+            Catch only the colour on Pom&apos;s basket. It changes every {cfg.switchEvery}s: the bar
+            shows when, and the next colour pops up first. A wrong one costs a heart.
           </CardText>
           <CardLegend items={LEGEND} />
           <View className="mt-3 flex-row items-center rounded-full bg-white/10 px-3.5 py-1.5">
-            <Ionicons name="phone-portrait-outline" size={14} color="#FFFFFF" />
-            <Text className="ml-1.5 font-body-bold text-xs text-white">{controlHint}</Text>
+            <Ionicons name="hand-left-outline" size={14} color="#FFFFFF" />
+            <Text className="ml-1.5 font-body-bold text-xs text-white">
+              Drag anywhere to move Pom
+            </Text>
           </View>
         </StartCard>
       )}

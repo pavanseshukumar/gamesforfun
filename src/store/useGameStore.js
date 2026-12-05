@@ -45,7 +45,6 @@ export const useGameStore = create(
       outfit: EMPTY_OUTFIT, // Dress-Up: { hat, face, neck } item ids or null
       haptics: true,
       sound: true,
-      controls: { colorCatch: "tilt" }, // "tilt" | "drag"
 
       /**
        * Records a finished round.
@@ -148,7 +147,6 @@ export const useGameStore = create(
         return { xpGained: xp, levelUp: after > before ? after : null };
       },
 
-      setControl: (game, mode) => set((s) => ({ controls: { ...s.controls, [game]: mode } })),
       markAwardsSeen: (ids) => set({ seenAwards: ids }),
       setName: (name) => set({ name }),
       setOnboarded: (onboarded) => set({ onboarded }),

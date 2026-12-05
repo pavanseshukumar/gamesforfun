@@ -63,7 +63,7 @@ export const ALL_GAMES = [
     category: "action",
     route: "/games/color-catch",
     title: "Color Catch",
-    tagline: "Tilt to catch the right colour",
+    tagline: "Drag to catch the right colour",
     emoji: "🎨",
     mascot: "pom",
     colors: ["#FFD966", "#FF8A3D"],

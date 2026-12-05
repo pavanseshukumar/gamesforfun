@@ -115,8 +115,6 @@ Docs: https://docs.expo.dev/eas/index.md
   games count automatically. Pass personal records (e.g. `oddStreak`) in `records` to feed record goals.
 - **Store selectors:** never return a fresh `{}`/`[]` fallback from a `useGameStore` selector (it
   re-renders forever, React error #185); use a module-level constant instead.
-- **Tilt:** use `src/lib/useTilt.js`, which normalises the accelerometer sign across iOS, Android
-  and web; always offer a drag fallback.
 - **Seeded randomness:** `src/lib/random.js` (`createRng`, `hashString`) for anything that must be
   the same for every player, such as the daily puzzle.
 - **Sound:** play effects with `sfx(name)` from `src/lib/sound.js` (respects the Sound setting;

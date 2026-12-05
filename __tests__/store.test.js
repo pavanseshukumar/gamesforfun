@@ -88,11 +88,6 @@ describe("Settings", () => {
     expect(store()).toMatchObject({ name: "Pavan", sound: false, xp: 0, best: {}, plays: {} });
     store().setSound(true);
   });
-
-  test("control preferences are stored per game", () => {
-    store().setControl("colorCatch", "drag");
-    expect(store().controls.colorCatch).toBe("drag");
-  });
 });
 
 describe("saved buddy from the first cast", () => {

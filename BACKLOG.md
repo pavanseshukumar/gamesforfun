@@ -20,7 +20,6 @@ Ideas and follow-ups we've agreed to come back to. Newest decisions at the top o
 - Online leaderboards and friend challenges (needs a backend such as Supabase).
 
 ## To verify on a real phone
-- Color Catch tilt direction on iOS and Android.
 - How the synthesized sounds feel; haptics strength.
 - Difficulty tuning: Stack Tower timing, Bounce Buddy platform speeds, Blob Launch levels.
 - App icon and splash on a development build.
